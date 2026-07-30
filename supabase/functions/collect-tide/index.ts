@@ -16,9 +16,8 @@ const OBS_CODES = [
   'DT_0012', 'DT_0011', 'DT_0013',
 ]
 
-// 실제 배포 시 Supabase Dashboard > Edge Functions > Secrets 에 KHOA_API_KEY로 등록하고
-// 아래처럼 Deno.env.get('KHOA_API_KEY')로 불러올 것. (data.go.kr 조위예측 서비스키)
-const API_KEY = Deno.env.get('KHOA_API_KEY') ?? "YOUR_KHOA_SERVICE_KEY_HERE"
+// TIDE_API_KEY는 Supabase 프로젝트 Custom secrets에 이미 등록되어 있음 (2026-03-01)
+const API_KEY = Deno.env.get('TIDE_API_KEY') ?? "YOUR_KHOA_SERVICE_KEY_HERE"
 
 function getDateStr(offset: number): string {
   const d = new Date()

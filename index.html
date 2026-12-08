@@ -1656,6 +1656,47 @@ body.zen-mode #app #tide-view-toggle #tide-arrow{display:none!important}
 body.zen-mode #app #tide-view-toggle #zen-next-tide{font-weight:650;letter-spacing:0;color:inherit}
 body.zen-mode #app #tide-view-toggle{outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
 body.zen-mode #app #tide-view-toggle:focus-visible .level-label{text-decoration:underline;text-underline-offset:4px}
+
+/* A thin right-hand ruler follows the shared water horizon. */
+body{--gauge-inset:max(18px,calc((100vw - 480px)/2 + 22px))}
+#gauge-rail{left:auto;right:var(--gauge-inset);width:1px}
+#gauge-track{width:1px;border-radius:1px;background:#f1fbff73;box-shadow:0 0 3px #092c4a44}
+#gauge-fill-bar{background:#93e6e6bb}
+#gauge-mid,#gauge-top-tick,#gauge-bot-tick{width:8px;height:1px;background:#f8feffd1}
+#gauge-25,#gauge-75{width:5px;background:#f8feff99}
+#gauge-dot{left:auto;right:calc(var(--gauge-inset) - 4.5px);width:10px;height:10px}
+#gauge-dot-circle{box-sizing:border-box;width:10px;height:10px;border:1px solid #e2fffa;
+  background:#a2efe0;box-shadow:0 0 7px #9af2e08a;animation:none}
+#gauge-high-label,#gauge-low-label{left:auto;right:calc(var(--gauge-inset) + 11px);
+  text-align:right;align-items:flex-end;gap:2px;pointer-events:none}
+#gauge-high-label{top:32%;transform:translateY(-78%)}
+#gauge-low-label{bottom:11%;transform:translateY(78%)}
+.g-time,.g-val,.g-name{color:#f6fbff;text-shadow:0 0 5px #0b2947,0 1px 2px #0b2947;
+  letter-spacing:0;font-variant-numeric:tabular-nums}
+.g-name{font-size:.59rem}
+.g-val{font-size:.73rem;font-weight:750}
+.g-time{font-size:.62rem;font-weight:650}
+body.zen-mode #gauge-high-label .g-time,body.zen-mode #gauge-low-label .g-time,
+body.zen-mode #gauge-high-label .g-val,body.zen-mode #gauge-low-label .g-val{display:none}
+body.zen-mode #gauge-high-label,body.zen-mode #gauge-low-label{right:var(--gauge-inset)}
+body.zen-mode #gauge-high-label{transform:translate(50%,-145%)}
+body.zen-mode #gauge-low-label{transform:translate(50%,145%)}
+body.zen-mode #gauge-rail,body.zen-mode #gauge-dot{opacity:1!important}
+#ocean.coastal-welcome~#gauge-rail,#ocean.coastal-welcome~#gauge-dot,
+#ocean.coastal-welcome~#gauge-high-label,#ocean.coastal-welcome~#gauge-low-label{visibility:hidden}
+#app:has(#coastal-station[hidden]) #hero{margin:0;justify-content:flex-start;padding-top:clamp(58px,18dvh,160px)}
+#app #onboarding{gap:12px;color:#0a3045;text-shadow:0 0 12px #dcf7fdaa}
+#app.coastal-dark #onboarding{color:#f2fbff;text-shadow:0 1px 8px #10253c}
+#onboarding .ob-title{color:inherit;margin:0;font:780 clamp(3.05rem,15vw,4.25rem)/1 system-ui;letter-spacing:-.075em}
+#onboarding .ob-sub{color:inherit;font-size:.9rem;font-weight:650;margin:0}
+#onboarding .ob-btn{min-height:44px;margin-top:10px;background:#102f43;
+  color:#f1fcff;border:1px solid #bde6eb75;box-shadow:none;letter-spacing:0;font-size:.84rem}
+#sp-sky{background:linear-gradient(#18394e,#5b9baa 65%,#b4d0c6)!important}
+#splash-water .sp-water-body{background:linear-gradient(180deg,#187e88,#092b48 88%)!important}
+#splash .sp-content{padding-top:0}
+#splash .sp-logo{width:54px;height:54px;border-radius:15px;animation:none;opacity:.93}
+#splash .sp-title{font:780 clamp(3rem,14vw,4.2rem)/1.1 system-ui;letter-spacing:-.068em;margin-top:13px}
+#splash-status{margin-top:16px;letter-spacing:.055em}
 </style>
 <!-- AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
@@ -1706,9 +1747,7 @@ body.zen-mode #app #tide-view-toggle:focus-visible .level-label{text-decoration:
   </div>
   <div class="sp-content">
     <img class="sp-logo" src="https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png" alt="">
-    <div class="sp-eyebrow">바다를 읽는 시간</div>
     <div class="sp-title">바당때</div>
-    <div class="sp-sub">바다 앞에 서기 전, 바당때 먼저</div>
     <div id="splash-status">INITIALIZING</div>
   </div>
 </div>
@@ -1860,20 +1899,9 @@ body.zen-mode #app #tide-view-toggle:focus-visible .level-label{text-decoration:
   <div id="hero">
     <!-- 온보딩: 관측소 미선택 상태 -->
     <div id="onboarding">
-      <img class="ob-logo" src="https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png">
-      <div>
-        <div class="ob-title">바당때에 오신걸 환영해요</div>
-        <div class="ob-sub">바다 앞에 서기 전,<br>조석과 물때를 미리 확인하세요</div>
-      </div>
-      <button class="ob-btn" onclick="openSheet()">
-        <span>📍</span> 관측소 선택하기
-      </button>
-      <div class="ob-note">제주 · 서해 · 남해 · 동해 42개 관측소</div>
-      <div class="ob-features">
-        🌊 실시간 물높이 · 간만조 시간<br>
-        🎣 낚시·체험 적합도 안내<br>
-        🌅 단순/디테일 모드 전환
-      </div>
+      <h1 class="ob-title">바당때</h1>
+      <p class="ob-sub">어느 바다의 물때를 볼까요?</p>
+      <button type="button" class="ob-btn" onclick="openSheet()">관측 지점 선택 <span aria-hidden="true">›</span></button>
     </div>
 
     <div id="hero-inner">
@@ -6706,10 +6734,12 @@ function paint(now) {
   last = now;
   elapsed += dt;
   const station=currentStation?getStation(currentStation):null;
-  const active=station&&selectedDateOffset===0&&legacyWater.style.opacity==='1'&&hero.style.display!=='none';
+  const welcome=!currentStation;
+  const active=welcome||station&&selectedDateOffset===0&&legacyWater.style.opacity==='1'&&hero.style.display!=='none';
+  ocean.classList.toggle('coastal-welcome',welcome);
   ocean.classList.toggle('coastal-active',!!active);
   if(!active){schedule(false);return;}
-  const region=palettes[station.region]?station.region:'jeju';
+  const region=palettes[station?.region]?station.region:'jeju';
   if(region!==selection.region){selection.region=region;eastEnteredAt=elapsed;}
   const tod=getTimeOfDay(),condition=getWeatherCat(currentWeatherCode);
   const key=condition==='storm'?'storm':/rain|shower|drizzle/.test(condition)?'rain':tod==='night'||tod==='evening'?'night':condition==='cloudy'?'cloud':tod==='dusk'||tod==='dawn'?'dusk':'clear';
@@ -6717,14 +6747,14 @@ function paint(now) {
   const hour=getCoastalClock().hour;
   const lighting=skyLighting(hour,rise,set,condition,coastalCloudCover);
   const theme={...weather[key],sunlight:weather[key].sunlight*lighting.daylight*lighting.openness},palette=palettes[region];
-  const horizon=Math.max(1,Math.min(height-1,legacyHorizon.getBoundingClientRect().top-ocean.getBoundingClientRect().top));
+  const horizon=welcome?height*.64:Math.max(1,Math.min(height-1,legacyHorizon.getBoundingClientRect().top-ocean.getBoundingClientRect().top));
   const phase=elapsed*(_isFalling?-1:1);
   const force=key==='storm'?.8:0;
   const wave = x => theme.wave * (1 + force*.52) *
     (Math.sin(x*.037+phase*(1.2+force*.33))*2.55 + Math.sin(x*.077-phase*.87)*.9);
   drawSky(horizon,tod,condition,lighting);
   ctx.clearRect(0,0,width,height);
-  drawCoast(selection.region,theme,horizon);
+  if(!welcome)drawCoast(selection.region,theme,horizon);
   ctx.save();
   ctx.beginPath(); ctx.moveTo(0,horizon+wave(0));
   for(let x=4;x<=width+4;x+=4) ctx.lineTo(x,horizon+wave(x));
@@ -6779,7 +6809,7 @@ function paint(now) {
       x+length*.55,y+1.9+Math.cos(phase+i)*1.8,x+length,y-.6);
     ctx.lineWidth=.58+depth*.90;ctx.strokeStyle=glint;ctx.stroke();
   }
-  if(selection.region!=='east') drawSeaLife(selection.region,theme,horizon);
+  if(!welcome&&selection.region!=='east')drawSeaLife(selection.region,theme,horizon);
   drawWhitecaps(selection.region,horizon,wave,force);
   ctx.restore();
   // Backlit crests are broken into short runs, without a solid white outline.

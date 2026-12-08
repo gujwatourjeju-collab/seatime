@@ -2722,10 +2722,16 @@ function calcSunTimes(lat,lng,date){
 }
 
 let cachedSunTimes=null,cachedSunDate='';
+function getCoastalClock(now=new Date()){
+  const kst=new Date(now.getTime()+9*3600000);
+  const date=new Date(kst.getUTCFullYear(),kst.getUTCMonth(),kst.getUTCDate());
+  return {date,hour:kst.getUTCHours()+kst.getUTCMinutes()/60+kst.getUTCSeconds()/3600};
+}
 function getSunTimes(){
   const s=currentStation?getStation(currentStation):null;
   const lat=s?s.lat:33.5,lng=s?s.lng:126.5;
-  const today=new Date(),dateKey=today.toDateString();
+  const {date:today}=getCoastalClock();
+  const dateKey=[today.toDateString(),lat,lng].join('|');
   if(cachedSunTimes&&cachedSunDate===dateKey)return cachedSunTimes;
   cachedSunTimes=calcSunTimes(lat,lng,today);
   cachedSunDate=dateKey;
@@ -2735,8 +2741,7 @@ function getSunTimes(){
 function getTimeOfDay(){
   if(window.__app.forceNight) return 'night';
   if(window.__app.forceDay) return 'day';
-  const now=new Date();
-  const h=now.getHours()+now.getMinutes()/60;
+  const h=getCoastalClock().hour;
   const {rise,set}=getSunTimes();
   if(h>=rise-1.0&&h<rise-0.1) return 'dawn';
   if(h>=rise-0.1&&h<rise+3.5) return 'morning';
@@ -2828,6 +2833,7 @@ const REGION_WATER={
   east: {w1c:'70,115,240', w2c:'45,85,210',   wbc:'30,70,170',   wbd:'5,28,82',   accent:'#5b9cf5',hc:'rgba(91,156,245,.9)', skyTint:'65,110,210'},
 };
 
+let coastalCloudCover=null;
 let currentRegion='jeju',currentWeatherCode=0,currentWindSpeed=0,currentMoonrise=null,currentMoonset=null;
 let currentWeatherDetail=null;
 let currentTideContext={level:0,high:0,low:0,isFalling:false,highTime:'',lowTime:''};
@@ -3837,6 +3843,7 @@ function pickStation(n){closeSheet();_stationByGps=false;selectStation(n);}
 async function selectStation(name){
   document.getElementById('weather').classList.remove('show');
   setTimeout(updateFavStar,100);
+  coastalCloudCover=null;
   currentStation=name;localStorage.setItem('lastStation',name);
   const s=getStation(name);
   if(!s)return;
@@ -4296,6 +4303,7 @@ async function loadWeather(lat,lng){
       const ci=data.hourly.time?data.hourly.time.indexOf(todayISO):-1;
       if(ci>=0){cloudData={total:data.hourly.cloud_cover[ci]||0,low:data.hourly.cloud_cover_low?.[ci]||0,mid:data.hourly.cloud_cover_mid?.[ci]||0,high:data.hourly.cloud_cover_high?.[ci]||0};}
     }
+    coastalCloudCover=selectedDateOffset===0&&Number.isFinite(cloudData?.total)?cloudData.total:null;
     currentWeatherCode=wCode;if(currentStation)applyTheme(getStation(currentStation)?.region,wCode,wSpeed);updateSkyObjects(wCode,wSpeed,cloudData);checkWeatherAlert(wCode,wSpeed);
     const dir=windDir(wDir);
     // 날씨 상세 저장
@@ -6601,7 +6609,18 @@ function cloudTile(mode,variant){
  cloudTiles.set(key,tile);
  return tile;
 }
-function drawSky(horizon,tod,condition){
+function skyLighting(hour,rise,set,condition,cloudCover){
+ const dayLength=Math.max(1/60,set-rise);
+ const progress=Math.max(0,Math.min(1,(hour-rise)/dayLength));
+ const daylight=smoothstep(rise-.52,rise+.60,hour)*(1-smoothstep(set-.62,set+.52,hour));
+ const sunVisible=hour>=rise&&hour<=set;
+ const fallback={clear:8,mostlyclear:24,partly:46,cloudy:82,drizzle:88,rain:90,shower:86,storm:98};
+ const cover=Math.max(0,Math.min(100,cloudCover??fallback[condition]??50))/100;
+ const rainLoss={drizzle:.10,rain:.18,shower:.19,storm:.31}[condition]??0;
+ const openness=Math.max(.08,1-cover*.70-rainLoss);
+ return {progress,sunVisible,daylight,openness,cover};
+}
+function drawSky(horizon,tod,condition,lighting){
  const storm=condition==='storm',wet=storm||/rain|shower|drizzle/.test(condition);
  const dark=tod==='night'||tod==='evening';
  const mode=dark&&wet?'wetNight':dark?'night':storm?'storm':wet?'rain':condition==='cloudy'?'overcast':
@@ -6611,23 +6630,23 @@ function drawSky(horizon,tod,condition){
  skyColor.addColorStop(0,air.sky[0]);skyColor.addColorStop(.61,air.sky[1]);skyColor.addColorStop(1,air.sky[2]);
  sky.fillStyle=skyColor;sky.fillRect(0,0,width,height);
 
- const sunTimes=getSunTimes(),now=new Date(),hour=now.getHours()+now.getMinutes()/60;
- const progress=Math.max(.02,Math.min(.98,(hour-sunTimes.rise)/Math.max(1,sunTimes.set-sunTimes.rise)));
+ const {progress,sunVisible,daylight,openness,cover}=lighting;
  const twilight=mode==='dawn'||mode==='dusk';
  const sunX=width*(.18+.66*progress);
- const sunY=horizon*(twilight?.83:.75-.59*Math.sin(progress*Math.PI));
- if(air.sun){
+ const sunY=horizon*(1-.83*Math.sin(progress*Math.PI));
+ if(air.sun&&daylight>0){
+   const transmission=daylight*openness;
    const haloRadius=width*(twilight?.62:.43),disc=width*(twilight?.027:.022);
    const halo=sky.createRadialGradient(sunX,sunY,0,sunX,sunY,haloRadius);
-   halo.addColorStop(0,rgba(air.sun,.71));halo.addColorStop(.15,rgba(air.sun,.32));
-   halo.addColorStop(.53,rgba(air.sun,.11));halo.addColorStop(1,rgba(air.sun,0));
+   halo.addColorStop(0,rgba(air.sun,.71*transmission));halo.addColorStop(.15,rgba(air.sun,.32*transmission));
+   halo.addColorStop(.53,rgba(air.sun,.11*transmission));halo.addColorStop(1,rgba(air.sun,0));
    sky.fillStyle=halo;sky.fillRect(0,0,width,end+disc);
    const edge=sky.createRadialGradient(sunX,sunY,disc*.51,sunX,sunY,disc*1.13);
-   edge.addColorStop(0,'#fff7dd');edge.addColorStop(.65,rgba(air.sun,.93));edge.addColorStop(1,rgba(air.sun,0));
-   sky.fillStyle=edge;sky.fillRect(sunX-disc*1.2,sunY-disc*1.2,disc*2.4,disc*2.4);
+   edge.addColorStop(0,rgba([255,247,221],openness));edge.addColorStop(.65,rgba(air.sun,.93*openness));edge.addColorStop(1,rgba(air.sun,0));
+   if(sunVisible){sky.fillStyle=edge;sky.fillRect(sunX-disc*1.2,sunY-disc*1.2,disc*2.4,disc*2.4);}
  }
  const thick=wet||condition==='cloudy';
- const coverage=thick?7:condition==='partly'?5:condition==='mostlyclear'?4:3;
+ const coverage=Math.max(1,Math.round(1+cover*7));
  const pace=2.1+Math.min(18,Math.max(0,currentWindSpeed||0))*.56;
  sky.save();
  for(let i=0;i<coverage;i++){
@@ -6637,13 +6656,15 @@ function drawSky(horizon,tod,condition){
   const roam=width+span*1.55;
   const x=(width*(i*.39+.03)+elapsed*pace*(far?.27:.64)+span*.75)%roam-span*.75;
   const y=end*(.09+noise(seed+4)*.61)-cloudH*.19;
-  sky.globalAlpha=(thick?.80:.58)*(far?.65:1);
+  sky.globalAlpha=(.26+cover*.60)*(far?.65:1);
   sky.drawImage(cloudTile(mode,i%3),x,y,span,cloudH);
  }
  sky.restore();
  const haze=sky.createLinearGradient(0,horizon*.61,0,Math.max(horizon,horizon*.61+1));
  haze.addColorStop(0,'transparent');haze.addColorStop(1,rgba(air.sun??air.upper,thick?.18:.22));
  sky.fillStyle=haze;sky.fillRect(0,horizon*.61,width,horizon*.39+1);
+ const shade=(1-openness)*.19+(dark?0:(1-daylight)*.15);
+ if(shade>0){sky.fillStyle=rgba(dark?[8,18,34]:[26,47,63],shade);sky.fillRect(0,0,width,height);}
 }
 
 function paint(now) {
@@ -6659,13 +6680,16 @@ function paint(now) {
   if(region!==selection.region){selection.region=region;eastEnteredAt=elapsed;}
   const tod=getTimeOfDay(),condition=getWeatherCat(currentWeatherCode);
   const key=condition==='storm'?'storm':/rain|shower|drizzle/.test(condition)?'rain':tod==='night'||tod==='evening'?'night':condition==='cloudy'?'cloud':tod==='dusk'||tod==='dawn'?'dusk':'clear';
-  const theme=weather[key],palette=palettes[region];
+  const {rise,set}=getSunTimes();
+  const hour=getCoastalClock().hour;
+  const lighting=skyLighting(hour,rise,set,condition,coastalCloudCover);
+  const theme={...weather[key],sunlight:weather[key].sunlight*lighting.daylight*lighting.openness},palette=palettes[region];
   const horizon=Math.max(1,Math.min(height-1,legacyHorizon.getBoundingClientRect().top-ocean.getBoundingClientRect().top));
   const phase=elapsed*(_isFalling?-1:1);
   const force=key==='storm'?.8:0;
   const wave = x => theme.wave * (1 + force*.52) *
     (Math.sin(x*.037+phase*(1.2+force*.33))*2.55 + Math.sin(x*.077-phase*.87)*.9);
-  drawSky(horizon,tod,condition);
+  drawSky(horizon,tod,condition,lighting);
   ctx.clearRect(0,0,width,height);
   drawCoast(selection.region,theme,horizon);
   ctx.save();

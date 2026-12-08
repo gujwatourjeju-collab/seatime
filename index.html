@@ -1569,6 +1569,60 @@ body:not(.zen-mode) #tide-panel .tr-time,body:not(.zen-mode) #tide-panel .tr-lev
 #header #hdr-wx,#header #wx-alert{grid-column:1/-1}
 #coastal-station{background:none;border:0;color:inherit;font-family:inherit;font-size:1rem;font-weight:700;text-align:left;min-height:44px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app #station-pill{display:none}
+
+/* The coastal layout uses the standalone preview's spacing and type hierarchy. */
+#app { --coastal-ink:#0b2b41; --coastal-shadow:0 0 11px #d8f7ffb0 }
+#app.coastal-dark{--coastal-ink:#f3fbff;--coastal-shadow:0 1px 4px #071c2d}
+#header{padding:calc(env(safe-area-inset-top,0px) + 14px) 7% 0;align-items:flex-start;color:var(--coastal-ink)}
+#header .hdr-left-wrap{grid-template-columns:36px minmax(0,1fr);gap:2px}
+#header .coastal-menu{padding:0;min-width:36px;justify-content:center}
+#header .coastal-menu svg{stroke:currentColor}
+#coastal-station{font-size:1.29rem;font-weight:780;letter-spacing:-.035em}
+#header .hdr-right{padding-top:2px}
+#header #hdr-wx{align-items:flex-end;padding:4px 0 0}
+#header #hdr-wx .hw-line1,#header #hdr-wx .hw-line2{
+  color:inherit;text-shadow:var(--coastal-shadow);font-size:.72rem;gap:5px;line-height:1.25}
+#header #hdr-wx .hw-line1 strong{font-size:1.42rem;font-weight:770;letter-spacing:-.04em}
+#header #hdr-wx .hw-line2{font-variant-numeric:tabular-nums;font-weight:650}
+#header #clock,#header #solar-date{display:none}
+#header #lunar{color:inherit;opacity:.82;text-shadow:var(--coastal-shadow);font-size:.61rem}
+body.zen-mode #header #lunar{display:none}
+#app:has(#coastal-station:not([hidden])) #hero{flex:0 0 auto!important;min-height:0;margin-top:0!important;padding:clamp(26px,7.5dvh,74px) 18px 0!important;justify-content:flex-start!important}
+body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{padding-top:clamp(14px,3.1dvh,28px)!important}
+#app #hero-inner{transform:none!important}
+#app #hero-glass,#app.zen-mode #hero-glass,body.zen-mode #app #hero-glass{
+  transform:none!important;width:78%;padding:0;background:none!important;border:0!important;color:var(--coastal-ink)}
+#app #hero-wx{display:none!important}
+body.zen-mode #app #hero-glass>.hero-top-row{display:none}
+#app #hero-glass>.hero-top-row{margin:0 0 5px!important}
+#app #hero-glass>.hero-top-row:has(#fav-star){position:absolute;top:0;right:0}
+#app #hero-glass .date-pill,#app #hero-glass .dp-arr,#app #hero-glass #fav-star{color:inherit;text-shadow:var(--coastal-shadow)}
+#app #tide-badge{min-width:0;background:none;border:0;padding:0 6px;color:inherit;backdrop-filter:none;letter-spacing:.04em;text-shadow:var(--coastal-shadow)}
+#app #tide-view-toggle{align-items:center;min-width:150px;padding:4px 7px;touch-action:manipulation;color:var(--coastal-ink)}
+body #app #hero-glass #tide-view-toggle .level-label{
+  color:inherit;font-size:.81rem!important;letter-spacing:0;font-weight:650!important;text-shadow:var(--coastal-shadow);padding:0}
+body #app #hero-glass #tide-view-toggle #level-big{
+  color:inherit;font-family:inherit;font-size:clamp(3.1rem,14vw,4.45rem)!important;font-weight:770!important;
+  font-variant-numeric:tabular-nums;line-height:1;letter-spacing:-.07em;text-shadow:var(--coastal-shadow)}
+body #app #hero-glass #level-unit{color:inherit;opacity:1;font-size:1.06rem!important;font-weight:700!important;padding-bottom:4px;text-shadow:var(--coastal-shadow)}
+#app #level-wrap{align-items:baseline;gap:5px}
+#app #zen-next-tide{color:inherit;font-size:.77rem;text-shadow:var(--coastal-shadow);margin-top:7px}
+#app #hero-glass>.hg-divider{display:none}
+#app #ci-flip-wrap{width:100%}
+#app #current-info{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+#app .ci-row{padding:6px 0;color:var(--coastal-ink);border-bottom:1px solid currentColor}
+#app .ci-label,#app .ci-desc,#app .coastal-record{color:var(--coastal-ink);font-weight:650;text-shadow:var(--coastal-shadow)}
+#app .coastal-record{order:5;margin-top:6px;padding-inline:2px}
+body:not(.zen-mode) #app #tide-panel{margin-top:12px!important;padding-inline:13%;max-height:36dvh}
+body.zen-mode #app #tide-panel{visibility:inherit}
+#app #panel-spacer{height:0}
+body:not(.zen-mode) #app #tide-panel .tide-row{width:100%;padding:8px 0;margin:0;gap:7px;grid-template-columns:12px 1fr 7.6ch auto;min-height:36px;backdrop-filter:none}
+body:not(.zen-mode) #app #tide-panel .tr-body{display:contents}
+body:not(.zen-mode) #app #tide-panel .tr-label{grid-row:1;grid-column:2;font-size:.75rem;font-weight:650}
+body:not(.zen-mode) #app #tide-panel .tr-level{grid-row:1;grid-column:4;font-size:.85rem;font-weight:750;text-align:right;white-space:nowrap}
+body:not(.zen-mode) #app #tide-panel .tr-time{grid-row:1;grid-column:3;font-size:.75rem;font-weight:650}
+#app #tide-panel .tr-label,#app #tide-panel .tr-level,#app #tide-panel .tr-time{color:var(--coastal-ink);text-shadow:var(--coastal-shadow)}
+#app #tide-panel .tide-row.is-dim{opacity:.84}
 </style>
 <!-- AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
@@ -1741,10 +1795,10 @@ body:not(.zen-mode) #tide-panel .tr-time,body:not(.zen-mode) #tide-panel .tr-lev
         <span id="hdr-sub" style="display:none"></span>
       </button>
       <button type="button" id="coastal-station" onclick="openSheet()" aria-label="관측소 선택" hidden></button>
-      <div id="hdr-wx" onclick="openWeatherSheet()"></div>
       <div id="wx-alert" style="display:none"></div>
     </div>
     <div class="hdr-right">
+      <div id="hdr-wx" onclick="openWeatherSheet()"></div>
       <div id="clock">--:--:--</div>
       <div id="solar-date"></div>
       <div id="lunar" onclick="openMoonPopup()">음력 --월 --일 (-) 🌙</div>
@@ -1801,7 +1855,7 @@ body:not(.zen-mode) #tide-panel .tr-time,body:not(.zen-mode) #tide-panel .tr-lev
         <div id="hero-wx" onclick="openWeatherSheet()"></div>
         <div class="hero-top-row"><span class="tide-badge" id="tide-badge" style="display:none"></span></div>
         <div class="level-group" id="tide-view-toggle" role="button" tabindex="0" aria-label="단순·디테일 전환" aria-pressed="false" onclick="toggleZenMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleZenMode()}">
-          <div class="level-label" id="level-label-text">현재 물높이</div>
+          <div class="level-label" id="level-label-text">예측 수위</div>
           <div id="level-wrap"><div id="level-big">--</div><span id="level-unit">cm</span><span id="tide-arrow" style="display:none"></span></div>
           <div id="zen-next-tide"></div>
         </div>
@@ -2779,6 +2833,7 @@ async function applyTheme(region,wCode,windSpeed){
   // 현재 시각 기준 테마 적용 (미래도 동일)
   const tod=getTimeOfDay();
   const wcat=getWeatherCat(wCode);
+  document.getElementById('app').classList.toggle('coastal-dark',tod==='night'||tod==='evening'||wcat!=='clear'&&wcat!=='mostlyclear'&&wcat!=='partly');
   const pal=SKY_PAL[tod]?.[wcat]||SKY_PAL[tod]?.['clear']||SKY_PAL['day']['clear'];
   const rw=REGION_WATER[currentRegion];
 
@@ -3691,7 +3746,7 @@ async function updateLunarDisplay(){
   const msLocal=typeof lmLocal==='string'?lmLocal:lmLocal+'월';
   document.getElementById('lunar').textContent=`음력 ${msLocal} ${ldLocal}일 🌙`;
 }
-function updateDateNav(){const d=getOffsetDate(selectedDateOffset);const ds=`${d.getMonth()+1}/${d.getDate()}`;const dl=selectedDateOffset===0?'오늘':selectedDateOffset>0?`+${selectedDateOffset}일`:`${selectedDateOffset}일`;document.getElementById('date-solar').textContent=ds;document.getElementById('date-label').textContent=dl;const dp=document.getElementById('date-pill-text');if(dp)dp.textContent=ds;const dpl=document.getElementById('date-pill-label');if(dpl)dpl.textContent=zenMode?(selectedDateOffset===0?'오늘':`${d.getMonth()+1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`):dl;const ll=document.getElementById('level-label-text');if(ll)ll.textContent=selectedDateOffset===0?'현재 물높이':selectedDateOffset>0?'예상 물높이':'같은시각 물높이';}
+function updateDateNav(){const d=getOffsetDate(selectedDateOffset);const ds=`${d.getMonth()+1}/${d.getDate()}`;const dl=selectedDateOffset===0?'오늘':selectedDateOffset>0?`+${selectedDateOffset}일`:`${selectedDateOffset}일`;document.getElementById('date-solar').textContent=ds;document.getElementById('date-label').textContent=dl;const dp=document.getElementById('date-pill-text');if(dp)dp.textContent=ds;const dpl=document.getElementById('date-pill-label');if(dpl)dpl.textContent=zenMode?(selectedDateOffset===0?'오늘':`${d.getMonth()+1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`):dl;const ll=document.getElementById('level-label-text');if(ll)ll.textContent=selectedDateOffset===0?'예측 수위':selectedDateOffset>0?'예상 물높이':'같은시각 물높이';}
 function updateClock(){const n=new Date();(_elClock||(_elClock=$('clock'))).textContent=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0');const sd=$('solar-date');if(sd)sd.textContent=(n.getMonth()+1)+'월 '+n.getDate()+'일 ('+WEEKDAYS[n.getDay()]+')';}
 let _clockInterval;if(!_clockInterval){_clockInterval=setInterval(updateClock,1000);}updateClock();
 
@@ -4274,7 +4329,7 @@ async function loadWeather(lat,lng){
     const wxTemp=selectedDateOffset===0?Math.round(data.current.temperature_2m)+'°':(()=>{const di2=(()=>{const t=dateToStr(getOffsetDate(selectedDateOffset)),iso=`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;let i=dailyDates.indexOf(iso);return i<0?selectedDateOffset:i;})();const hi=Math.round(data.daily.temperature_2m_max[di2]),lo=Math.round(data.daily.temperature_2m_min[di2]);return `${hi}°/${lo}°`;})();
     const seaTemp=md&&md.current&&md.current.sea_surface_temperature!=null?` 💧${Math.round(md.current.sea_surface_temperature)}°`:'';
     const _wxName=wxName(wCode);
-    if(hwEl){hwEl.innerHTML=`<div class="hw-line1">${wxIcon} ${_wxName} ${wxTemp}${seaTemp}</div><div class="hw-line2">${svgA} ${dir} ${ws}m/s &nbsp;〜 ${wv}</div>`;hwEl.classList.add('show');}
+    if(hwEl){hwEl.innerHTML=`<div class="hw-line1"><span aria-hidden="true">${wxIcon}</span><strong>${wxTemp}</strong><span>${_wxName}</span></div><div class="hw-line2">${dir}풍 ${ws} m/s</div>`;hwEl.classList.add('show');}
     if(heroWxEl){heroWxEl.style.display='none';}}
     const tempStr=selectedDateOffset===0?` ${Math.round(data.current.temperature_2m)}°`:(()=>{const di2=(()=>{const t=dateToStr(getOffsetDate(selectedDateOffset)),iso=`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;let i=dailyDates.indexOf(iso);return i<0?selectedDateOffset:i;})();const hi=Math.round(data.daily.temperature_2m_max[di2]),lo=Math.round(data.daily.temperature_2m_min[di2]);return ` ${hi}°/${lo}°`;})();
     wx.textContent=`${wxName(wCode)}${tempStr}`;

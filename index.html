@@ -1742,7 +1742,35 @@ body.splash-active #splash #splash-status{margin:0;color:inherit}
 #app #onboarding .ob-title{font-weight:770!important}
 #app #onboarding .ob-sub{font-size:.91rem;font-weight:550}
 #app #onboarding .ob-btn{min-width:153px;justify-content:space-between;gap:16px;background:#102f43e8}
-</style>
+
+/* Detail reveals a centered stack without moving the live reading or header. */
+#app #header{height:calc(env(safe-area-inset-top,0px) + 66px);box-sizing:border-box}
+#app #header .hdr-right{position:relative}
+#app #header #lunar{position:absolute;top:100%;right:0;white-space:nowrap}
+body #app:has(#coastal-station:not([hidden])) #hero,
+body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{
+  padding:clamp(32px,7.1dvh,66px) 18px 0!important;
+}
+body #app #hero-glass,body:not(.zen-mode) #app #hero-glass{width:min(100%,290px)!important;margin-inline:auto}
+body:not(.zen-mode) #app #hero-glass>.hero-top-row:first-child{
+  position:absolute;top:-42px;left:50%;transform:translateX(-50%);margin:0!important
+}
+body:not(.zen-mode) #app #hero-glass>.hero-top-row:has(#fav-star){top:-42px;right:0}
+body:not(.zen-mode) #app #hero-glass>.hero-top-row:has(#tide-badge){
+  position:absolute;top:-17px;left:50%;transform:translateX(-50%);margin:0!important
+}
+body:not(.zen-mode) #app #tide-view-toggle #zen-next-tide:not(:empty){display:block}
+#app #ci-flip-wrap{max-width:268px;margin:12px auto 0}
+body:not(.zen-mode) #app #tide-panel{
+  align-self:center;width:min(74vw,286px);padding:0!important;margin-top:8px!important;
+}
+body.zen-mode #app:has(#coastal-station[hidden]) #onboarding,
+body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
+  visibility:visible;pointer-events:auto
+}
+#app:has(#coastal-station[hidden]) #hero{padding-top:clamp(42px,15dvh,130px)}
+#app #level-wrap{position:relative}
+#app #level-wrap #tide-arrow{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);margin:0}</style>
 <!-- AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
 </head>

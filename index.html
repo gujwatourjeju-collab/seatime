@@ -1658,7 +1658,7 @@ body.zen-mode #app #tide-view-toggle{outline:none;box-shadow:none;-webkit-tap-hi
 body.zen-mode #app #tide-view-toggle:focus-visible{outline:1px solid currentColor;outline-offset:4px}
 
 /* One fixed overlay anchors all ruler components on the same axis. */
-#coastal-gauge{position:fixed;top:0;bottom:0;right:22px;right:max(22px,calc(50vw - 218px));
+#coastal-gauge{position:fixed;top:0;bottom:0;right:22px;right:max(22px,env(safe-area-inset-right,0px));
   width:1px;z-index:23;pointer-events:none;color:#0a3047;font-family:system-ui,-apple-system,sans-serif}
 #coastal-gauge>#gauge-rail{position:absolute;inset:0 auto 0 0;width:1px;opacity:1!important}
 #coastal-gauge #gauge-track{top:var(--coastal-gauge-top,35%);bottom:var(--coastal-gauge-bottom,23%);width:1px;border-radius:1px;background:#effcffb3;box-shadow:0 0 2px #08314b49}
@@ -1686,6 +1686,7 @@ body.zen-mode #coastal-gauge>#gauge-high-label,body.zen-mode #coastal-gauge>#gau
   right:auto;left:0;align-items:center}
 body.zen-mode #coastal-gauge>#gauge-high-label{transform:translate(-50%,-145%)}
 body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
+#ocean.coastal-active~#coastal-gauge>#gauge-dot{top:var(--coastal-marker-y)!important;transition:none!important}
 #ocean.coastal-welcome~#coastal-gauge{visibility:hidden}
 #app:has(#coastal-station[hidden]) #hero{margin:0;justify-content:flex-start;padding-top:clamp(58px,18dvh,160px)}
 #app #onboarding{gap:12px;color:#0a3045;text-shadow:0 0 12px #dcf7fdaa}
@@ -5998,6 +5999,7 @@ const ctx=canvas.getContext('2d');
 if(!ctx||!sky)return;
 const legacyWater=document.getElementById('ocean-water');
 const legacyHorizon=document.getElementById('horizon');
+const ruler=document.getElementById('coastal-gauge');
 const hero=document.getElementById('hero-inner');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const selection={region:'jeju'};
@@ -6761,6 +6763,12 @@ function paint(now) {
   const force=key==='storm'?.8:0;
   const wave = x => theme.wave * (1 + force*.52) *
     (Math.sin(x*.037+phase*(1.2+force*.33))*2.55 + Math.sin(x*.077-phase*.87)*.9);
+  if(!welcome){
+    const oceanBox=ocean.getBoundingClientRect(),rulerBox=ruler.getBoundingClientRect();
+    const rulerX=Math.max(0,Math.min(width,rulerBox.left-oceanBox.left));
+    const y=horizon+wave(rulerX)+oceanBox.top-rulerBox.top;
+    ruler.style.setProperty('--coastal-marker-y',y.toFixed(2)+'px');
+  }
   drawSky(horizon,tod,condition,lighting);
   ctx.clearRect(0,0,width,height);
   if(!welcome)drawCoast(selection.region,theme,horizon);

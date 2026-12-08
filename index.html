@@ -1657,33 +1657,36 @@ body.zen-mode #app #tide-view-toggle #zen-next-tide{font-weight:650;letter-spaci
 body.zen-mode #app #tide-view-toggle{outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
 body.zen-mode #app #tide-view-toggle:focus-visible .level-label{text-decoration:underline;text-underline-offset:4px}
 
-/* A thin right-hand ruler follows the shared water horizon. */
-body{--gauge-inset:max(18px,calc((100vw - 480px)/2 + 22px))}
-#gauge-rail{left:auto;right:var(--gauge-inset);width:1px}
-#gauge-track{width:1px;border-radius:1px;background:#f1fbff73;box-shadow:0 0 3px #092c4a44}
-#gauge-fill-bar{background:#93e6e6bb}
-#gauge-mid,#gauge-top-tick,#gauge-bot-tick{width:8px;height:1px;background:#f8feffd1}
-#gauge-25,#gauge-75{width:5px;background:#f8feff99}
-#gauge-dot{left:auto;right:calc(var(--gauge-inset) - 4.5px);width:10px;height:10px}
-#gauge-dot-circle{box-sizing:border-box;width:10px;height:10px;border:1px solid #e2fffa;
-  background:#a2efe0;box-shadow:0 0 7px #9af2e08a;animation:none}
-#gauge-high-label,#gauge-low-label{left:auto;right:calc(var(--gauge-inset) + 11px);
-  text-align:right;align-items:flex-end;gap:2px;pointer-events:none}
-#gauge-high-label{top:32%;transform:translateY(-78%)}
-#gauge-low-label{bottom:11%;transform:translateY(78%)}
-.g-time,.g-val,.g-name{color:#f6fbff;text-shadow:0 0 5px #0b2947,0 1px 2px #0b2947;
-  letter-spacing:0;font-variant-numeric:tabular-nums}
-.g-name{font-size:.59rem}
-.g-val{font-size:.73rem;font-weight:750}
-.g-time{font-size:.62rem;font-weight:650}
-body.zen-mode #gauge-high-label .g-time,body.zen-mode #gauge-low-label .g-time,
-body.zen-mode #gauge-high-label .g-val,body.zen-mode #gauge-low-label .g-val{display:none}
-body.zen-mode #gauge-high-label,body.zen-mode #gauge-low-label{right:var(--gauge-inset)}
-body.zen-mode #gauge-high-label{transform:translate(50%,-145%)}
-body.zen-mode #gauge-low-label{transform:translate(50%,145%)}
-body.zen-mode #gauge-rail,body.zen-mode #gauge-dot{opacity:1!important}
-#ocean.coastal-welcome~#gauge-rail,#ocean.coastal-welcome~#gauge-dot,
-#ocean.coastal-welcome~#gauge-high-label,#ocean.coastal-welcome~#gauge-low-label{visibility:hidden}
+/* One fixed overlay anchors all ruler components on the same axis. */
+#coastal-gauge{position:fixed;top:0;bottom:0;right:22px;right:max(22px,calc(50vw - 218px));
+  width:1px;z-index:23;pointer-events:none;color:#0a3047;font-family:system-ui,-apple-system,sans-serif}
+#coastal-gauge>#gauge-rail{position:absolute;inset:0 auto 0 0;width:1px;opacity:1!important}
+#coastal-gauge #gauge-track{width:1px;border-radius:1px;background:#effcffb3;box-shadow:0 0 2px #08314b49}
+#coastal-gauge #gauge-fill-bar{background:#b7f4e6b0}
+#coastal-gauge #gauge-top-tick,#coastal-gauge #gauge-bot-tick,#coastal-gauge #gauge-mid{width:7px;height:1px;background:#efffffcc}
+#coastal-gauge #gauge-25,#coastal-gauge #gauge-75{width:4px;height:1px;background:#f8feff9c}
+#coastal-gauge>#gauge-dot{position:absolute;left:0;right:auto;transform:translate(-50%,-50%);
+  width:11px;height:11px;opacity:1!important}
+#coastal-gauge #gauge-dot-circle{box-sizing:border-box;width:100%;height:100%;border:1px solid #d9fff4;
+  background:#a8e8db;box-shadow:0 0 6px #3eac9e89;animation:none}
+#coastal-gauge>#gauge-high-label,#coastal-gauge>#gauge-low-label{position:absolute;left:auto;
+  right:9px;align-items:flex-end;gap:2px;white-space:nowrap;text-align:right}
+#coastal-gauge>#gauge-high-label{top:32%;color:#0a3047;transform:translateY(-62%)}
+#coastal-gauge>#gauge-low-label{bottom:11%;color:#eafafa;transform:translateY(64%)}
+body.coastal-gauge-dark #coastal-gauge>#gauge-high-label{color:#eef9fb}
+#coastal-gauge .g-time,#coastal-gauge .g-val,#coastal-gauge .g-name{
+  color:inherit;font-family:inherit;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.06}
+#coastal-gauge>#gauge-high-label span{text-shadow:0 0 4px #d5eff4b8}
+body.coastal-gauge-dark #coastal-gauge>#gauge-high-label span,#coastal-gauge>#gauge-low-label span{text-shadow:0 1px 4px #08293f}
+#coastal-gauge .g-name{font-size:.62rem;font-weight:650}
+#coastal-gauge .g-val{font-size:.78rem;font-weight:740}
+#coastal-gauge .g-time{font-size:.67rem;font-weight:650}
+body.zen-mode #coastal-gauge .g-time,body.zen-mode #coastal-gauge .g-val{display:none}
+body.zen-mode #coastal-gauge>#gauge-high-label,body.zen-mode #coastal-gauge>#gauge-low-label{
+  right:auto;left:0;align-items:center}
+body.zen-mode #coastal-gauge>#gauge-high-label{transform:translate(-50%,-145%)}
+body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
+#ocean.coastal-welcome~#coastal-gauge{visibility:hidden}
 #app:has(#coastal-station[hidden]) #hero{margin:0;justify-content:flex-start;padding-top:clamp(58px,18dvh,160px)}
 #app #onboarding{gap:12px;color:#0a3045;text-shadow:0 0 12px #dcf7fdaa}
 #app.coastal-dark #onboarding{color:#f2fbff;text-shadow:0 1px 8px #10253c}
@@ -1835,6 +1838,7 @@ body.zen-mode #gauge-rail,body.zen-mode #gauge-dot{opacity:1!important}
 <div id="toast"></div>
 <div id="fish-school"></div>
 <!-- 게이지 -->
+<div id="coastal-gauge">
 <div id="gauge-rail">
   <div id="gauge-track">
     <div id="gauge-fill-bar"></div>
@@ -1857,6 +1861,7 @@ body.zen-mode #gauge-rail,body.zen-mode #gauge-dot{opacity:1!important}
   <span class="g-time" id="gauge-low-time"></span>
   <span class="g-val" id="gauge-low-val">--</span>
   <span class="g-name">간조</span>
+</div>
 </div>
 
 <!-- APP -->
@@ -2906,6 +2911,7 @@ async function applyTheme(region,wCode,windSpeed){
   const tod=getTimeOfDay();
   const wcat=getWeatherCat(wCode);
   document.getElementById('app').classList.toggle('coastal-dark',tod==='night'||tod==='evening'||wcat!=='clear'&&wcat!=='mostlyclear'&&wcat!=='partly');
+  document.body.classList.toggle('coastal-gauge-dark',tod==='night'||tod==='evening'||wcat==='storm'||wcat==='rain'||wcat==='shower');
   const pal=SKY_PAL[tod]?.[wcat]||SKY_PAL[tod]?.['clear']||SKY_PAL['day']['clear'];
   const rw=REGION_WATER[currentRegion];
 

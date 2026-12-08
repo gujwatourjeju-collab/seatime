@@ -6960,12 +6960,12 @@ function drawSky(tod,condition,lighting,opening=null){
   sky.drawImage(cloudTile(mode,i%3),x,y,span,cloudH);
  }
  sky.restore();
- const hazeEnd=intro?height:skyDepth+1;
- const haze=sky.createLinearGradient(0,skyDepth*.61,0,hazeEnd);
+ const hazeStart=skyDepth*.61;
+ const haze=sky.createLinearGradient(0,hazeStart,0,height);
  haze.addColorStop(0,'transparent');
- haze.addColorStop(intro?.58:1,rgba(air.sun??air.upper,thick?.18:.22));
- if(intro)haze.addColorStop(1,'transparent');
- sky.fillStyle=haze;sky.fillRect(0,skyDepth*.61,width,hazeEnd-skyDepth*.61);
+ haze.addColorStop(.58,rgba(air.sun??air.upper,thick?.18:.22));
+ haze.addColorStop(1,'transparent');
+ sky.fillStyle=haze;sky.fillRect(0,hazeStart,width,height-hazeStart);
  const shade=(1-openness)*.19+(dark?0:(1-daylight)*.15);
  if(shade>0){sky.fillStyle=rgba(dark?[8,18,34]:[26,47,63],shade);sky.fillRect(0,0,width,height);}
 }

@@ -1655,13 +1655,13 @@ body:not(.zen-mode) #app #tide-panel .tide-row{
 body.zen-mode #app #tide-view-toggle #tide-arrow{display:none!important}
 body.zen-mode #app #tide-view-toggle #zen-next-tide{font-weight:650;letter-spacing:0;color:inherit}
 body.zen-mode #app #tide-view-toggle{outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
-body.zen-mode #app #tide-view-toggle:focus-visible .level-label{text-decoration:underline;text-underline-offset:4px}
+body.zen-mode #app #tide-view-toggle:focus-visible{outline:1px solid currentColor;outline-offset:4px}
 
 /* One fixed overlay anchors all ruler components on the same axis. */
 #coastal-gauge{position:fixed;top:0;bottom:0;right:22px;right:max(22px,calc(50vw - 218px));
   width:1px;z-index:23;pointer-events:none;color:#0a3047;font-family:system-ui,-apple-system,sans-serif}
 #coastal-gauge>#gauge-rail{position:absolute;inset:0 auto 0 0;width:1px;opacity:1!important}
-#coastal-gauge #gauge-track{width:1px;border-radius:1px;background:#effcffb3;box-shadow:0 0 2px #08314b49}
+#coastal-gauge #gauge-track{top:var(--coastal-gauge-top,35%);bottom:var(--coastal-gauge-bottom,23%);width:1px;border-radius:1px;background:#effcffb3;box-shadow:0 0 2px #08314b49}
 #coastal-gauge #gauge-fill-bar{background:#b7f4e6b0}
 #coastal-gauge #gauge-top-tick,#coastal-gauge #gauge-bot-tick,#coastal-gauge #gauge-mid{width:7px;height:1px;background:#efffffcc}
 #coastal-gauge #gauge-25,#coastal-gauge #gauge-75{width:4px;height:1px;background:#f8feff9c}
@@ -1671,8 +1671,8 @@ body.zen-mode #app #tide-view-toggle:focus-visible .level-label{text-decoration:
   background:#a8e8db;box-shadow:0 0 6px #3eac9e89;animation:none}
 #coastal-gauge>#gauge-high-label,#coastal-gauge>#gauge-low-label{position:absolute;left:auto;
   right:9px;align-items:flex-end;gap:2px;white-space:nowrap;text-align:right}
-#coastal-gauge>#gauge-high-label{top:32%;color:#0a3047;transform:translateY(-62%)}
-#coastal-gauge>#gauge-low-label{bottom:11%;color:#eafafa;transform:translateY(64%)}
+#coastal-gauge>#gauge-high-label{top:var(--coastal-gauge-top,35%);color:#0a3047;transform:translateY(-62%)}
+#coastal-gauge>#gauge-low-label{bottom:var(--coastal-gauge-bottom,23%);color:#eafafa;transform:translateY(64%)}
 body.coastal-gauge-dark #coastal-gauge>#gauge-high-label{color:#eef9fb}
 #coastal-gauge .g-time,#coastal-gauge .g-val,#coastal-gauge .g-name{
   color:inherit;font-family:inherit;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.06}
@@ -1921,7 +1921,7 @@ body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
         <!-- 날씨 -->
         <div id="hero-wx" onclick="openWeatherSheet()"></div>
         <div class="hero-top-row"><span class="tide-badge" id="tide-badge" style="display:none"></span></div>
-        <div class="level-group" id="tide-view-toggle" role="button" tabindex="0" aria-label="단순·디테일 전환" aria-pressed="false" onclick="toggleZenMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleZenMode()}">
+        <div class="level-group" id="tide-view-toggle" role="button" tabindex="0" aria-label="단순·디테일 전환" aria-pressed="false" onclick="if(event.detail>0)this.blur();toggleZenMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleZenMode()}">
           <div class="level-label" id="level-label-text">예측 수위</div>
           <div id="level-wrap"><div id="level-big">--</div><span id="level-unit">cm</span><span id="tide-arrow" style="display:none"></span></div>
           <div id="zen-next-tide"></div>
@@ -3331,6 +3331,9 @@ function updateSkyObjects(wc,windSpd,cloudData){
 }
 
 /* ═══ 수위 & 게이지 ═══ */
+const GAUGE_TOP=.35,GAUGE_BOTTOM=.77;
+document.documentElement.style.setProperty('--coastal-gauge-top',GAUGE_TOP*100+'%');
+document.documentElement.style.setProperty('--coastal-gauge-bottom',(100-GAUGE_BOTTOM*100)+'%');
 let _lastPct=40,_isFalling=false;
 
 function setOceanLevel(pct,isFalling,animate=true){
@@ -3338,7 +3341,7 @@ function setOceanLevel(pct,isFalling,animate=true){
   const dirChanged=_isFalling!==!!isFalling;_lastPct=pct;_isFalling=isFalling;
   if(dirChanged){const bc=document.getElementById('bubbles');if(bc)bc.innerHTML='';}
   const vh=window.innerHeight;
-  const tTop=vh*.32,tBot=vh*.89,tH=tBot-tTop;
+  const tTop=vh*GAUGE_TOP,tBot=vh*GAUGE_BOTTOM,tH=tBot-tTop;
   const dotY=tBot-(pct/100)*tH;
   const waterPct=((vh-dotY)/vh)*100;
   const horizonTop=100-waterPct;

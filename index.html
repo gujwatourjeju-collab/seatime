@@ -1628,6 +1628,29 @@ body:not(.zen-mode) #app #tide-panel .tr-time{grid-row:1;grid-column:3;font-size
 #ocean.coastal-active #coastal-sky{display:block}
 #ocean.coastal-active #sky-sun,#ocean.coastal-active .sky-cloud{visibility:hidden}
 #ocean.coastal-active #sky-moon{filter:brightness(.91) saturate(.74)}
+
+/* Alarms occupy a reserved column, even when a row has no alarm action. */
+body:not(.zen-mode) #app #tide-panel .tide-row{
+  grid-template-columns:12px minmax(52px,1fr) minmax(56px,7ch) minmax(44px,6ch) 32px;
+  padding:1px 0;min-height:42px;gap:5px;color:var(--coastal-ink);
+}
+#app #tide-panel .tr-icon{font-size:.56rem}
+#app #tide-panel .tr-time{font-variant-numeric:tabular-nums}
+#app #tide-panel .tr-level small{font-size:.67em;font-weight:650}
+#app #tide-panel .tr-alarm{grid-column:5;grid-row:1;width:32px;height:36px;display:grid;place-items:center}
+#app #tide-panel .tide-alarm-btn{display:grid;place-items:center;padding:0;margin:0;width:32px;height:36px;color:inherit;opacity:.68}
+#app #tide-panel .tide-alarm-btn.active{opacity:1}
+#app #tide-panel .day-tag{padding:0 2px;background:none;color:inherit;opacity:.75}
+#app #ci-flip-wrap #current-info .ci-row{display:grid;align-items:center;
+  grid-template-columns:max-content minmax(36px,1fr) 4ch 14px;gap:9px;
+  border-bottom:1px solid color-mix(in srgb,currentColor 28%,transparent)}
+#app #ci-flip-wrap .ci-bars{display:block;position:relative;height:4px;width:100%;margin:0;
+  border-radius:999px;background:color-mix(in srgb,currentColor 24%,transparent);overflow:hidden}
+#app #ci-flip-wrap .ci-bars .ci-bar{display:none}
+#app #ci-flip-wrap .ci-bars::after{content:"";display:block;height:100%;width:var(--current-fill,0%);
+  border-radius:inherit;background:#70c9ba;transition:width .32s ease}
+#app #ci-flip-wrap .ci-desc{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#app #ci-flip-wrap .ci-chevron{justify-self:end}
 </style>
 <!-- AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
@@ -1872,7 +1895,7 @@ body:not(.zen-mode) #app #tide-panel .tr-time{grid-row:1;grid-column:3;font-size
           <div id="current-info">
             <div class="ci-row" onclick="toggleCiDetail(event)">
               <span class="ci-label">물살 세기</span>
-              <div class="ci-bars" id="ci-bars">
+              <div class="ci-bars" id="ci-bars" role="meter" aria-label="물살 세기" aria-valuemin="0" aria-valuemax="100">
                 <div class="ci-bar"></div><div class="ci-bar"></div>
                 <div class="ci-bar"></div><div class="ci-bar"></div><div class="ci-bar"></div>
               </div>
@@ -2472,7 +2495,11 @@ function renderCurrentInfo(tn){
     bars[i].classList.toggle('on',i<d.bars);
     if(i<d.bars){bars[i].style.setProperty('--bar-color',bc.color);bars[i].style.setProperty('--bar-glow',bc.glow);}
   }
-  document.getElementById('ci-current-desc').textContent=calcTidalPct(tn)+'%';
+  const percent=calcTidalPct(tn);
+  const meter=document.getElementById('ci-bars');
+  meter.style.setProperty('--current-fill',Math.max(0,Math.min(100,percent))+'%');
+  meter.setAttribute('aria-valuenow',String(percent));
+  document.getElementById('ci-current-desc').textContent=percent+'%';
 
   // 수중
   const diveStars=document.getElementById('ci-dive-stars').children;
@@ -4181,8 +4208,9 @@ function renderTide(data,name,isToday,isRealToday){
     }
     return `<div class="tide-row${isDim?' is-dim':''}${!isDim?' is-today':''}">
       <div class="tr-icon" style="color:${color}">${isH?'▲':'▼'}</div>
-      <div class="tr-body"><div class="tr-level">${item.level}cm${alarmBtn}${tag}</div><div class="tr-label">${isPrevious?'직전 ':''}${isH?'만조':'간조'}</div></div>
-      <div class="tr-time">${item.time}</div>
+      <div class="tr-body"><div class="tr-level">${item.level}<small> cm</small></div><div class="tr-label">${isPrevious?'직전 ':''}${isH?'만조':'간조'}</div></div>
+      <div class="tr-time">${tag}${item.time}</div>
+      <div class="tr-alarm">${alarmBtn}</div>
     </div>`;
   }).join('');
 }
@@ -6721,27 +6749,52 @@ function paint(now) {
       ctx.restore();
     }
   }
-  for(let i=0;i<45;i++){
-    const x=noise(i+92)*width;
-    const depth=noise(i+49);
-    const y=horizon+4+depth*depth*(height-horizon)*.32+wave(x)*.53;
-    const length=6+noise(i+45)*(38+depth*30);
+  // Layered ripples: projected depth changes their spacing, size and glare.
+  const depthRange=height-horizon;
+  for(let i=0;i<61;i++){
+    const seed=i*29+1701;
+    const depth=Math.pow(noise(seed+4),1.65);
+    const span=width+116;
+    const drift=elapsed*(3.3+depth*9.5)*(i%3===0?-1:1);
+    const x=((noise(seed)*span+drift)%span+span)%span-58;
+    const y=horizon+2+depth*depthRange*.56+wave(x)*(.68-depth*.39)+Math.sin(phase*.76+i)*1.7;
+    const length=(9+noise(seed+6)*54)*(1.03+depth*.53);
+    const zenith=lighting.progress*Math.PI;
+    const lightAxis=width*(.18+.66*lighting.progress);
+    const beam=Math.exp(-Math.pow((x-lightAxis)/(width*(.16+depth*.19)),2));
+    const flash=.50+.50*Math.pow(.5+.5*Math.sin(elapsed*(1.1+noise(seed+7))+i),2);
+    const dayGlow=theme.sunlight*beam*(.72+.28*Math.sin(zenith));
+    const tint=i%4===0?[5,33,52]:theme.light;
+    const alpha=(i%4===0?.17:.065+dayGlow*.74)*flash*Math.exp(-depth*2.15);
+    const glint=ctx.createLinearGradient(x,y,x+length,y);
+    glint.addColorStop(0,rgba(tint,0));glint.addColorStop(.34,rgba(tint,alpha*.79));
+    glint.addColorStop(.58,rgba(tint,alpha));glint.addColorStop(1,rgba(tint,0));
     ctx.beginPath();ctx.moveTo(x,y);
-    ctx.quadraticCurveTo(x+length*.48,y-2.5+Math.sin(phase+i)*2,x+length,y+1.2);
-    ctx.strokeStyle=rgba(theme.light,(.018+theme.sunlight*.12)*Math.exp(-depth*2.2));ctx.stroke();
+    ctx.bezierCurveTo(x+length*.24,y-2.2+Math.sin(phase+i)*1.4,
+      x+length*.55,y+1.9+Math.cos(phase+i)*1.8,x+length,y-.6);
+    ctx.lineWidth=.58+depth*.90;ctx.strokeStyle=glint;ctx.stroke();
   }
   if(selection.region!=='east') drawSeaLife(selection.region,theme,horizon);
   drawWhitecaps(selection.region,horizon,wave,force);
   ctx.restore();
-  for(let layer=2;layer>=0;layer--){
-    ctx.beginPath();
-    for(let x=0;x<=width+4;x+=4){
-      const y=horizon+wave(x+layer*12)*(1+layer*.09)-layer*2;
-      if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  // Backlit crests are broken into short runs, without a solid white outline.
+  for(let layer=0;layer<3;layer++){
+    const step=3,spacing=24+layer*12;
+    const glow=ctx.createLinearGradient(0,horizon,width,horizon);
+    const lightPos=.18+.66*lighting.progress;
+    glow.addColorStop(0,rgba(theme.light,.09));
+    glow.addColorStop(lightPos,rgba(theme.light,.23-layer*.035+theme.sunlight*.31));
+    glow.addColorStop(1,rgba(theme.light,.075));
+    ctx.strokeStyle=glow;ctx.lineWidth=layer===0?1.25:.65;
+    for(let from=(elapsed*(3.7+layer*1.6))%spacing-spacing;from<width;from+=spacing){
+      const to=from+spacing*(.46+.30*noise(Math.floor((from+spacing)/spacing)+layer*19));
+      ctx.beginPath();
+      for(let x=from;x<=to;x+=step){
+        const y=horizon+wave(x+layer*9)*(1+layer*.11)+layer*1.9;
+        if(x===from)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      }
+      ctx.stroke();
     }
-    ctx.strokeStyle=rgba(theme.light,layer===0?.53+theme.sunlight*.22:.21-layer*.045);
-    ctx.lineWidth=layer===0?1.5:1;
-    ctx.stroke();
   }
   if(selection.region==='east' && moving) drawJumpingFish(theme,horizon,wave);
   schedule(true);

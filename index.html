@@ -7013,6 +7013,32 @@ function drawTidalBubbles(horizon,wave,theme){
   ctx.restore();
 }
 
+const SURFACE_STEP=4;
+let tidalPhase=0;
+function sampleSurface(wave,x){
+  const left=Math.floor(x/SURFACE_STEP)*SURFACE_STEP;
+  return wave(left)+(wave(left+SURFACE_STEP)-wave(left))*(x-left)/SURFACE_STEP;
+}
+
+function drawSurfaceHighlights(horizon,wave,theme,lighting){
+  const spacing=33,drift=(elapsed*3.7)%spacing;
+  for(let x=drift-spacing;x<width;x+=spacing){
+    const length=12+noise(Math.floor(x/spacing)+37)*17;
+    const beam=Math.exp(-Math.pow((x/width-(.18+.66*lighting.progress))/.25,2));
+    const alpha=.10+theme.sunlight*beam*.38;
+    const glow=ctx.createLinearGradient(x,0,x+length,0);
+    glow.addColorStop(0,rgba(theme.light,0));
+    glow.addColorStop(.52,rgba(theme.light,alpha));
+    glow.addColorStop(1,rgba(theme.light,0));
+    ctx.strokeStyle=glow;ctx.lineWidth=.95;
+    ctx.beginPath();
+    ctx.moveTo(x,horizon+sampleSurface(wave,x)+.9);
+    for(let px=x+3;px<x+length;px+=3)ctx.lineTo(px,horizon+sampleSurface(wave,px)+.9);
+    ctx.lineTo(x+length,horizon+sampleSurface(wave,x+length)+.9);
+    ctx.stroke();
+  }
+}
+
 function paint(now) {
   if (!width||document.hidden){lastCloudFrame=0;schedule(false);return;}
   const dt = last && moving ? Math.min((now-last)/1000,.04) : 0;
@@ -7040,7 +7066,8 @@ function paint(now) {
   const theme={...weather[key],sunlight:weather[key].sunlight*lighting.daylight*lighting.openness},palette=palettes[region];
   const horizon=welcome?height*(GAUGE_TOP+(GAUGE_BOTTOM-GAUGE_TOP)*smoothstep(0,1,progress)):
     Math.max(1,Math.min(height-1,legacyHorizon.getBoundingClientRect().top-ocean.getBoundingClientRect().top));
-  const phase=elapsed*(_isFalling?-1:1);
+  tidalPhase+=dt*(_isFalling?-1:1);
+  const phase=tidalPhase;
   const force=key==='storm'?.8:0;
   const wave = x => theme.wave * (1 + force*.52) *
     (Math.sin(x*.037+phase*(1.2+force*.33))*2.55 + Math.sin(x*.077-phase*.87)*.9);
@@ -7055,13 +7082,14 @@ function paint(now) {
   ctx.restore();
   ctx.save();
   ctx.beginPath(); ctx.moveTo(0,horizon+wave(0));
-  for(let x=4;x<=width+4;x+=4) ctx.lineTo(x,horizon+wave(x));
+  for(let x=SURFACE_STEP;x<width;x+=SURFACE_STEP)ctx.lineTo(x,horizon+wave(x));
+  ctx.lineTo(width,horizon+sampleSurface(wave,width));
   ctx.lineTo(width,height); ctx.lineTo(0,height); ctx.closePath(); ctx.clip();
   const waterColor=ctx.createLinearGradient(0,horizon,0,height);
   waterColor.addColorStop(0,rgba(mix(dim(palette.tint,theme.dim),theme.light,.12),1));
   waterColor.addColorStop(.26,rgba(dim(palette.tint,theme.dim*.89),1));
   waterColor.addColorStop(1,rgba(dim(palette.deep,theme.dim),1));
-  ctx.fillStyle=waterColor; ctx.fillRect(0,horizon-10,width,height-horizon+10);
+  ctx.fillStyle=waterColor;ctx.fillRect(0,0,width,height);
   if (theme.sunlight) {
     const depth = height-horizon;
     for (let i=0; i<4; i++) {
@@ -7110,30 +7138,11 @@ function paint(now) {
   if(!welcome&&moving)drawTidalBubbles(horizon,wave,theme);
   if(!welcome&&selection.region!=='east')drawSeaLife(selection.region,theme,horizon);
   drawWhitecaps(selection.region,horizon,wave,force);
+  drawSurfaceHighlights(horizon,wave,theme,lighting);
   ctx.restore();
-  // Backlit crests are broken into short runs, without a solid white outline.
-  for(let layer=0;layer<3;layer++){
-    const step=3,spacing=24+layer*12;
-    const glow=ctx.createLinearGradient(0,horizon,width,horizon);
-    const lightPos=.18+.66*lighting.progress;
-    glow.addColorStop(0,rgba(theme.light,.09));
-    glow.addColorStop(lightPos,rgba(theme.light,.23-layer*.035+theme.sunlight*.31));
-    glow.addColorStop(1,rgba(theme.light,.075));
-    ctx.strokeStyle=glow;ctx.lineWidth=layer===0?1.25:.65;
-    for(let from=(elapsed*(3.7+layer*1.6))%spacing-spacing;from<width;from+=spacing){
-      const to=from+spacing*(.46+.30*noise(Math.floor((from+spacing)/spacing)+layer*19));
-      ctx.beginPath();
-      for(let x=from;x<=to;x+=step){
-        const y=horizon+wave(x+layer*9)*(1+layer*.11)+layer*1.9;
-        if(x===from)ctx.moveTo(x,y);else ctx.lineTo(x,y);
-      }
-      ctx.stroke();
-    }
-  }
   if(!welcome&&selection.region==='east'&&moving)drawJumpingFish(theme,horizon,wave);
   if(!welcome&&markerX>=0&&markerX<=width){
-    const left=Math.floor(markerX/4)*4;
-    const y=horizon+wave(left)+(wave(left+4)-wave(left))*(markerX-left)/4;
+    const y=horizon+sampleSurface(wave,markerX);
     ctx.beginPath();ctx.arc(markerX,y,5,0,Math.PI*2);
     ctx.fillStyle='#a8e8db';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#d9fff4';ctx.stroke();
   }

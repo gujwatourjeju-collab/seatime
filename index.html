@@ -1651,6 +1651,11 @@ body:not(.zen-mode) #app #tide-panel .tide-row{
   border-radius:inherit;background:#70c9ba;transition:width .32s ease}
 #app #ci-flip-wrap .ci-desc{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 #app #ci-flip-wrap .ci-chevron{justify-self:end}
+
+body.zen-mode #app #tide-view-toggle #tide-arrow{display:none!important}
+body.zen-mode #app #tide-view-toggle #zen-next-tide{font-weight:650;letter-spacing:0;color:inherit}
+body.zen-mode #app #tide-view-toggle{outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
+body.zen-mode #app #tide-view-toggle:focus-visible .level-label{text-decoration:underline;text-underline-offset:4px}
 </style>
 <!-- AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
@@ -4062,7 +4067,7 @@ function renderTide(data,name,isToday,isRealToday){
     const lu=_elLevelUnit||(_elLevelUnit=$('level-unit'));if(lu)lu.textContent=unitM?'m':'cm';
     const nm=toMins(cur),nextTide=data.find(d=>!d.isCurrent&&toMins(d)>nm),isFalling=nextTide?.type==='low';
     const prevTide=[...data].reverse().find(d=>!d.isCurrent&&toMins(d)<=nm);
-    if(nextTide){const diff=toMins(nextTide)-nm,h=Math.floor(diff/60),m=diff%60;(_elStatusPill||(_elStatusPill=$('status-pill'))).textContent=isFalling?'↓ 빠지는 중':'↑ 차오르는 중';(_elTimeleftPill||(_elTimeleftPill=$('timeleft-pill'))).textContent=`${isFalling?'간조':'만조'} ${h>0?h+'시간 ':''}${m}분 전`;window.__app.nextTideLabel=`${isFalling?'간조':'만조'} ${h>0?h+'시간 ':''}${m}분 남음`;const znt=$('zen-next-tide');if(znt){const nc=nextTide.type==='high'?'#ff5c7c':'#1a5cff',nl=nextTide.type==='high'?'만조':'간조';znt.innerHTML=`<div><span style="color:${nc};text-shadow:0 0 8px rgba(0,0,0,.3)">${nl}</span> ${h>0?h+'시간 ':''}${m}분 남음</div>`;}const ta=_elTideArrow||(_elTideArrow=$('tide-arrow'));if(ta){ta.style.display='';ta.textContent=isFalling?'▼':'▲';ta.style.color=isFalling?'#1a5cff':'#ff5c7c';}}else{window.__app.nextTideLabel=null;const ta=_elTideArrow||(_elTideArrow=$('tide-arrow'));if(ta)ta.style.display='none';const znt=$('zen-next-tide');if(znt)znt.innerHTML='';}
+    if(nextTide){const diff=toMins(nextTide)-nm,h=Math.floor(diff/60),m=diff%60;(_elStatusPill||(_elStatusPill=$('status-pill'))).textContent=isFalling?'↓ 빠지는 중':'↑ 차오르는 중';(_elTimeleftPill||(_elTimeleftPill=$('timeleft-pill'))).textContent=`${isFalling?'간조':'만조'} ${h>0?h+'시간 ':''}${m}분 전`;window.__app.nextTideLabel=`${isFalling?'간조':'만조'} ${h>0?h+'시간 ':''}${m}분 남음`;const znt=$('zen-next-tide');if(znt)znt.textContent=window.__app.nextTideLabel;const ta=_elTideArrow||(_elTideArrow=$('tide-arrow'));if(ta){ta.style.display='';ta.textContent=isFalling?'▼':'▲';ta.style.color=isFalling?'#1a5cff':'#ff5c7c';}}else{window.__app.nextTideLabel=null;const ta=_elTideArrow||(_elTideArrow=$('tide-arrow'));if(ta)ta.style.display='none';const znt=$('zen-next-tide');if(znt)znt.innerHTML='';}
     document.getElementById('tide-panel').style.marginTop='-135px';
     document.getElementById('hero').style.flex='1';
     document.getElementById('hero').style.paddingTop='0';

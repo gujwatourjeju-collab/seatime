@@ -1701,6 +1701,47 @@ body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
 #splash .sp-logo{width:54px;height:54px;border-radius:15px;animation:none;opacity:.93}
 #splash .sp-title{font:780 clamp(3rem,14vw,4.2rem)/1.1 system-ui;letter-spacing:-.068em;margin-top:13px}
 #splash-status{margin-top:16px;letter-spacing:.055em}
+
+/* Quiet shared typography and a separate right-hand gauge lane. */
+:root{--coastal-font:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#app,#app #level-big,#app #level-unit,#app .tr-time,#app .tr-level,#coastal-gauge,#splash .sp-title,#onboarding .ob-title{
+  font-family:var(--coastal-font)!important}
+.coastal-icon{display:block;width:16px;height:16px;flex:none}
+#header #hdr-wx .coastal-icon{width:18px;height:18px}
+#app #tide-arrow,#app .tr-icon,#app .date-pill-label,#app .ci-chevron,#app #fav-star{color:var(--coastal-ink)!important}
+#app #tide-arrow{font-size:.89rem;filter:none;align-self:center;text-shadow:none}
+#app #tide-panel .tide-alarm-btn{color:var(--coastal-ink)!important}
+#app #tide-panel .tide-alarm-btn.active .coastal-icon{fill:currentColor;fill-opacity:.17;stroke-width:2}
+#app #tide-panel .coastal-actions{display:flex;justify-content:space-between;align-items:center;
+  gap:8px;border-top:1px solid color-mix(in srgb,var(--coastal-ink),transparent 71%)}
+#app #tide-panel .coastal-actions button{min-height:40px;margin:0;padding:0 2px;align-self:auto;
+  color:var(--coastal-ink);text-shadow:var(--coastal-shadow);background:none;border:0;font-size:.72rem;font-weight:650}
+body.zen-mode #app #tide-panel .coastal-actions{display:none}
+#app #footer{display:none}
+#app #tide-list{padding-bottom:0}
+#app #hero-glass>.hero-top-row:has(#fav-star){right:0;top:0}
+#app #hero-glass #tide-badge{letter-spacing:0}
+#refresh-btn{background:#0a2b4260;border:1px solid #e1faff58;box-shadow:none;color:#e6f7f8}
+#refresh-btn svg{stroke:currentColor}
+@media(max-width:600px){
+ body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{padding-left:6%!important;padding-right:21%!important}
+ body:not(.zen-mode) #app #hero-glass{width:100%!important}
+ body:not(.zen-mode) #app #tide-panel{padding-left:6%;padding-right:21%}
+ #app:not(.coastal-dark) .gauge-title{color:var(--coastal-ink)}
+}
+body.splash-active #splash{background:#071b2b26;backdrop-filter:none}
+body.splash-active #splash #sp-sky,body.splash-active #splash #splash-water,
+body.splash-active #splash #sp-sun,body.splash-active #splash #sp-moon,
+body.splash-active #splash #sp-glow,body.splash-active #splash .sp-star{display:none}
+body.splash-active #splash .sp-content{position:absolute;top:26%;margin:0;gap:8px}
+body.splash-active #splash .sp-logo{display:none}
+body.splash-active #splash .sp-title{color:#0b2b41;text-shadow:0 0 20px #dbf8f7b8;margin:0}
+body.splash-active:has(#app.coastal-dark) #splash .sp-title{color:#f3fbff;text-shadow:0 1px 7px #10243a}
+body.splash-active #splash #splash-status{margin:0;color:inherit}
+#app #onboarding{gap:14px}
+#app #onboarding .ob-title{font-weight:770!important}
+#app #onboarding .ob-sub{font-size:.91rem;font-weight:550}
+#app #onboarding .ob-btn{min-width:153px;justify-content:space-between;gap:16px;background:#102f43e8}
 </style>
 <!-- AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
@@ -1880,7 +1921,7 @@ body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
       <div id="hdr-wx" onclick="openWeatherSheet()"></div>
       <div id="clock">--:--:--</div>
       <div id="solar-date"></div>
-      <div id="lunar" onclick="openMoonPopup()">음력 --월 --일 (-) 🌙</div>
+      <div id="lunar" onclick="openMoonPopup()">음력 --월 --일</div>
       <div class="unit-switch" id="zen-switch" onclick="toggleZenMode()" role="button" aria-label="단순/디테일 모드 전환">
         <div class="unit-opt" data-val="simple">단순</div>
         <div class="unit-opt" data-val="detail">디테일</div>
@@ -1928,7 +1969,6 @@ body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
           <div id="zen-next-tide"></div>
         </div>
         <div class="hg-divider"></div>
-        <button type="button" class="coastal-record" onclick="openLogSheet()">수위 기록</button>
         <!-- 조류 -->
         <div id="ci-flip-wrap">
           <div id="current-info">
@@ -1987,6 +2027,10 @@ body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
       <div class="panel-upd" id="panel-upd"></div>
     </div>
     <div class="tide-scroll" id="tide-list" onclick="if(!event.target.closest('.tide-alarm-btn'))openTideGraph()"></div>
+    <div class="coastal-actions">
+      <button type="button" onclick="openTideGraph()">하루 조석</button>
+      <button type="button" class="coastal-record" onclick="openLogSheet()">수위 기록</button>
+    </div>
     <div id="footer">
       <div class="credit" id="last-update"></div>
     </div>
@@ -3826,7 +3870,7 @@ async function updateLunarDisplay(){
   // 먼저 로컬 계산값으로 표시
   const ldLocal=getLunarDay(d),lmLocal=getLunarMonth(d);
   const msLocal=typeof lmLocal==='string'?lmLocal:lmLocal+'월';
-  document.getElementById('lunar').textContent=`음력 ${msLocal} ${ldLocal}일 🌙`;
+  document.getElementById('lunar').textContent=`음력 ${msLocal} ${ldLocal}일`;
 }
 function updateDateNav(){const d=getOffsetDate(selectedDateOffset);const ds=`${d.getMonth()+1}/${d.getDate()}`;const dl=selectedDateOffset===0?'오늘':selectedDateOffset>0?`+${selectedDateOffset}일`:`${selectedDateOffset}일`;document.getElementById('date-solar').textContent=ds;document.getElementById('date-label').textContent=dl;const dp=document.getElementById('date-pill-text');if(dp)dp.textContent=ds;const dpl=document.getElementById('date-pill-label');if(dpl)dpl.textContent=zenMode?(selectedDateOffset===0?'오늘':`${d.getMonth()+1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`):dl;const ll=document.getElementById('level-label-text');if(ll)ll.textContent=selectedDateOffset===0?'예측 수위':selectedDateOffset>0?'예상 물높이':'같은시각 물높이';}
 function updateClock(){const n=new Date();(_elClock||(_elClock=$('clock'))).textContent=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0');const sd=$('solar-date');if(sd)sd.textContent=(n.getMonth()+1)+'월 '+n.getDate()+'일 ('+WEEKDAYS[n.getDay()]+')';}
@@ -4063,6 +4107,17 @@ function scaleTides(data,scale,tc,isToday,tcH,tcL){
 function toMins(item){if(!item)return 0;if(item.mins!=null)return item.mins;if(!item.time)return 0;const[h,m]=item.time.split(':').map(Number),b=h*60+m;if(item.isYesterday)return b-1440;if(item.isNextDay)return b+1440;return b;}
 function minsToTime(m){const a=((m%1440)+1440)%1440;return String(Math.floor(a/60)).padStart(2,'0')+':'+String(a%60).padStart(2,'0');}
 
+function coastalIcon(name){
+  const icons={
+    sun:'<circle cx="12" cy="12" r="3.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/>',
+    moon:'<path d="M21 13a8.6 8.6 0 0 1-10-10A8.7 8.7 0 1 0 21 13Z"/>',
+    cloud:'<path d="M7 18h11a3.6 3.6 0 1 0-.7-7.1A5 5 0 0 0 8 9.8 4.2 4.2 0 1 0 7 18Z"/>',
+    rain:'<path d="M7 15h11a3.4 3.4 0 1 0-.7-6.7A5 5 0 0 0 8 7.2 3.9 3.9 0 1 0 7 15Zm2 3-1 3m5-3-1 3m5-3-1 3"/>',
+    storm:'<path d="M7 15h11a3.4 3.4 0 1 0-.7-6.7A5 5 0 0 0 8 7.2 3.9 3.9 0 1 0 7 15Zm5 0-2.5 4H13l-1.5 3"/>',
+    bell:'<path d="M18 8a6 6 0 1 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/>'
+  };
+  return '<svg class="coastal-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
+}
 function renderTide(data,name,isToday,isRealToday){
   if(isRealToday===undefined)isRealToday=isToday;
   data.sort((a,b)=>toMins(a)-toMins(b));
@@ -4246,7 +4301,7 @@ function renderTide(data,name,isToday,isRealToday){
         const _aDateStr=_aDate.getFullYear()+'-'+String(_aDate.getMonth()+1).padStart(2,'0')+'-'+String(_aDate.getDate()).padStart(2,'0');
         const _aKey=_aDateStr+'_'+item.time;
         const _aActive=_tideAlarms[_aKey]?' active':'';
-        alarmBtn=`<button class="tide-alarm-btn${_aActive}" onclick="toggleTideAlarm(this,'${item.time}','${_atype}','${_aDateStr}')" title="30분 전 알림">🔔</button>`;
+        alarmBtn=`<button class="tide-alarm-btn${_aActive}" onclick="toggleTideAlarm(this,'${item.time}','${_atype}','${_aDateStr}')" title="30분 전 알림" aria-label="30분 전 알림">${coastalIcon('bell')}</button>`;
       }
     }
     return `<div class="tide-row${isDim?' is-dim':''}${!isDim?' is-today':''}">
@@ -4414,7 +4469,7 @@ async function loadWeather(lat,lng){
     const wxTemp=selectedDateOffset===0?Math.round(data.current.temperature_2m)+'°':(()=>{const di2=(()=>{const t=dateToStr(getOffsetDate(selectedDateOffset)),iso=`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;let i=dailyDates.indexOf(iso);return i<0?selectedDateOffset:i;})();const hi=Math.round(data.daily.temperature_2m_max[di2]),lo=Math.round(data.daily.temperature_2m_min[di2]);return `${hi}°/${lo}°`;})();
     const seaTemp=md&&md.current&&md.current.sea_surface_temperature!=null?` 💧${Math.round(md.current.sea_surface_temperature)}°`:'';
     const _wxName=wxName(wCode);
-    if(hwEl){hwEl.innerHTML=`<div class="hw-line1"><span aria-hidden="true">${wxIcon}</span><strong>${wxTemp}</strong><span>${_wxName}</span></div><div class="hw-line2">${dir}풍 ${ws} m/s</div>`;hwEl.classList.add('show');}
+    if(hwEl){hwEl.innerHTML=`<div class="hw-line1">${coastalIcon(wCode>=95?'storm':wCode>=51?'rain':wCode>=2?'cloud':getTimeOfDay()==='night'?'moon':'sun')}<strong>${wxTemp}</strong><span>${_wxName}</span></div><div class="hw-line2">${dir}풍 ${ws} m/s</div>`;hwEl.classList.add('show');}
     if(heroWxEl){heroWxEl.style.display='none';}}
     const tempStr=selectedDateOffset===0?` ${Math.round(data.current.temperature_2m)}°`:(()=>{const di2=(()=>{const t=dateToStr(getOffsetDate(selectedDateOffset)),iso=`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;let i=dailyDates.indexOf(iso);return i<0?selectedDateOffset:i;})();const hi=Math.round(data.daily.temperature_2m_max[di2]),lo=Math.round(data.daily.temperature_2m_min[di2]);return ` ${hi}°/${lo}°`;})();
     wx.textContent=`${wxName(wCode)}${tempStr}`;
@@ -6745,7 +6800,7 @@ function paint(now) {
   last = now;
   elapsed += dt;
   const station=currentStation?getStation(currentStation):null;
-  const welcome=!currentStation;
+  const welcome=!currentStation||(document.body.classList.contains('splash-active')&&hero.style.display!=='flex');
   const active=welcome||station&&selectedDateOffset===0&&legacyWater.style.opacity==='1'&&hero.style.display!=='none';
   ocean.classList.toggle('coastal-welcome',welcome);
   ocean.classList.toggle('coastal-active',!!active);

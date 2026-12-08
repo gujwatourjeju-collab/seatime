@@ -1551,6 +1551,24 @@ body.zen-mode #level-unit{font-size:1.2rem!important;font-weight:300!important;o
 /* 관측소 선택 시트 내 커스텀 포인트 그리드 */
 #step-custom-points{display:none}
 
+
+#coastal-scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+#ocean.coastal-active #coastal-scene{display:block}
+#ocean.coastal-active #ocean-water,#ocean.coastal-active #horizon{visibility:hidden}
+#zen-switch{display:none!important}
+.coastal-menu{background:none;border:0;color:inherit;padding:8px;min-width:44px;min-height:44px}
+.coastal-menu svg{width:17px;height:17px}
+#tide-view-toggle{cursor:pointer;border-radius:12px}
+#tide-view-toggle:focus-visible,.coastal-menu:focus-visible,.coastal-record:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#hero-glass{background:none;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+.coastal-record{align-self:flex-end;border:0;background:none;color:#e6f7fa;min-height:34px;font:inherit;font-size:.7rem;cursor:pointer}
+body.zen-mode .coastal-record{display:none}
+body:not(.zen-mode) #tide-panel .tide-row{background:none!important;border:0!important;border-bottom:1px solid #e6faff38!important;border-radius:0!important;box-shadow:none!important}
+body:not(.zen-mode) #tide-panel .tr-time,body:not(.zen-mode) #tide-panel .tr-level{font-variant-numeric:tabular-nums}
+#header .hdr-left-wrap{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:2px 3px}
+#header #hdr-wx,#header #wx-alert{grid-column:1/-1}
+#coastal-station{background:none;border:0;color:inherit;font-family:inherit;font-size:1rem;font-weight:700;text-align:left;min-height:44px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app #station-pill{display:none}
 </style>
 <!-- AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
@@ -1669,6 +1687,7 @@ body.zen-mode #level-unit{font-size:1.2rem!important;font-weight:300!important;o
     <div id="sky-sun"><div class="sun-rays"></div></div>
     <div id="rain-container"></div>
   </div>
+  <canvas id="coastal-scene" aria-hidden="true"></canvas>
   <div id="ocean-water">
     <div id="water-body"></div>
     <div id="bubbles"></div>
@@ -1717,10 +1736,11 @@ body.zen-mode #level-unit{font-size:1.2rem!important;font-weight:300!important;o
 <div id="app">
   <div id="header">
     <div class="hdr-left-wrap">
-      <div class="hdr-left" onclick="openDrawer()" role="button" aria-label="메뉴">
+      <button type="button" class="hdr-left coastal-menu" onclick="openDrawer()" aria-label="메뉴">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         <span id="hdr-sub" style="display:none"></span>
-      </div>
+      </button>
+      <button type="button" id="coastal-station" onclick="openSheet()" aria-label="관측소 선택" hidden></button>
       <div id="hdr-wx" onclick="openWeatherSheet()"></div>
       <div id="wx-alert" style="display:none"></div>
     </div>
@@ -1780,12 +1800,13 @@ body.zen-mode #level-unit{font-size:1.2rem!important;font-weight:300!important;o
         <!-- 날씨 -->
         <div id="hero-wx" onclick="openWeatherSheet()"></div>
         <div class="hero-top-row"><span class="tide-badge" id="tide-badge" style="display:none"></span></div>
-        <div class="level-group">
+        <div class="level-group" id="tide-view-toggle" role="button" tabindex="0" aria-label="단순·디테일 전환" aria-pressed="false" onclick="toggleZenMode()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleZenMode()}">
           <div class="level-label" id="level-label-text">현재 물높이</div>
-          <div id="level-wrap"><div id="level-big" onclick="openLogSheet()">--</div><span id="level-unit">cm</span><span id="tide-arrow" style="display:none"></span></div>
+          <div id="level-wrap"><div id="level-big">--</div><span id="level-unit">cm</span><span id="tide-arrow" style="display:none"></span></div>
           <div id="zen-next-tide"></div>
         </div>
         <div class="hg-divider"></div>
+        <button type="button" class="coastal-record" onclick="openLogSheet()">수위 기록</button>
         <!-- 조류 -->
         <div id="ci-flip-wrap">
           <div id="current-info">
@@ -3907,6 +3928,7 @@ function minsToTime(m){const a=((m%1440)+1440)%1440;return String(Math.floor(a/6
 function renderTide(data,name,isToday,isRealToday){
   if(isRealToday===undefined)isRealToday=isToday;
   data.sort((a,b)=>toMins(a)-toMins(b));
+  updateStationPill();
   // 온보딩 숨김, 패널 헤더 표시
   const ob=document.getElementById('onboarding');if(ob)ob.style.display='none';
   const ph=document.getElementById('panel-hdr');
@@ -4058,7 +4080,10 @@ function renderTide(data,name,isToday,isRealToday){
     if(item.isNextDay)return item===keepTm;
     return true;
   });
-  document.getElementById('tide-list').innerHTML=listData.map(item=>{
+  const currentIndex=listData.findIndex(item=>item.isCurrent);
+  const compact=isRealToday&&currentIndex>=0;
+  const displayedTides=compact?listData.slice(Math.max(0,currentIndex-1),currentIndex+3).filter(item=>!item.isCurrent):listData;
+  document.getElementById('tide-list').innerHTML=displayedTides.map(item=>{
     if(item.isCurrent){
       const now=new Date(),ts=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
       const ntl=isRealToday&&window.__app.nextTideLabel?`<div class="tr-next-tide">${window.__app.nextTideLabel}</div>`:'';
@@ -4068,6 +4093,7 @@ function renderTide(data,name,isToday,isRealToday){
         <div class="tr-time">${ntl?ntl:`<span>${ts}</span>`}</div>
       </div>`;
     }
+    const isPrevious=compact && item===listData[currentIndex-1];
     const isH=item.type==='high',color=isH?'#ff7a95':'#1a5cff',isDim=item.isYesterday||item.isNextDay;
     const tag=item.isYesterday?'<span class="day-tag">어제</span>':item.isNextDay?'<span class="day-tag">내일</span>':'';
     // 알람 버튼: 현재 시각 이후 만조/간조 (오늘+미래)
@@ -4087,7 +4113,7 @@ function renderTide(data,name,isToday,isRealToday){
     }
     return `<div class="tide-row${isDim?' is-dim':''}${!isDim?' is-today':''}">
       <div class="tr-icon" style="color:${color}">${isH?'▲':'▼'}</div>
-      <div class="tr-body"><div class="tr-level">${item.level}cm${alarmBtn}${tag}</div><div class="tr-label">${isH?'만조':'간조'}</div></div>
+      <div class="tr-body"><div class="tr-level">${item.level}cm${alarmBtn}${tag}</div><div class="tr-label">${isPrevious?'직전 ':''}${isH?'만조':'간조'}</div></div>
       <div class="tr-time">${item.time}</div>
     </div>`;
   }).join('');
@@ -5148,11 +5174,15 @@ function toggleZenMode(){
 }
 function updateStationPill(){
   const name=currentStation;if(!name)return;
+  const headerStation=document.getElementById('coastal-station');
+  if(headerStation){headerStation.textContent=name;headerStation.hidden=false;}
   const s=getStation(name),ri=s?RI[s.region]:null;
   const pill=document.getElementById('station-pill');if(!pill)return;
   pill.innerHTML=zenMode?name:`<span class="sp-pin">${stationIcon()} </span>${ri?ri.label+' · ':''}${name}`;
 }
 function updateZenSwitch(){
+  const toggle=document.getElementById('tide-view-toggle');
+  if(toggle)toggle.setAttribute('aria-pressed',String(!zenMode));
   const sw=document.getElementById('zen-switch');if(!sw)return;
   const isSimple=zenMode;
   sw.classList.toggle('is-m',!isSimple);
@@ -5818,5 +5848,731 @@ function loadAdSlot(){
 setTimeout(loadAdSlot,2000);
 </script>
 
+<script>
+(() => {
+'use strict';
+const ocean=document.getElementById('ocean');
+const canvas=document.getElementById('coastal-scene');
+const ctx=canvas.getContext('2d');
+if(!ctx)return;
+const legacyWater=document.getElementById('ocean-water');
+const legacyHorizon=document.getElementById('horizon');
+const hero=document.getElementById('hero-inner');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const selection={region:'jeju'};
+let width=0,height=0,last=0,elapsed=0,eastEnteredAt=0,moving=!reduced.matches;
+function schedule(active){setTimeout(()=>requestAnimationFrame(paint),active&&moving?32:220);}
+const palettes = {
+  jeju: {station:'김녕',lat:33.558,lon:126.751, tint:[0,180,175], deep:[0,68,102]},
+  west: {station:'태안',lat:36.744,lon:126.297, tint:[75,115,185], deep:[20,42,105]},
+  south: {station:'통영',lat:34.842,lon:128.426, tint:[18,148,180], deep:[5,50,100]},
+  east: {station:'속초',lat:38.21,lon:128.595, tint:[30,70,170], deep:[5,28,82]}
+};
+const weather = {
+  clear:{label:'맑은 낮', sky:['#82c4e8','#d8f2f6'], light:[228,255,235], sunlight:.34, dim:1, wave:1},
+  cloud:{label:'흐림', sky:['#46596f','#9baeb9'], light:[214,235,244], sunlight:.04, dim:.77, wave:1.1},
+  rain:{label:'비', sky:['#26394a','#65818e'], light:[192,218,232], sunlight:0, dim:.60, wave:1.45, rain:48},
+  dusk:{label:'노을', sky:['#394663','#ffbd8e'], light:[255,203,155], sunlight:.17, dim:.77, wave:.95},
+  night:{label:'맑은 밤', sky:['#080e24','#283d60'], light:[174,213,255], sunlight:.055, dim:.48, wave:.85},
+  storm:{label:'폭풍', sky:['#161c2d','#455168'], light:[153,179,219], sunlight:0, dim:.43, wave:2.2, rain:93}
+};
+
+const rgba = (color, alpha) => 'rgba(' + color.join(',') + ',' + alpha + ')';
+const dim = (color, factor) => color.map(channel => Math.round(channel * factor));
+const noise = i => {const seed = Math.sin(i * 91.71 + 17.4) * 43758.54; return seed - Math.floor(seed);};
+const mix = (a, b, ratio) => a.map((v,i) => Math.round(v + (b[i]-v) * ratio));
+function contour(points, fill) {
+  ctx.beginPath();
+  points.forEach(([x,y],i) => {
+    if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  });
+  ctx.closePath();
+  ctx.fillStyle=fill;
+  ctx.fill();
+}
+function drawHornedShell(theme) {
+  const size=Math.min(1.32,Math.max(.77,width/375));
+  ctx.save();
+  ctx.translate(width*.114,height*.672);
+  ctx.scale(size,size);
+  ctx.rotate(-.29);
+  ctx.beginPath();ctx.ellipse(2,5,18,6,0,0,Math.PI*2);
+  ctx.fillStyle=rgba([7,17,18],.57);ctx.fill();
+  const body=ctx.createLinearGradient(-11,-13,10,11);
+  body.addColorStop(0,rgba(dim([174,164,123],theme.dim),1));
+  body.addColorStop(.52,rgba(dim([114,107,74],theme.dim),1));
+  body.addColorStop(1,rgba(dim([53,56,42],theme.dim),1));
+  contour([[-17,4],[-16,-3],[-13,-5],[-15,-10],[-10,-9],[-7,-15],[-4,-10],
+    [2,-10],[5,-15],[7,-10],[11,-8],[16,-10],[14,-4],[18,0],[15,6],
+    [8,10],[-2,11],[-11,9]],body);
+  ctx.lineCap='round';
+  for(let ring=0;ring<4;ring++){
+    const shift=ring*2.3;
+    ctx.beginPath();ctx.moveTo(-12+shift,4-shift*.35);
+    ctx.bezierCurveTo(-14+shift,-3-shift*.35,-7+shift,-8+shift*.28,0+shift,-7+shift*.37);
+    ctx.bezierCurveTo(7+shift,-7+shift*.37,9+shift,1,4+shift,4);
+    ctx.strokeStyle=rgba(dim(ring%2?[211,191,145]:[61,64,46],theme.dim),.78);
+    ctx.lineWidth=ring===0?1.8:1.1;ctx.stroke();
+  }
+  ctx.beginPath();ctx.ellipse(8,5,6.3,3.4,-.2,0,Math.PI*2);
+  ctx.fillStyle=rgba(dim([45,46,33],theme.dim),1);ctx.fill();
+  ctx.strokeStyle=rgba(dim([186,173,122],theme.dim),.85);ctx.lineWidth=1.1;ctx.stroke();
+  ctx.restore();
+}
+function drawCrab(x,y,size,theme,phase,colors,heading,stride) {
+  ctx.save();ctx.translate(x,y);ctx.rotate(heading*.13);ctx.scale(size,size);
+  const [back,highlight,legs]=colors;
+  ctx.fillStyle=rgba([37,28,22],.36);
+  ctx.beginPath();ctx.ellipse(.7,2.5,8.2,2.5,-.13,0,Math.PI*2);ctx.fill();
+  const blue=rgba(dim(back,theme.dim+.05),1);
+  const edge=rgba(dim(highlight,theme.dim),1);
+  ctx.strokeStyle=rgba(dim(legs,theme.dim),1);ctx.lineWidth=1;ctx.lineCap='round';
+  for(const side of [-1,1]){
+    for(let leg=0;leg<3;leg++){
+      const bend=Math.sin(phase+leg*2+side)*1.9*stride;
+      const level=-.9+leg*2;
+      ctx.beginPath();ctx.moveTo(side*4,level);
+      ctx.lineTo(side*6.5+heading*bend*.4,level-1.2+bend);
+      ctx.lineTo(side*(leg===2?10:8.8)+heading*bend*.75,level+1.6);ctx.stroke();
+    }
+    ctx.beginPath();ctx.moveTo(side*3,-1.7);
+    ctx.lineTo(side*6,-5.1);ctx.lineTo(side*8,-5.8);ctx.stroke();
+    contour([[side*6,-5],[side*7,-7.6],[side*9.5,-7.7],[side*8.2,-6.4],[side*9.6,-6],[side*8,-4.5]],blue);
+  }
+  const shell=ctx.createLinearGradient(0,-4,0,4);
+  shell.addColorStop(0,edge);shell.addColorStop(1,blue);
+  contour([[-7,0],[-5.2,-2.6],[-2.8,-3.7],[2.8,-3.7],[5.2,-2.6],[7,0],[3.7,2.8],[-3.7,2.8]],shell);
+  ctx.lineWidth=.55;
+  ctx.strokeStyle=rgba(dim(highlight,theme.dim),.83);
+  ctx.beginPath();ctx.moveTo(-5.1,-.3);ctx.quadraticCurveTo(0,-3.8,5.1,-.3);ctx.stroke();
+  ctx.strokeStyle=rgba(dim(back,theme.dim),.84);
+  ctx.beginPath();ctx.moveTo(-2.4,-2.6);ctx.quadraticCurveTo(0,-.9,2.4,-2.6);ctx.stroke();
+  for(const [px,py] of [[-4.1,.4],[-2.2,1.2],[0,.2],[2,1.1],[4.3,.2]]){
+    ctx.fillStyle=rgba(dim(highlight,theme.dim),.75);
+    ctx.beginPath();ctx.arc(px,py,.38,0,Math.PI*2);ctx.fill();
+  }
+  ctx.fillStyle=rgba(dim([39,29,23],theme.dim),1);
+  ctx.fillRect(-2.6,-3.4,1,1);ctx.fillRect(1.6,-3.4,1,1);
+  ctx.restore();
+}
+function drawWestLife(theme) {
+  const x=f=>width*f,y=f=>height*f;
+  const stones=[
+    [.042,.662,.035,.012,-.20],[.103,.670,.028,.010,.17],
+    [.074,.681,.026,.009,.35],[.157,.676,.018,.007,-.28],
+    [.020,.687,.019,.006,.08]
+  ];
+  for(const [i,[px,py,rx,ry,tilt]] of stones.entries()){
+    ctx.save();ctx.translate(x(px),y(py));ctx.rotate(tilt);
+    const w=x(rx),h=y(ry);
+    ctx.beginPath();ctx.ellipse(0,h*.62,w*1.14,h*.64,0,0,Math.PI*2);
+    ctx.fillStyle=rgba([53,40,29],.29);ctx.fill();
+    const stone=ctx.createLinearGradient(-w*.4,-h,w*.2,h);
+    stone.addColorStop(0,rgba(dim([133,126,109],theme.dim),1));
+    stone.addColorStop(1,rgba(dim([78,73,60],theme.dim),1));
+    contour([[-w,h*.46],[-w*.81,-h*.34],[-w*.44,-h*.76],
+      [w*.14,-h*.88],[w*.74,-h*.53],[w,h*.15],[w*.68,h*.45],[-w*.31,h*.62]],stone);
+    for(let k=0;k<(i<3?4:1);k++){
+      const bx=(noise(k+i*11+901)-.5)*w*1.29,by=-h*(.12+noise(k+i*11+937)*.35);
+      const r=Math.min(2.1,Math.max(1.1,w*.13));
+      contour([[bx-r,by+.4],[bx-r*.65,by-r*.78],[bx+r*.56,by-r*.87],
+        [bx+r,by+.7],[bx,by+r*.72]],rgba(dim([184,170,143],theme.dim),.88));
+      ctx.beginPath();ctx.ellipse(bx,by-.47,r*.36,r*.24,-.2,0,Math.PI*2);
+      ctx.fillStyle=rgba([49,42,34],.9);ctx.fill();
+    }
+    ctx.restore();
+  }
+  const crabs=[
+    {zone:[.169,.263,.669,.683],pace:3.7,size:.81,colors:[[86,65,47],[160,126,84],[120,80,57]]},
+    {zone:[.278,.406,.679,.689],pace:4.8,size:.71,colors:[[87,93,71],[146,151,111],[94,113,103]]},
+    {zone:[.119,.260,.699,.755],pace:5.3,size:.74,colors:[[102,66,51],[162,110,78],[124,78,57]]}
+  ];
+  for(const [i,crab] of crabs.entries()){
+    const [left,right,top,bottom]=crab.zone;
+    // Hold at a waypoint, then sidestep to the next. Separate clocks avoid mirrored motion.
+    const clock=elapsed/crab.pace+i*.27;
+    const step=Math.floor(clock),part=clock-step;
+    const seed=2100+i*117+step*13;
+    const hold=.19+noise(seed+3)*.36;
+    const segment=Math.max(0,Math.min(1,(part-hold)/(1-hold)));
+    const travel=segment*segment*(3-2*segment);
+    const startX=left+(right-left)*noise(seed);
+    const endX=left+(right-left)*noise(seed+13);
+    const startY=top+(bottom-top)*noise(seed+2);
+    const endY=top+(bottom-top)*noise(seed+15);
+    const direction=Math.sign(endX-startX);
+    const stride=Math.min(1,segment*8,(1-segment)*7);
+    drawCrab(x(startX+(endX-startX)*travel),y(startY+(endY-startY)*travel),
+      crab.size*Math.max(.85,Math.min(1.28,width/350)),theme,
+      elapsed*17+i*2.4,crab.colors,direction,stride);
+  }
+}
+function drawJumpingFish(theme, horizon, wave) {
+  // The fish clears the same animated surface it lands in.
+  const age=(elapsed-eastEnteredAt)%10;
+  const jump=(age-1.4)/1.05;
+  const splash=(age-2.45)/.60;
+  const start=width*.34,end=width*.55;
+  if(jump>=0&&jump<1){
+    const x=start+(end-start)*jump;
+    const arc=height*.091*4*jump*(1-jump);
+    const scale=Math.max(.68,Math.min(1.12,width/400));
+    ctx.save();ctx.translate(x,horizon+wave(x)+4-arc);
+    const rise=height*.364*(1-2*jump);
+    ctx.rotate(Math.atan2(-rise,end-start)*.86);ctx.scale(scale*1.09,scale*1.09);
+    const skin=ctx.createLinearGradient(0,-11,0,8);
+    skin.addColorStop(0,rgba(dim([43,59,68],theme.dim+.13),1));
+    skin.addColorStop(.52,rgba(dim([82,106,109],theme.dim+.12),1));
+    skin.addColorStop(1,rgba(dim([167,177,156],theme.dim+.09),1));
+    const flick=Math.sin(jump*24)*2.6;
+    contour([[-12,-2],[-23,-8+flick],[-21,-1+flick],[-24,6+flick],[-12,2]],rgba(dim([67,86,88],theme.dim),1));
+    ctx.beginPath();ctx.moveTo(-14,-1);
+    ctx.bezierCurveTo(-7,-8,4,-11,12,-6);
+    ctx.bezierCurveTo(17,-4,20,-1,17,3);
+    ctx.bezierCurveTo(13,9,-6,8,-14,2);ctx.closePath();
+    ctx.fillStyle=skin;ctx.fill();
+    contour([[-10,-5],[-7,-10],[-4,-9],[-2,-13],[1,-10],[4,-13],[6,-9],[8,-8]],
+      rgba(dim([47,58,61],theme.dim+.12),1));
+    ctx.beginPath();ctx.moveTo(4,-1);
+    ctx.quadraticCurveTo(-7,-.2,-8,6);ctx.quadraticCurveTo(0,6,4,-1);
+    ctx.fillStyle=rgba(dim([118,140,130],theme.dim),.8);ctx.fill();
+    ctx.lineWidth=.65;ctx.strokeStyle=rgba(dim([34,59,61],theme.dim),.8);
+    ctx.beginPath();ctx.moveTo(9,-4);ctx.quadraticCurveTo(6,1,8,4);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(15,1);ctx.lineTo(18,1.8);ctx.stroke();
+    ctx.fillStyle=rgba(dim([41,56,55],theme.dim),.65);
+    for(const [sx,sy] of [[-8,1],[-4,-3],[0,2],[5,-2],[8,3]])ctx.fillRect(sx,sy,2.2,1.4);
+    ctx.beginPath();ctx.arc(13,-2.6,1.7,0,Math.PI*2);
+    ctx.fillStyle=rgba(dim([203,190,133],theme.dim+.1),1);ctx.fill();
+    ctx.beginPath();ctx.arc(13.5,-2.6,.83,0,Math.PI*2);
+    ctx.fillStyle='#132129';ctx.fill();
+    ctx.restore();
+  }
+  if(splash>=0&&splash<1){
+    const surface=horizon+wave(end);
+    const foam=rgba(theme.light,(1-splash)*.66);
+    ctx.beginPath();ctx.ellipse(end,surface+2,4+splash*29,1.6+splash*2.4,0,0,Math.PI*2);
+    ctx.strokeStyle=foam;ctx.lineWidth=1.2;ctx.stroke();
+    ctx.fillStyle=foam;
+    for(let i=0;i<6;i++){
+      const dx=(i-2.5)*splash*12;
+      const dy=(12+noise(i+776)*14)*4*splash*(1-splash);
+      ctx.beginPath();ctx.arc(end+dx,surface-dy,1.5-splash*.9,0,Math.PI*2);ctx.fill();
+    }
+  }
+}
+const coastTextures = new Map();
+function textureCoast(points, kind, theme) {
+  const key = [kind,width,height,theme.dim].join(':');
+  let tile=coastTextures.get(key);
+  const left=Math.floor(Math.min(...points.map(p=>p[0])));
+  const top=Math.floor(Math.min(...points.map(p=>p[1])));
+  const w=Math.ceil(Math.max(...points.map(p=>p[0])))-left;
+  const h=Math.ceil(Math.max(...points.map(p=>p[1])))-top;
+
+  if(!tile){
+    tile=document.createElement('canvas');
+    tile.width=w;tile.height=h;
+    const ink=tile.getContext('2d');
+    const light=rgba(dim([192,193,179],theme.dim),.35);
+    const dark=rgba([7,15,17],.49);
+    const seeds={basalt:1700,mud:3100,south:4400,east:6100};
+    const seed=seeds[kind];
+    const rand=(index,channel)=>noise(seed+index*19+channel);
+    const grains=Math.min(2400,Math.round(w*h/7));
+    for(let i=0;i<grains;i++){
+      const x=rand(i,0)*w,y=rand(i,1)*h;
+      const size=.46+rand(i,2)*1.85;
+      ink.fillStyle=rand(i,3)>.47?light:dark;
+      ink.globalAlpha=.13+rand(i,4)*.58;
+      ink.fillRect(x,y,kind==='mud'?size*1.75:size,size*.54);
+    }
+    ink.globalAlpha=1;
+
+    if(kind==='basalt'){
+      // Irregular clusters of vesicles with a lit lip and a dark interior.
+      const pores=Math.min(185,Math.round(w*h/105));
+      for(let i=0;i<pores;i++){
+        const px=rand(i,5)*w,py=Math.pow(rand(i,6),1.35)*h;
+        const radius=.55+Math.pow(rand(i,7),2.2)*4.4;
+        const angle=rand(i,8)*Math.PI;
+        const ratio=.48+rand(i,9)*.49;
+        ink.beginPath();ink.ellipse(px+.25,py+.65,radius*1.11,radius*ratio,angle,0,Math.PI*2);
+        ink.fillStyle=rgba(dim([160,170,155],theme.dim),.29);ink.fill();
+        ink.beginPath();
+        if(radius>2.4){
+          for(let edge=0;edge<8;edge++){
+            const turn=edge*Math.PI/4,rough=.72+rand(i,10+edge)*.34;
+            const x=px+Math.cos(turn)*radius*rough,y=py+Math.sin(turn)*radius*ratio*rough;
+            if(edge===0)ink.moveTo(x,y);else ink.lineTo(x,y);
+          }
+          ink.closePath();
+        }else{
+          ink.ellipse(px,py,radius,radius*ratio,angle,0,Math.PI*2);
+        }
+        ink.fillStyle=rgba([10,19,21],.86);ink.fill();
+      }
+    }else if(kind==='mud'){
+      // Overlapping traces in the mud are broad and almost level.
+      for(let i=0;i<19;i++){
+        const y=(i+.4)*h/19;
+        ink.beginPath();ink.moveTo(0,y);
+        ink.bezierCurveTo(w*.29,y-4,w*.52,y+9,w,y+2);
+        ink.lineWidth=.9+rand(i,6)*2;
+        ink.strokeStyle=i%3?rgba([48,44,39],.16):rgba(dim([226,205,174],theme.dim),.2);
+        ink.stroke();
+      }
+    }else{
+      // Southern rock has broad stacked seams; eastern rock has sharper oblique fractures.
+      const sharp=kind==='east';
+      const lines=sharp?13:12;
+      for(let i=0;i<lines;i++){
+        const y=h*(i-1)/(lines-2);
+        const slope=(sharp?-1:1)*w*(sharp?.47:.14);
+        const bend=rand(i,5)*9;
+        ink.beginPath();ink.moveTo(-2,y);
+        ink.lineTo(w*.27,y+slope*.29+bend);
+        ink.lineTo(w*.52,y+slope*.57-bend*.4);
+        ink.lineTo(w*.76,y+slope*.81+bend*.8);
+        ink.lineTo(w+2,y+slope);
+        ink.strokeStyle=rgba([15,27,31],sharp?.56:.4);
+        ink.lineWidth=i%3===0?2.6:1.1;ink.stroke();
+        ink.strokeStyle=rgba(dim([180,183,162],theme.dim),.32);
+        ink.lineWidth=.65;ink.stroke();
+      }
+    }
+    if(coastTextures.size>=18)coastTextures.clear();
+    coastTextures.set(key,tile);
+  }
+
+  ctx.save();
+  ctx.beginPath();
+  for(const [index,[px,py]] of points.entries()){
+    if(index===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.closePath();ctx.clip();
+  ctx.drawImage(tile,left,top);
+  ctx.restore();
+}
+function drawCoast(region, theme, horizon) {
+  const x = fraction => width*fraction;
+  const y = fraction => height*fraction;
+  if(region==='jeju') {
+    const face=ctx.createLinearGradient(0,y(.61),0,y(.91));
+    face.addColorStop(0,rgba(dim([70,84,85],theme.dim+.08),1));
+    face.addColorStop(1,rgba(dim([16,35,40],theme.dim+.10),1));
+    const basaltOutline=[[0,y(.644)],[x(.055),y(.628)],[x(.112),y(.639)],[x(.155),y(.648)],[x(.198),y(.658)],
+      [x(.233),y(.678)],[x(.238),y(.722)],[x(.316),y(.741)],[x(.363),y(.80)],
+      [x(.33),y(.89)],[0,y(.94)]];
+    contour(basaltOutline,face);
+    contour([[0,y(.657)],[x(.055),y(.628)],[x(.112),y(.639)],[x(.087),y(.671)],[x(.033),y(.691)]],
+      rgba(dim([108,129,129],theme.dim),.38));
+    contour([[x(.11),y(.696)],[x(.149),y(.668)],[x(.213),y(.679)],[x(.238),y(.722)],[x(.166),y(.715)]],
+      rgba(dim([107,119,119],theme.dim),.32));
+    textureCoast(basaltOutline,'basalt',theme);
+    ctx.strokeStyle=rgba([10,23,29],.45);
+    ctx.lineWidth=1.1;
+    for(let i=0;i<7;i++){
+      const startX=x(.02+.21*noise(i+500));
+      const startY=y(.71+.09*noise(i+510));
+      ctx.beginPath();ctx.moveTo(startX,startY);
+      ctx.lineTo(startX+x(.027),startY-4);ctx.lineTo(startX+x(.048),startY+2);ctx.stroke();
+    }
+    drawHornedShell(theme);
+  }
+  if(region==='west') {
+    const mud=ctx.createLinearGradient(0,y(.646),x(.44),y(.79));
+    mud.addColorStop(0,rgba(dim([150,131,109],theme.dim),1));
+    mud.addColorStop(.43,rgba(dim([125,105,87],theme.dim),1));
+    mud.addColorStop(1,rgba(dim([85,73,64],theme.dim),1));
+    const mudOutline=[[0,y(.649)],[x(.088),y(.651)],[x(.142),y(.656)],[x(.222),y(.658)],
+      [x(.291),y(.666)],[x(.353),y(.674)],[x(.416),y(.687)],[x(.473),y(.706)],
+      [x(.497),y(.739)],[x(.47),y(.785)],[x(.439),y(.867)],[0,y(.92)]];
+    contour(mudOutline,mud);
+    textureCoast(mudOutline,'mud',theme);
+    ctx.save();ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x(.06),y(.683));
+    ctx.bezierCurveTo(x(.138),y(.685),x(.123),y(.708),x(.233),y(.722));
+    ctx.bezierCurveTo(x(.30),y(.728),x(.289),y(.756),x(.418),y(.771));
+    ctx.strokeStyle=rgba(dim([67,58,49],theme.dim),.68);ctx.lineWidth=5;ctx.stroke();
+    ctx.strokeStyle=rgba(dim([152,150,130],theme.dim),.47);ctx.lineWidth=1.7;ctx.stroke();
+    ctx.beginPath();ctx.moveTo(x(.232),y(.722));
+    ctx.bezierCurveTo(x(.245),y(.704),x(.326),y(.707),x(.363),y(.695));
+    ctx.strokeStyle=rgba(dim([91,82,68],theme.dim),.61);ctx.lineWidth=2.2;ctx.stroke();
+    ctx.restore();
+    const burrows = [[.117,.687,.0038],[.175,.694,.0046],[.248,.681,.0032],[.367,.712,.0042]];
+    for(const [px,py,size] of burrows){
+      const opening=Math.max(2,x(size));
+      ctx.beginPath();
+      ctx.ellipse(x(px),y(py),opening,opening*.57,-.15,0,Math.PI*2);
+      ctx.fillStyle=rgba(dim([44,48,46],theme.dim),.94);ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x(px),y(py)+.6,opening+1,.22,2.54);
+      ctx.lineWidth=.8;ctx.strokeStyle=rgba(theme.light,.32);ctx.stroke();
+    }
+    ctx.fillStyle=rgba(dim([76,70,62],theme.dim),.8);
+    for(let step=0;step<7;step++){
+      const px=x(.157+step*.010),py=y(.701+step*.0026);
+      const direction=step%2===0?-1:1;
+      ctx.beginPath();
+      ctx.ellipse(px,py+direction*1.7,1.35,.61,direction*.48,0,Math.PI*2);
+      ctx.ellipse(px+1.7,py+direction*3.0,.72,.52,0,0,Math.PI*2);
+      ctx.fill();
+    }
+    drawWestLife(theme);
+  }
+  if(region==='south') {
+    // Rock shelves are fixed to the shore, with their submerged bases masked by the sea.
+    const stone=ctx.createLinearGradient(0,y(.605),x(.44),y(.84));
+    stone.addColorStop(0,rgba(dim([149,143,126],theme.dim),1));
+    stone.addColorStop(.46,rgba(dim([113,113,88],theme.dim),1));
+    stone.addColorStop(1,rgba(dim([60,80,71],theme.dim),1));
+    const shoreOutline=[[0,y(.597)],[x(.041),y(.602)],[x(.083),y(.619)],
+      [x(.15),y(.629)],[x(.192),y(.643)],[x(.264),y(.65)],
+      [x(.31),y(.669)],[x(.389),y(.677)],[x(.434),y(.695)],
+      [x(.483),y(.721)],[x(.541),y(.741)],[x(.572),y(.765)],
+      [x(.60),y(.837)],[x(.58),height],[0,height]];
+    contour(shoreOutline,stone);
+    textureCoast(shoreOutline,'south',theme);
+    const ledges=[
+      [[0,.619],[.051,.632],[.104,.633],[.152,.646],[.208,.651],[.255,.666],[.211,.677],[.145,.671],[.081,.656],[0,.653]],
+      [[0,.677],[.063,.682],[.132,.683],[.185,.691],[.251,.688],[.312,.699],[.401,.703],[.454,.721],[.432,.735],[.356,.73],[.278,.725],[.203,.714],[.122,.714],[.058,.708],[0,.703]],
+      [[0,.731],[.103,.738],[.194,.743],[.256,.741],[.313,.753],[.431,.752],[.531,.775],[.567,.789],[.498,.804],[.402,.789],[.284,.785],[.233,.775],[.136,.775],[0,.758]]
+    ];
+    for(const [i,ledge] of ledges.entries()){
+      contour(ledge.map(([px,py])=>[x(px),y(py)]),
+        rgba(dim(i%2?[193,182,154]:[167,162,132],theme.dim),.38));
+      ctx.beginPath();
+      for(const [index,[px,py]] of ledge.slice(0,Math.ceil(ledge.length/2)).entries()){
+        if(index===0)ctx.moveTo(x(px),y(py));else ctx.lineTo(x(px),y(py));
+      }
+      ctx.strokeStyle=rgba(dim([217,201,165],theme.dim),.49);
+      ctx.lineWidth=1.2;ctx.stroke();
+    }
+
+    const beds=[[.059,.645,.75],[.146,.661,.61],[.213,.681,.93],[.301,.705,1],
+      [.383,.722,.66],[.076,.723,.87],[.252,.744,.68],[.462,.757,.73]];
+    for(const [i,[px,py,spread]] of beds.entries()){
+      const rootX=x(px),rootY=y(py),w=x(.079*spread),h=y(.028*spread);
+      ctx.beginPath();ctx.ellipse(rootX+w*.26,rootY+h*.30,w*.42,h*.27,.23,0,Math.PI*2);
+      ctx.fillStyle=rgba(dim([38,61,43],theme.dim),.46);ctx.fill();
+      for(let leaf=0;leaf<7;leaf++){
+        const bias=noise(880+i*17+leaf);
+        const tipX=rootX+w*(.20+bias*.85);
+        const tipY=rootY+h*(.38+noise(950+i*17+leaf)*.78);
+        const curl=(leaf%2===0?-1:1)*h*.28;
+        const ink=ctx.createLinearGradient(rootX,rootY,tipX,tipY);
+        ink.addColorStop(0,rgba(dim([33,58,40],theme.dim),.91));
+        ink.addColorStop(.68,rgba(dim(leaf%3?[87,111,68]:[121,101,62],theme.dim),.94));
+        ink.addColorStop(1,rgba(dim([65,83,49],theme.dim),.88));
+        ctx.beginPath();ctx.moveTo(rootX,rootY);
+        ctx.bezierCurveTo(rootX+w*.26,rootY+curl,tipX-w*.26,tipY-h*.25,tipX,tipY);
+        ctx.bezierCurveTo(tipX-w*.24,tipY+h*.17,rootX+w*.34,rootY+h*.37,rootX,rootY);
+        ctx.fillStyle=ink;ctx.fill();
+        if(leaf%3===0){
+          ctx.beginPath();ctx.moveTo(rootX+w*.12,rootY+h*.06);
+          ctx.quadraticCurveTo(rootX+w*.47,rootY+h*.12,tipX-w*.07,tipY-h*.06);
+          ctx.strokeStyle=rgba(dim([186,181,115],theme.dim),.34);
+          ctx.lineWidth=.65;ctx.stroke();
+        }
+      }
+    }
+  }
+  if(region==='east'){
+    const rock=ctx.createLinearGradient(x(.76),y(.63),width,y(.87));
+    rock.addColorStop(0,rgba(dim([85,96,103],theme.dim+.09),1));
+    rock.addColorStop(1,rgba(dim([26,44,60],theme.dim),1));
+    const eastOutline=[[width,y(.638)],[x(.942),y(.624)],[x(.865),y(.645)],
+      [x(.82),y(.667)],[x(.759),y(.681)],[x(.721),y(.73)],[x(.757),y(.862)],[width,y(.91)]];
+    contour(eastOutline,rock);
+    contour([[width,y(.643)],[x(.942),y(.624)],[x(.865),y(.645)],
+      [x(.891),y(.666)],[x(.954),y(.657)],[width,y(.672)]],
+      rgba(dim([153,160,164],theme.dim),.24));
+    textureCoast(eastOutline,'east',theme);
+
+  }
+}
+function drawSeaLife(region, theme, horizon) {
+  const waterDepth=height-horizon;
+  const ax=f=>width*f;
+  const color=(rgb,opacity=1)=>rgba(dim(rgb,theme.dim),opacity);
+  const scale=Math.max(.7,Math.min(1.22,width/390));
+  ctx.save();
+  if(region==='jeju'){
+    // A loose damselfish shoal crosses the open water in one direction.
+    const spacing=ax(.20);
+    const swim=elapsed*.31+.34;
+    const center=ax(.52)+Math.sin(swim)*ax(.27);
+    const heading=Math.cos(swim);
+    const facing=heading>=0?1:-1;
+    const turnWidth=.22+.78*Math.abs(heading);
+    for(let i=0;i<7;i++){
+      const sx=center+(noise(720+i)-.5)*spacing+Math.sin(elapsed*.79+i*.92)*4;
+      const sy=horizon+waterDepth*(.39+noise(750+i)*.30)+Math.sin(elapsed*1.13+i)*4;
+      const fin=Math.sin(elapsed*(5.7+noise(i+793)*2)+i)*3;
+      ctx.save();ctx.translate(sx,sy);
+      const fishSize=scale*(.60+noise(790+i)*.49);
+      ctx.rotate(Math.sin(elapsed*1.13+i)*.12);
+      ctx.scale(facing*fishSize*turnWidth,fishSize);
+      contour([[-7,0],[-15,-4+fin*.45],[-12,0],[-15,4+fin*.45]],color([28,92,97],.77));
+      const body=ctx.createLinearGradient(0,-5,0,4);
+      body.addColorStop(0,color([50,96,97],.78));
+      body.addColorStop(1,color([184,207,173],.69));
+      ctx.beginPath();ctx.moveTo(-8,0);
+      ctx.quadraticCurveTo(-1,-7,5,-4);ctx.quadraticCurveTo(11,-1,6,3);
+      ctx.quadraticCurveTo(0,7,-8,0);ctx.closePath();ctx.fillStyle=body;ctx.fill();
+      contour([[-5,-3],[-2,-5.9],[1,-4.9],[4,-4]],color([63,103,101],.74));
+      contour([[2,.5],[-3,2.2+fin*.35],[-5,1.9],[0,-.4]],color([152,196,176],.64));
+      ctx.strokeStyle=color([218,230,200],.44);ctx.lineWidth=.6;
+      ctx.beginPath();ctx.moveTo(-6,.5);ctx.quadraticCurveTo(0,-.4,6,.6);ctx.stroke();
+      ctx.fillStyle=color([22,62,64],.9);
+      ctx.beginPath();ctx.arc(5,-1.35,1.02,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    }
+  }
+  if(region==='west'){
+    const swim=elapsed*.30+.34;
+    const heading=Math.cos(swim);
+    const side=heading>=0?1:-1;
+    const pulse=1+Math.sin(elapsed*4.1)*.072;
+    const x=ax(.54+Math.sin(swim)*.26);
+    const y=horizon+waterDepth*.42+Math.sin(elapsed*.91)*4.5;
+    const size=scale*1.02*.60;
+    ctx.save();ctx.translate(x,y);
+    ctx.rotate(Math.sin(elapsed*.91)*.10);
+    ctx.scale(side*size*(.36+.64*Math.abs(heading))*pulse,size/pulse);
+    const skin=ctx.createLinearGradient(0,-12,-2,10);
+    skin.addColorStop(0,color([176,149,108],.93));
+    skin.addColorStop(.48,color([119,117,97],.96));
+    skin.addColorStop(1,color([65,78,82],.96));
+    for(const side of [-1,1]){
+      ctx.beginPath();ctx.moveTo(8,side*3);
+      for(let k=0;k<=22;k++){
+        const t=k/22,px=8-t*31;
+        const rim=4.4+Math.sin(t*Math.PI)*7.4;
+        const flutter=Math.sin(elapsed*8.6-t*18)*1.8*Math.sin(Math.PI*t);
+        ctx.lineTo(px,side*rim+flutter);
+      }
+      ctx.quadraticCurveTo(-24,side*2,-19,side*1);
+      ctx.quadraticCurveTo(-3,side*4,8,side*3);ctx.closePath();
+      ctx.fillStyle=color([171,164,127],.70);ctx.fill();
+      ctx.lineWidth=.75;ctx.strokeStyle=color([238,217,169],.64);ctx.stroke();
+    }
+    ctx.beginPath();ctx.moveTo(9,-3.5);
+    ctx.bezierCurveTo(3,-9,-16,-11,-21,-3);
+    ctx.bezierCurveTo(-24,3,-16,9,-7,7.7);
+    ctx.bezierCurveTo(1,7,6,5.5,9,2.8);ctx.closePath();
+    ctx.fillStyle=skin;ctx.fill();
+    ctx.save();ctx.clip();
+    for(let k=0;k<7;k++){
+      const px=-19+k*3.65;
+      ctx.beginPath();ctx.moveTo(px,-10);
+      ctx.bezierCurveTo(px-3,-5,px+4,1,px+1.4,8);
+      ctx.strokeStyle=color(k%2?[235,203,151]:[74,73,62],.31);ctx.lineWidth=1.25;ctx.stroke();
+    }
+    for(let k=0;k<18;k++){
+      ctx.beginPath();
+      ctx.ellipse(-19+noise(845+k)*26,-6+noise(915+k)*12,.43+noise(978+k)*.64,.54,-.15,0,Math.PI*2);
+      ctx.fillStyle=color([60,69,67],.55);ctx.fill();
+    }
+    ctx.restore();
+    ctx.lineCap='round';
+    for(let k=0;k<6;k++){
+      const dy=(k-2.5)*1.21,tip=16+noise(k+911)*7;
+      const curl=Math.sin(elapsed*2.6+k*.72)*2.3;
+      ctx.beginPath();ctx.moveTo(6.2,dy*.71);
+      ctx.bezierCurveTo(12,dy+curl*.35,tip-2,dy*1.38+curl,tip,dy*.94+curl);
+      ctx.strokeStyle=color(k%2?[181,161,123]:[125,124,101],.88);
+      ctx.lineWidth=1.55-k*.07;ctx.stroke();
+    }
+    ctx.beginPath();ctx.ellipse(6.6,-2.45,2.9,1.95,-.12,0,Math.PI*2);
+    ctx.fillStyle=color([223,195,137],.96);ctx.fill();
+    ctx.strokeStyle=color([39,53,54],.98);ctx.lineWidth=.94;
+    ctx.beginPath();ctx.moveTo(4.8,-3);ctx.quadraticCurveTo(5.8,-1.25,6.6,-2.65);
+    ctx.quadraticCurveTo(7.8,-1.3,8.4,-3);ctx.stroke();
+    ctx.restore();
+  }
+  if(region==='south'){
+    // A brief mantle pulse lifts the octopus; its arms open during the slower glide.
+    const beat=(elapsed+.82)%4.8;
+    const ease=t=>(1-Math.cos(Math.PI*Math.max(0,Math.min(1,t))))*.5;
+    const lift=beat<1.22?ease((beat-.32)/.90):1-ease((beat-1.40)/2.64);
+    const tuck=beat<1.10?ease((beat-.18)/.62):1-ease((beat-1.16)/1.44);
+    const motion=elapsed*.24;
+    const x=ax(.42+Math.sin(motion)*.16);
+    const y=horizon+waterDepth*.66-lift*Math.min(34,waterDepth*.22);
+    ctx.translate(x,y);ctx.rotate(Math.cos(motion)*.19-.09);
+    ctx.scale(scale*1.12*.60,scale*1.12*.60);
+    const arms=[
+      [-1,6,20], [1,7,22], [-1,10,24], [1,11,25],
+      [-1,15,22], [1,16,22], [-1,19,20], [1,21,22]
+    ];
+    for(const [i,[side,spread,length]] of arms.entries()){
+      const strand=Math.sin(elapsed*1.85+i*.82);
+      const arm=t=>{
+        const sway=Math.sin(t*4+elapsed*1.95+i*.76)*(1.3+(1-tuck)*3.5)*t;
+        const curl=ease((t-.60)/.40)*(1-tuck*.6);
+        const reach=spread*(.40+.60*(1-tuck));
+        return [side*(2+Math.pow(t,1.25)*reach-4.6*curl)+sway,
+          2+length*t*(.72+.28*tuck)-8*curl+strand*t*2.3];
+      };
+      const samples=Array.from({length:13},(_,k)=>arm(k/12));
+      const flanks=[[],[]];
+      for(const [k,[px,py]] of samples.entries()){
+        const before=samples[Math.max(0,k-1)],after=samples[Math.min(12,k+1)];
+        const dx=after[0]-before[0],dy=after[1]-before[1];
+        const radius=.19+(i>3?2.35:1.67)*Math.pow(1-k/12,1.12);
+        const d=Math.hypot(dx,dy)||1;
+        flanks[0].push([px-dy*radius/d,py+dx*radius/d]);
+        flanks[1].push([px+dy*radius/d,py-dx*radius/d]);
+      }
+      const shading=ctx.createLinearGradient(0,2,side*spread*.55,length);
+      shading.addColorStop(0,color(i<4?[83,54,53]:[129,77,61],.97));
+      shading.addColorStop(.68,color(i<4?[116,75,65]:[172,108,81],.94));
+      shading.addColorStop(1,color([188,131,98],.88));
+      contour([...flanks[0],...flanks[1].reverse()],shading);
+      if(i>=3){
+        for(let n=0;n<6;n++){
+          const [px,py]=arm(.27+n*.10);
+          ctx.beginPath();ctx.ellipse(px-side*.34,py+.38,1.02-n*.115,.52-n*.038,side*.38,0,Math.PI*2);
+          ctx.fillStyle=color([213,163,124],.79);ctx.fill();
+        }
+      }
+    }
+    ctx.save();
+    const pulse=Math.sin(Math.PI*ease((beat-.25)/.94));
+    ctx.scale(1-.13*pulse,1+.15*pulse);
+    const body=ctx.createRadialGradient(-4,-13,1,-1,-7,18);
+    body.addColorStop(0,color([203,142,109],.96));
+    body.addColorStop(.5,color([156,99,79],.98));
+    body.addColorStop(1,color([91,58,58],.97));
+    ctx.beginPath();ctx.moveTo(-7,2);
+    ctx.bezierCurveTo(-11,-2,-12,-13,-7,-17);
+    ctx.bezierCurveTo(-3,-21,5,-18,8,-14);
+    ctx.bezierCurveTo(12,-8,10,-2,7,2);
+    ctx.quadraticCurveTo(0,6,-7,2);ctx.closePath();
+    ctx.fillStyle=body;ctx.fill();
+    for(let spot=0;spot<15;spot++){
+      const px=(noise(371+spot)-.5)*12;
+      const py=-14+noise(395+spot)*15;
+      ctx.beginPath();ctx.arc(px,py,.32+noise(418+spot)*.49,0,Math.PI*2);
+      ctx.fillStyle=color(spot%2?[230,159,117]:[100,60,58],.41);ctx.fill();
+    }
+    ctx.restore();
+    ctx.beginPath();ctx.ellipse(5.9,-2.7,2.8,2.05,-.37,0,Math.PI*2);
+    ctx.fillStyle=color([106,65,57],.93);ctx.fill();
+    ctx.beginPath();ctx.ellipse(6.2,-2.8,1.72,1.2,-.2,0,Math.PI*2);
+    ctx.fillStyle=color([216,164,114],.91);ctx.fill();
+    ctx.fillStyle=color([43,37,41],.97);ctx.fillRect(5.34,-3.05,1.75,.65);
+  }
+  ctx.restore();
+}
+function drawWhitecaps(region, horizon, wave, strength) {
+  if(strength===0)return;
+  const groupCount=region==='east'?20:13;
+  for(let i=0;i<groupCount;i++){
+    const speed=12+noise(i+690)*16;
+    const spread=width+46;
+    const x=(noise(i+601)*spread+elapsed*speed)%spread-23;
+    const y=horizon+wave(x)+5+noise(i+658)*(height-horizon)*.38;
+    const size=9+noise(i+612)*24;
+    const life=.3+.7*Math.pow(.5+.5*Math.sin(elapsed*(.7+noise(i+641)) + i),2);
+    const foam=ctx.createLinearGradient(x,y,x+size,y);
+    foam.addColorStop(0,rgba([232,249,251],0));
+    foam.addColorStop(.35,rgba([232,249,251],strength*life*.55));
+    foam.addColorStop(1,rgba([232,249,251],0));
+    ctx.beginPath();ctx.moveTo(x,y+2.5);
+    ctx.quadraticCurveTo(x+size*.5,y-3,x+size,y);
+    ctx.strokeStyle=foam;ctx.lineWidth=1+noise(i+678)*.65;ctx.stroke();
+  }
+}
+
+
+function paint(now) {
+  if (!width||document.hidden){schedule(false);return;}
+  const dt = last && moving ? Math.min((now-last)/1000,.04) : 0;
+  last = now;
+  elapsed += dt;
+  const station=currentStation?getStation(currentStation):null;
+  const active=station&&selectedDateOffset===0&&legacyWater.style.opacity==='1'&&hero.style.display!=='none';
+  ocean.classList.toggle('coastal-active',!!active);
+  if(!active){schedule(false);return;}
+  const region=palettes[station.region]?station.region:'jeju';
+  if(region!==selection.region){selection.region=region;eastEnteredAt=elapsed;}
+  const tod=getTimeOfDay(),condition=getWeatherCat(currentWeatherCode);
+  const key=condition==='storm'?'storm':/rain|shower|drizzle/.test(condition)?'rain':tod==='night'||tod==='evening'?'night':condition==='cloudy'?'cloud':tod==='dusk'||tod==='dawn'?'dusk':'clear';
+  const theme=weather[key],palette=palettes[region];
+  const horizon=Math.max(1,Math.min(height-1,legacyHorizon.getBoundingClientRect().top-ocean.getBoundingClientRect().top));
+  const phase=elapsed*(_isFalling?-1:1);
+  const force=key==='storm'?.8:0;
+  const wave = x => theme.wave * (1 + force*.52) *
+    (Math.sin(x*.037+phase*(1.2+force*.33))*2.55 + Math.sin(x*.077-phase*.87)*.9);
+  ctx.clearRect(0,0,width,height);
+  drawCoast(selection.region,theme,horizon);
+  ctx.save();
+  ctx.beginPath(); ctx.moveTo(0,horizon+wave(0));
+  for(let x=4;x<=width+4;x+=4) ctx.lineTo(x,horizon+wave(x));
+  ctx.lineTo(width,height); ctx.lineTo(0,height); ctx.closePath(); ctx.clip();
+  const waterColor=ctx.createLinearGradient(0,horizon,0,height);
+  waterColor.addColorStop(0,rgba(mix(dim(palette.tint,theme.dim),theme.light,.12),1));
+  waterColor.addColorStop(.26,rgba(dim(palette.tint,theme.dim*.89),1));
+  waterColor.addColorStop(1,rgba(dim(palette.deep,theme.dim),1));
+  ctx.fillStyle=waterColor; ctx.fillRect(0,horizon-10,width,height-horizon+10);
+  if (theme.sunlight) {
+    const depth = height-horizon;
+    for (let i=0; i<4; i++) {
+      const x = width*(.15 + noise(i+170)*.67);
+      const spread = width*(.19 + noise(i+182)*.14);
+      const reach = depth*(.24 + noise(i+193)*.12);
+      const drift = Math.sin(phase*.26 + i*1.8)*width*.026;
+      const opacity = theme.sunlight*(.13 + noise(i+208)*.10);
+      ctx.save();
+      ctx.translate(x+drift,horizon+wave(x)*.48);
+      ctx.scale(spread,reach);
+      const diffuse = ctx.createRadialGradient(0,0,0,0,0,1);
+      diffuse.addColorStop(0,rgba(theme.light,opacity));
+      diffuse.addColorStop(.45,rgba(theme.light,opacity*.42));
+      diffuse.addColorStop(1,rgba(theme.light,0));
+      ctx.fillStyle = diffuse;
+      ctx.fillRect(-1,-1,2,2);
+      ctx.restore();
+    }
+  }
+  for(let i=0;i<45;i++){
+    const x=noise(i+92)*width;
+    const depth=noise(i+49);
+    const y=horizon+4+depth*depth*(height-horizon)*.32+wave(x)*.53;
+    const length=6+noise(i+45)*(38+depth*30);
+    ctx.beginPath();ctx.moveTo(x,y);
+    ctx.quadraticCurveTo(x+length*.48,y-2.5+Math.sin(phase+i)*2,x+length,y+1.2);
+    ctx.strokeStyle=rgba(theme.light,(.018+theme.sunlight*.12)*Math.exp(-depth*2.2));ctx.stroke();
+  }
+  if(selection.region!=='east') drawSeaLife(selection.region,theme,horizon);
+  drawWhitecaps(selection.region,horizon,wave,force);
+  ctx.restore();
+  for(let layer=2;layer>=0;layer--){
+    ctx.beginPath();
+    for(let x=0;x<=width+4;x+=4){
+      const y=horizon+wave(x+layer*12)*(1+layer*.09)-layer*2;
+      if(x===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+    }
+    ctx.strokeStyle=rgba(theme.light,layer===0?.53+theme.sunlight*.22:.21-layer*.045);
+    ctx.lineWidth=layer===0?1.5:1;
+    ctx.stroke();
+  }
+  if(selection.region==='east' && moving) drawJumpingFish(theme,horizon,wave);
+  schedule(true);
+}
+
+function resize(){
+  width=ocean.clientWidth;height=ocean.clientHeight;
+  const ratio=Math.min(devicePixelRatio||1,2);
+  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+}
+window.addEventListener('resize',resize,{passive:true});
+reduced.addEventListener?.('change',()=>{moving=!reduced.matches;last=0;});
+resize();schedule(false);
+})();
+</script>
 </body>
 </html>

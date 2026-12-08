@@ -6136,6 +6136,8 @@ const hero=document.getElementById('hero-inner');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const selection={region:'jeju'};
 let width=0,height=0,last=0,elapsed=0,eastEnteredAt=0,moving=!reduced.matches;
+let cloudDrift=0,lastCloudFrame=0;
+function cloudSpeed(wind){return 3+Math.min(22,Math.max(0,Number(wind)||0))*1.65;}
 function schedule(active){setTimeout(()=>requestAnimationFrame(paint),active&&moving?32:220);}
 const palettes = {
   jeju: {station:'김녕',lat:33.558,lon:126.751, tint:[0,180,175], deep:[0,68,102]},
@@ -6947,14 +6949,13 @@ function drawSky(tod,condition,lighting,opening=null){
  }
  const thick=wet||condition==='cloudy';
  const coverage=Math.max(1,Math.round(1+cover*7));
- const pace=2.1+Math.min(18,Math.max(0,currentWindSpeed||0))*.56;
  sky.save();
  for(let i=0;i<coverage;i++){
   const far=i%3===0,seed=i*53+5;
   const span=width*(thick?.76+noise(seed)*.42:.31+noise(seed)*.48);
   const cloudH=Math.min(span*(far?.18:thick?.35:.27),skyBand*(far?.31:.47));
   const roam=width+span*1.55;
-  const x=(width*(i*.39+.03)+elapsed*pace*(far?.27:.64)+span*.75)%roam-span*.75;
+  const x=(width*(i*.39+.03)+cloudDrift*(far?.44:1)+span*.75)%roam-span*.75;
   const y=skyBand*(.19+noise(seed+4)*.32);
   sky.globalAlpha=(.26+cover*.60)*(far?.65:1);
   sky.drawImage(cloudTile(mode,i%3),x,y,span,cloudH);
@@ -7013,10 +7014,12 @@ function drawTidalBubbles(horizon,wave,theme){
 }
 
 function paint(now) {
-  if (!width||document.hidden){schedule(false);return;}
+  if (!width||document.hidden){lastCloudFrame=0;schedule(false);return;}
   const dt = last && moving ? Math.min((now-last)/1000,.04) : 0;
   last = now;
   elapsed += dt;
+  if(moving&&lastCloudFrame)cloudDrift+=Math.min(.15,Math.max(0,(now-lastCloudFrame)/1000))*cloudSpeed(currentWindSpeed);
+  lastCloudFrame=now;
   const station=currentStation?getStation(currentStation):null;
   const welcome=document.body.dataset.entry!=='main';
   const active=welcome||station&&selectedDateOffset===0&&legacyWater.style.opacity==='1'&&hero.style.display!=='none';
@@ -7146,7 +7149,7 @@ function resize(){
   sky.setTransform(ratio,0,0,ratio,0,0);
 }
 window.addEventListener('resize',resize,{passive:true});
-reduced.addEventListener?.('change',()=>{moving=!reduced.matches;last=0;});
+reduced.addEventListener?.('change',()=>{moving=!reduced.matches;last=0;lastCloudFrame=0;});
 resize();schedule(false);
 })();
 </script>

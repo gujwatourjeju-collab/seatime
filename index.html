@@ -2,9 +2,9 @@
 <html lang="ko">
 <head>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="바당때">
-<meta name="theme-color" content="#060f1e" id="theme-color-meta">
+
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -125,7 +125,9 @@ body.zen-mode #coastal-gauge>#gauge-high-label,body.zen-mode #coastal-gauge>#gau
   right:auto;left:0;align-items:center}
 body.zen-mode #coastal-gauge>#gauge-high-label{transform:translate(-50%,-145%)}
 body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
-#ocean.coastal-active~#coastal-gauge>#gauge-dot{top:var(--coastal-marker-y)!important;transition:none!important}
+#ocean.coastal-active~#coastal-gauge>#gauge-dot{visibility:hidden}
+#ocean::after{content:"";position:absolute;inset:0 0 auto;height:env(safe-area-inset-top,0px);pointer-events:none;z-index:10;background:linear-gradient(#07152390,transparent)}
+#ad-banner[hidden]{display:none!important}
 #ocean.coastal-welcome~#coastal-gauge{visibility:hidden}
 #app:has(#coastal-station[hidden]) #hero{margin:0;justify-content:flex-start;padding-top:clamp(58px,18dvh,160px)}
 /* Quiet shared typography and a separate right-hand gauge lane. */
@@ -178,7 +180,7 @@ body:not(.zen-mode) #app #tide-panel{
 #app #level-wrap #tide-arrow{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);margin:0}
 </style>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>바당때</title>
 
 
@@ -2548,9 +2550,7 @@ function updateProUI(){
     el.style.display=isPro()?'none':'';
   });
   // 광고 표시/숨김
-  const ad=document.getElementById('ad-banner');
-  if(ad)ad.style.display=isPro()?'none':'';
-  document.documentElement.style.setProperty('--ad-h',isPro()?'0px':'58px');
+  if(typeof syncAdBanner==='function')syncAdBanner();
   // 드로어 PRO 버튼 (Free면 보이기)
   const proBtn=document.getElementById('drawer-pro-btn');
   if(proBtn)proBtn.style.display=isPro()?'none':'';
@@ -3048,15 +3048,7 @@ async function applyTheme(region,wCode,windSpeed){
   sky.style.filter='none';
   // 다이내믹 아일랜드 / 상태바 색상 동기화
   const skyTop=pal.sky.match(/#[0-9a-f]{6}/i)?.[0]||'#060f1e';
-  // meta theme-color 교체 (iOS에서 실시간 반영 보장)
-  const oldMeta=document.getElementById('theme-color-meta');
-  if(oldMeta)oldMeta.remove();
-  const newMeta=document.createElement('meta');
-  newMeta.name='theme-color';newMeta.id='theme-color-meta';newMeta.content=skyTop;
-  document.head.appendChild(newMeta);
-  // body 배경도 동기화 → safe-area/다이내믹아일랜드 자연스럽게
-  document.body.style.background=skyTop;
-  document.documentElement.style.background=skyTop;
+  if(!document.getElementById('ocean')?.classList.contains('coastal-active'))syncSkyChrome(skyTop);
 
   document.getElementById('water-body').style.background=
     `linear-gradient(180deg,${wt} 0%,rgba(${wbc},.4) 6%,rgba(${wbc},.68) 30%,rgba(${wbd},.94) 70%,rgba(${wbd2},1) 100%)`;
@@ -3075,6 +3067,13 @@ async function applyTheme(region,wCode,windSpeed){
   updateMoon(tod,wcat,lunarDayNow);
 }
 
+function syncSkyChrome(color){
+  const meta=document.getElementById('theme-color-meta');
+  if(meta?.content===color)return;
+  if(meta)meta.content=color;
+  document.body.style.backgroundColor=color;
+  document.documentElement.style.backgroundColor=color;
+}
 function updateStars(tod,wcat){
   let stars=document.getElementById('night-stars');
   const show=(tod==='night'||tod==='evening')&&(wcat==='clear'||wcat==='partly');
@@ -3131,13 +3130,11 @@ let _lastMoonDay=-1;
 function drawMoon(lunarDay){
   const el=document.getElementById('sky-moon');
   if(!el)return;
-  if(lunarDay===_lastMoonDay&&el.innerHTML)return;
+  if(lunarDay===_lastMoonDay)return;
   _lastMoonDay=lunarDay;
   const phase=getMoonPhase(lunarDay);
-  const size=52, r=size/2, ri=r-2;
+  const size=36, r=size/2, ri=r-2;
   const fill='rgba(255,248,210,.92)';
-  const dark='rgba(8,16,40,1)';
-  const uid=()=>'m'+Math.random().toString(36).slice(2,7);
 
   // SVG path로 달 위상 정확하게 그리기
   // 밝은 면을 path로 직접 계산
@@ -3152,7 +3149,7 @@ function drawMoon(lunarDay){
     // illum 0.5~1: gibbous
     // illum 1: full
 
-    if(illum<=0) return `<circle cx="${r}" cy="${r}" r="${ri}" fill="rgba(20,30,60,.45)" stroke="rgba(255,255,255,.06)" stroke-width="1"/>`;
+    if(illum<=0) return '';
     if(illum>=1) return `<circle cx="${r}" cy="${r}" r="${ri}" fill="${fill}"/>`;
 
     // 타원의 x반경: illum=0.5이면 0(직선), illum=0이면 ri(원), illum=1이면 ri(원)
@@ -3185,13 +3182,9 @@ function drawMoon(lunarDay){
     return `<path d="${path}" fill="${fill}"/>`;
   }
 
-  const id=uid();
-  const mp = moonPath(phase.illum, phase.dir);
-  // 배경 어두운 원 + 밝은 면 path
-  const svg = phase.illum<=0 ? mp :
-    `<circle cx="${r}" cy="${r}" r="${ri}" fill="${dark}"/>${mp}`;
+  const lit=moonPath(phase.illum,phase.dir);
+  el.innerHTML=lit?`<svg class="moon-svg" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${lit}</svg>`:'';
 
-  el.innerHTML=`<svg class="moon-svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${svg}</svg>`;
 }
 
 function updateMoon(tod, wcat, lunarDay){
@@ -6099,7 +6092,7 @@ supabaseClient.auth.onAuthStateChange((_,session)=>{
 </button>
 
 <!-- AdSense 하단 배너 (Free 유저만) -->
-<div id="ad-banner" style="
+<div id="ad-banner" hidden style="
   position:fixed;bottom:0;left:0;right:0;z-index:999;
   text-align:center;background:rgba(0,0,0,.85);
   padding:4px 0;height:50px;display:flex;align-items:center;justify-content:center;
@@ -6108,30 +6101,23 @@ supabaseClient.auth.onAuthStateChange((_,session)=>{
     style="display:inline-block;width:320px;height:50px"
     data-ad-client="ca-pub-6779126825041569"
     data-ad-slot="XXXXXXXXXX"></ins>
-  <!-- AdSense 로드 전 플레이스홀더 -->
-  <div id="ad-placeholder" style="
-    position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
-    font-size:.5rem;color:rgba(255,255,255,.2);letter-spacing:1px;
-  ">광고 영역</div>
 </div>
 <script>
-// 광고 배너 높이 즉시 반영
-document.documentElement.style.setProperty('--ad-h','58px');
-
-// Pro 유저면 광고 숨김
-function hideAdsForPro(){
-  if(typeof isPro==='function'&&isPro()){
-    var b=document.getElementById('ad-banner');
-    if(b)b.style.display='none';
-    document.documentElement.style.setProperty('--ad-h','0px');
-  }
+function syncAdBanner(){
+  const banner=document.getElementById('ad-banner');
+  const slot=document.getElementById('ad-slot');
+  if(!banner||!slot)return;
+  const filled=slot.dataset.adStatus==='filled'&&!(typeof isPro==='function'&&isPro());
+  banner.hidden=!filled;
+  document.documentElement.style.setProperty('--ad-h',filled?'58px':'0px');
 }
-
-// AdSense 슬롯 로드
-function loadAdSlot(){
-  try{(adsbygoogle=window.adsbygoogle||[]).push({});}catch(e){}
+function hideAdsForPro(){syncAdBanner();}
+const adSlot=document.getElementById('ad-slot');
+if(adSlot&&/^\d+$/.test(adSlot.dataset.adSlot||'')){
+  new MutationObserver(syncAdBanner).observe(adSlot,{attributes:true,attributeFilter:['data-ad-status']});
+  setTimeout(()=>{try{(window.adsbygoogle=window.adsbygoogle||[]).push({});}catch(e){}},2000);
 }
-setTimeout(loadAdSlot,2000);
+syncAdBanner();
 </script>
 
 <script>
@@ -6938,6 +6924,7 @@ function drawSky(tod,condition,lighting,opening=null){
  const skyColor=sky.createLinearGradient(0,0,0,skyDepth);
  skyColor.addColorStop(0,skyTones[0]);skyColor.addColorStop(.61,skyTones[1]);skyColor.addColorStop(1,skyTones[2]);
  sky.fillStyle=skyColor;sky.fillRect(0,0,width,height);
+ syncSkyChrome(skyTones[0]);
 
  const {progress,sunVisible,daylight,openness,cover}=lighting;
  const twilight=mode==='dawn'||mode==='dusk';
@@ -7054,12 +7041,8 @@ function paint(now) {
   const force=key==='storm'?.8:0;
   const wave = x => theme.wave * (1 + force*.52) *
     (Math.sin(x*.037+phase*(1.2+force*.33))*2.55 + Math.sin(x*.077-phase*.87)*.9);
-  if(!welcome){
-    const oceanBox=ocean.getBoundingClientRect(),rulerBox=ruler.getBoundingClientRect();
-    const rulerX=Math.max(0,Math.min(width,rulerBox.left-oceanBox.left));
-    const y=horizon+wave(rulerX)+oceanBox.top-rulerBox.top;
-    ruler.style.setProperty('--coastal-marker-y',y.toFixed(2)+'px');
-  }
+  const sceneBox=canvas.getBoundingClientRect();
+  const markerX=sceneBox.width?(ruler.getBoundingClientRect().left-sceneBox.left)*width/sceneBox.width:-1;
   drawSky(tod,condition,lighting,welcome?{progress,horizon}:null);
   ctx.clearRect(0,0,width,height);
   // Fixed shore layers are revealed as the water drops.
@@ -7145,6 +7128,12 @@ function paint(now) {
     }
   }
   if(!welcome&&selection.region==='east'&&moving)drawJumpingFish(theme,horizon,wave);
+  if(!welcome&&markerX>=0&&markerX<=width){
+    const left=Math.floor(markerX/4)*4;
+    const y=horizon+wave(left)+(wave(left+4)-wave(left))*(markerX-left)/4;
+    ctx.beginPath();ctx.arc(markerX,y,5,0,Math.PI*2);
+    ctx.fillStyle='#a8e8db';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#d9fff4';ctx.stroke();
+  }
   schedule(true);
 }
 

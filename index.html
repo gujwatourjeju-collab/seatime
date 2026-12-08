@@ -1623,6 +1623,11 @@ body:not(.zen-mode) #app #tide-panel .tr-level{grid-row:1;grid-column:4;font-siz
 body:not(.zen-mode) #app #tide-panel .tr-time{grid-row:1;grid-column:3;font-size:.75rem;font-weight:650}
 #app #tide-panel .tr-label,#app #tide-panel .tr-level,#app #tide-panel .tr-time{color:var(--coastal-ink);text-shadow:var(--coastal-shadow)}
 #app #tide-panel .tide-row.is-dim{opacity:.84}
+
+#coastal-sky{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}
+#ocean.coastal-active #coastal-sky{display:block}
+#ocean.coastal-active #sky-sun,#ocean.coastal-active .sky-cloud{visibility:hidden}
+#ocean.coastal-active #sky-moon{filter:brightness(.91) saturate(.74)}
 </style>
 <!-- AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
@@ -1736,6 +1741,7 @@ body:not(.zen-mode) #app #tide-panel .tr-time{grid-row:1;grid-column:3;font-size
 <div id="ocean">
   <div id="ocean-sky">
   </div>
+  <canvas id="coastal-sky" aria-hidden="true"></canvas>
   <div id="sky-moon"></div>
   <div id="sky-objects">
     <div id="sky-sun"><div class="sun-rays"></div></div>
@@ -5908,8 +5914,10 @@ setTimeout(loadAdSlot,2000);
 'use strict';
 const ocean=document.getElementById('ocean');
 const canvas=document.getElementById('coastal-scene');
+const skyCanvas=document.getElementById('coastal-sky');
+const sky=skyCanvas.getContext('2d');
 const ctx=canvas.getContext('2d');
-if(!ctx)return;
+if(!ctx||!sky)return;
 const legacyWater=document.getElementById('ocean-water');
 const legacyHorizon=document.getElementById('horizon');
 const hero=document.getElementById('hero-inner');
@@ -6542,6 +6550,102 @@ function drawWhitecaps(region, horizon, wave, strength) {
 }
 
 
+
+const atmosphere={
+  day:{sky:['#80aebf','#b9d6d5','#e9e9d0'],sun:[255,239,196],upper:[250,248,230],lower:[112,143,153]},
+  dawn:{sky:['#637b94','#a7a8ab','#f4c4a0'],sun:[255,197,132],upper:[246,196,167],lower:[108,117,142]},
+  dusk:{sky:['#536c8b','#a499a2','#f0b197'],sun:[255,178,114],upper:[249,188,149],lower:[110,105,131]},
+  night:{sky:['#0a172d','#1c354e','#3a5164'],sun:null,upper:[125,149,174],lower:[48,68,95]},
+  overcast:{sky:['#506678','#8498a0','#c9cfcb'],sun:null,upper:[190,199,203],lower:[73,89,105]},
+  rain:{sky:['#283c51','#526d7c','#9eb3b8'],sun:null,upper:[151,171,183],lower:[49,70,87]},
+  storm:{sky:['#152639','#3c5264','#738d9b'],sun:null,upper:[123,147,162],lower:[29,43,61]},
+  wetNight:{sky:['#0b1524','#1d2b3d','#394c5a'],sun:null,upper:[91,119,139],lower:[22,31,52]}
+};
+const cloudTiles=new Map();
+function smoothstep(a,b,x){
+ const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
+ return t*t*(3-2*t);
+}
+function valueNoise(x,y,seed){
+ const ix=Math.floor(x),iy=Math.floor(y);
+ const fx=smoothstep(0,1,x-ix),fy=smoothstep(0,1,y-iy);
+ const corner=(u,v)=>noise(seed+u*51.79+v*179.41);
+ const top=corner(ix,iy)*(1-fx)+corner(ix+1,iy)*fx;
+ const bottom=corner(ix,iy+1)*(1-fx)+corner(ix+1,iy+1)*fx;
+ return top*(1-fy)+bottom*fy;
+}
+function cloudTile(mode,variant){
+ const key=mode+':'+variant;
+ if(cloudTiles.has(key))return cloudTiles.get(key);
+ const {upper,lower}=atmosphere[mode];
+ const tile=document.createElement('canvas');
+ tile.width=240;tile.height=104;
+ const tc=tile.getContext('2d'),buffer=tc.createImageData(tile.width,tile.height);
+ const seed=1171+variant*331;
+ for(let py=0;py<tile.height;py++){
+  for(let px=0;px<tile.width;px++){
+   const x=px/(tile.width-1),y=py/(tile.height-1);
+   const swell=Math.max(0,Math.sin(Math.PI*x));
+   const crown=.22-.09*Math.sin(x*13+variant)+.19*(1-swell);
+   const body=smoothstep(crown-.12,crown+.11,y)*(1-smoothstep(.62,.96,y))*Math.pow(swell,.66);
+   const texture=.46*valueNoise(x*6,y*5,seed)+.26*valueNoise(x*15,y*12,seed+51)+
+     .15*valueNoise(x*33,y*23,seed+83)+.13*valueNoise(x*65,y*51,seed+143);
+   const density=smoothstep(.28,.80,body*(.51+texture*.95));
+   const lighting=smoothstep(.16,.58,1-y)*(.63+texture*.31);
+   const idx=(py*tile.width+px)*4;
+   for(let channel=0;channel<3;channel++)buffer.data[idx+channel]=lower[channel]+(upper[channel]-lower[channel])*lighting;
+   buffer.data[idx+3]=density*240;
+  }
+ }
+ tc.putImageData(buffer,0,0);
+ cloudTiles.set(key,tile);
+ return tile;
+}
+function drawSky(horizon,tod,condition){
+ const storm=condition==='storm',wet=storm||/rain|shower|drizzle/.test(condition);
+ const dark=tod==='night'||tod==='evening';
+ const mode=dark&&wet?'wetNight':dark?'night':storm?'storm':wet?'rain':condition==='cloudy'?'overcast':
+   tod==='dusk'?'dusk':tod==='dawn'?'dawn':'day';
+ const air=atmosphere[mode],end=Math.max(horizon,height*.42);
+ const skyColor=sky.createLinearGradient(0,0,0,end);
+ skyColor.addColorStop(0,air.sky[0]);skyColor.addColorStop(.61,air.sky[1]);skyColor.addColorStop(1,air.sky[2]);
+ sky.fillStyle=skyColor;sky.fillRect(0,0,width,height);
+
+ const sunTimes=getSunTimes(),now=new Date(),hour=now.getHours()+now.getMinutes()/60;
+ const progress=Math.max(.02,Math.min(.98,(hour-sunTimes.rise)/Math.max(1,sunTimes.set-sunTimes.rise)));
+ const twilight=mode==='dawn'||mode==='dusk';
+ const sunX=width*(.18+.66*progress);
+ const sunY=horizon*(twilight?.83:.75-.59*Math.sin(progress*Math.PI));
+ if(air.sun){
+   const haloRadius=width*(twilight?.62:.43),disc=width*(twilight?.027:.022);
+   const halo=sky.createRadialGradient(sunX,sunY,0,sunX,sunY,haloRadius);
+   halo.addColorStop(0,rgba(air.sun,.71));halo.addColorStop(.15,rgba(air.sun,.32));
+   halo.addColorStop(.53,rgba(air.sun,.11));halo.addColorStop(1,rgba(air.sun,0));
+   sky.fillStyle=halo;sky.fillRect(0,0,width,end+disc);
+   const edge=sky.createRadialGradient(sunX,sunY,disc*.51,sunX,sunY,disc*1.13);
+   edge.addColorStop(0,'#fff7dd');edge.addColorStop(.65,rgba(air.sun,.93));edge.addColorStop(1,rgba(air.sun,0));
+   sky.fillStyle=edge;sky.fillRect(sunX-disc*1.2,sunY-disc*1.2,disc*2.4,disc*2.4);
+ }
+ const thick=wet||condition==='cloudy';
+ const coverage=thick?7:condition==='partly'?5:condition==='mostlyclear'?4:3;
+ const pace=2.1+Math.min(18,Math.max(0,currentWindSpeed||0))*.56;
+ sky.save();
+ for(let i=0;i<coverage;i++){
+  const far=i%3===0,seed=i*53+5;
+  const span=width*(thick?.76+noise(seed)*.42:.31+noise(seed)*.48);
+  const cloudH=span*(far?.18:thick?.35:.27);
+  const roam=width+span*1.55;
+  const x=(width*(i*.39+.03)+elapsed*pace*(far?.27:.64)+span*.75)%roam-span*.75;
+  const y=end*(.09+noise(seed+4)*.61)-cloudH*.19;
+  sky.globalAlpha=(thick?.80:.58)*(far?.65:1);
+  sky.drawImage(cloudTile(mode,i%3),x,y,span,cloudH);
+ }
+ sky.restore();
+ const haze=sky.createLinearGradient(0,horizon*.61,0,Math.max(horizon,horizon*.61+1));
+ haze.addColorStop(0,'transparent');haze.addColorStop(1,rgba(air.sun??air.upper,thick?.18:.22));
+ sky.fillStyle=haze;sky.fillRect(0,horizon*.61,width,horizon*.39+1);
+}
+
 function paint(now) {
   if (!width||document.hidden){schedule(false);return;}
   const dt = last && moving ? Math.min((now-last)/1000,.04) : 0;
@@ -6561,6 +6665,7 @@ function paint(now) {
   const force=key==='storm'?.8:0;
   const wave = x => theme.wave * (1 + force*.52) *
     (Math.sin(x*.037+phase*(1.2+force*.33))*2.55 + Math.sin(x*.077-phase*.87)*.9);
+  drawSky(horizon,tod,condition);
   ctx.clearRect(0,0,width,height);
   drawCoast(selection.region,theme,horizon);
   ctx.save();
@@ -6621,8 +6726,10 @@ function paint(now) {
 function resize(){
   width=ocean.clientWidth;height=ocean.clientHeight;
   const ratio=Math.min(devicePixelRatio||1,2);
-  canvas.width=Math.round(width*ratio);canvas.height=Math.round(height*ratio);
+  canvas.width=skyCanvas.width=Math.round(width*ratio);
+  canvas.height=skyCanvas.height=Math.round(height*ratio);
   ctx.setTransform(ratio,0,0,ratio,0,0);
+  sky.setTransform(ratio,0,0,ratio,0,0);
 }
 window.addEventListener('resize',resize,{passive:true});
 reduced.addEventListener?.('change',()=>{moving=!reduced.matches;last=0;});

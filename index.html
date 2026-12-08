@@ -1,11 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>바당때</title>
-<link rel="icon" type="image/png" href="https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png">
-<link rel="apple-touch-icon" href="https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="바당때">
@@ -14,6 +9,187 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700;900&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* The coastal layout uses the standalone preview's spacing and type hierarchy. */
+#app { --coastal-ink:#0b2b41; --coastal-shadow:0 0 11px #d8f7ffb0 }
+#app.coastal-dark{--coastal-ink:#f3fbff;--coastal-shadow:0 1px 4px #071c2d}
+#header{padding:calc(env(safe-area-inset-top,0px) + 14px) 7% 0;align-items:flex-start;color:var(--coastal-ink)}
+#header .hdr-left-wrap{grid-template-columns:36px minmax(0,1fr);gap:2px}
+#header .coastal-menu{padding:0;min-width:36px;justify-content:center}
+#header .coastal-menu svg{stroke:currentColor}
+#coastal-station{font-size:1.29rem;font-weight:780;letter-spacing:-.035em}
+#header .hdr-right{padding-top:2px}
+#header #hdr-wx{align-items:flex-end;padding:4px 0 0}
+#header #hdr-wx .hw-line1,#header #hdr-wx .hw-line2{
+  color:inherit;text-shadow:var(--coastal-shadow);font-size:.72rem;gap:5px;line-height:1.25}
+#header #hdr-wx .hw-line1 strong{font-size:1.42rem;font-weight:770;letter-spacing:-.04em}
+#header #hdr-wx .hw-line2{font-variant-numeric:tabular-nums;font-weight:650}
+#header #clock,#header #solar-date{display:none}
+#header #lunar{color:inherit;opacity:.82;text-shadow:var(--coastal-shadow);font-size:.61rem}
+body.zen-mode #header #lunar{display:none}
+#app:has(#coastal-station:not([hidden])) #hero{flex:0 0 auto!important;min-height:0;margin-top:0!important;padding:clamp(26px,7.5dvh,74px) 18px 0!important;justify-content:flex-start!important}
+body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{padding-top:clamp(14px,3.1dvh,28px)!important}
+#app #hero-inner{transform:none!important}
+#app #hero-glass,#app.zen-mode #hero-glass,body.zen-mode #app #hero-glass{
+  transform:none!important;width:78%;padding:0;background:none!important;border:0!important;color:var(--coastal-ink)}
+#app #hero-wx{display:none!important}
+body.zen-mode #app #hero-glass>.hero-top-row{display:none}
+#app #hero-glass>.hero-top-row{margin:0 0 5px!important}
+#app #hero-glass .date-pill,#app #hero-glass .dp-arr{color:inherit;text-shadow:var(--coastal-shadow)}
+#app #tide-badge{min-width:0;background:none;border:0;padding:0 6px;color:inherit;backdrop-filter:none;letter-spacing:.04em;text-shadow:var(--coastal-shadow)}
+#app #tide-view-toggle{align-items:center;min-width:150px;padding:4px 7px;touch-action:manipulation;color:var(--coastal-ink)}
+body #app #hero-glass #tide-view-toggle .level-label{
+  color:inherit;font-size:.81rem!important;letter-spacing:0;font-weight:650!important;text-shadow:var(--coastal-shadow);padding:0}
+body #app #hero-glass #tide-view-toggle #level-big{
+  color:inherit;font-family:inherit;font-size:clamp(3.1rem,14vw,4.45rem)!important;font-weight:770!important;
+  font-variant-numeric:tabular-nums;line-height:1;letter-spacing:-.07em;text-shadow:var(--coastal-shadow)}
+body #app #hero-glass #level-unit{color:inherit;opacity:1;font-size:1.06rem!important;font-weight:700!important;padding-bottom:4px;text-shadow:var(--coastal-shadow)}
+#app #level-wrap{align-items:baseline;gap:5px}
+#app #zen-next-tide{color:inherit;font-size:.77rem;text-shadow:var(--coastal-shadow);margin-top:7px}
+#app #hero-glass>.hg-divider{display:none}
+#app #ci-flip-wrap{width:100%}
+#app #current-info{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
+#app .ci-row{padding:6px 0;color:var(--coastal-ink);border-bottom:1px solid currentColor}
+#app .ci-label,#app .ci-desc,#app .coastal-record{color:var(--coastal-ink);font-weight:650;text-shadow:var(--coastal-shadow)}
+#app .coastal-record{order:5;margin-top:6px;padding-inline:2px}
+body:not(.zen-mode) #app #tide-panel{margin-top:12px!important;padding-inline:13%;max-height:36dvh}
+body.zen-mode #app #tide-panel{visibility:inherit}
+#app #panel-spacer{height:0}
+body:not(.zen-mode) #app #tide-panel .tide-row{width:100%;padding:8px 0;margin:0;gap:7px;grid-template-columns:12px 1fr 7.6ch auto;min-height:36px;backdrop-filter:none}
+body:not(.zen-mode) #app #tide-panel .tr-body{display:contents}
+body:not(.zen-mode) #app #tide-panel .tr-label{grid-row:1;grid-column:2;font-size:.75rem;font-weight:650}
+body:not(.zen-mode) #app #tide-panel .tr-level{grid-row:1;grid-column:4;font-size:.85rem;font-weight:750;text-align:right;white-space:nowrap}
+body:not(.zen-mode) #app #tide-panel .tr-time{grid-row:1;grid-column:3;font-size:.75rem;font-weight:650}
+#app #tide-panel .tr-label,#app #tide-panel .tr-level,#app #tide-panel .tr-time{color:var(--coastal-ink);text-shadow:var(--coastal-shadow)}
+#app #tide-panel .tide-row.is-dim{opacity:.84}
+
+#coastal-sky{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}
+#ocean.coastal-active #coastal-sky{display:block}
+#ocean.coastal-active #sky-sun,#ocean.coastal-active .sky-cloud{visibility:hidden}
+#ocean.coastal-active #sky-moon{filter:brightness(.91) saturate(.74)}
+
+/* Alarms occupy a reserved column, even when a row has no alarm action. */
+body:not(.zen-mode) #app #tide-panel .tide-row{
+  grid-template-columns:12px minmax(52px,1fr) minmax(56px,7ch) minmax(44px,6ch) 32px;
+  padding:1px 0;min-height:42px;gap:5px;color:var(--coastal-ink);
+}
+#app #tide-panel .tr-icon{font-size:.56rem}
+#app #tide-panel .tr-time{font-variant-numeric:tabular-nums}
+#app #tide-panel .tr-level small{font-size:.67em;font-weight:650}
+#app #tide-panel .tr-alarm{grid-column:5;grid-row:1;width:32px;height:36px;display:grid;place-items:center}
+#app #tide-panel .tide-alarm-btn{display:grid;place-items:center;padding:0;margin:0;width:32px;height:36px;color:inherit;opacity:.68}
+#app #tide-panel .tide-alarm-btn.active{opacity:1}
+#app #tide-panel .day-tag{padding:0 2px;background:none;color:inherit;opacity:.75}
+#app #ci-flip-wrap #current-info .ci-row{display:grid;align-items:center;
+  grid-template-columns:max-content minmax(36px,1fr) 4ch 14px;gap:9px;
+  border-bottom:1px solid color-mix(in srgb,currentColor 28%,transparent)}
+#app #ci-flip-wrap .ci-bars{display:block;position:relative;height:4px;width:100%;margin:0;
+  border-radius:999px;background:color-mix(in srgb,currentColor 24%,transparent);overflow:hidden}
+#app #ci-flip-wrap .ci-bars .ci-bar{display:none}
+#app #ci-flip-wrap .ci-bars::after{content:"";display:block;height:100%;width:var(--current-fill,0%);
+  border-radius:inherit;background:#70c9ba;transition:width .32s ease}
+#app #ci-flip-wrap .ci-desc{margin:0;text-align:right;font-variant-numeric:tabular-nums}
+#app #ci-flip-wrap .ci-chevron{justify-self:end}
+
+body.zen-mode #app #tide-view-toggle #tide-arrow{display:none!important}
+body.zen-mode #app #tide-view-toggle #zen-next-tide{font-weight:650;letter-spacing:0;color:inherit}
+body.zen-mode #app #tide-view-toggle{outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
+body.zen-mode #app #tide-view-toggle:focus-visible{outline:1px solid currentColor;outline-offset:4px}
+
+/* One fixed overlay anchors all ruler components on the same axis. */
+#coastal-gauge{position:fixed;top:0;bottom:0;right:22px;right:max(22px,env(safe-area-inset-right,0px));
+  width:1px;z-index:23;pointer-events:none;color:#0a3047;font-family:system-ui,-apple-system,sans-serif}
+#coastal-gauge>#gauge-rail{position:absolute;inset:0 auto 0 0;width:1px;opacity:1!important}
+#coastal-gauge #gauge-track{top:var(--coastal-gauge-top,35%);bottom:var(--coastal-gauge-bottom,23%);width:1px;border-radius:1px;background:#effcffb3;box-shadow:0 0 2px #08314b49}
+#coastal-gauge #gauge-fill-bar{background:#b7f4e6b0}
+#coastal-gauge #gauge-top-tick,#coastal-gauge #gauge-bot-tick,#coastal-gauge #gauge-mid{width:7px;height:1px;background:#efffffcc}
+#coastal-gauge #gauge-25,#coastal-gauge #gauge-75{width:4px;height:1px;background:#f8feff9c}
+#coastal-gauge>#gauge-dot{position:absolute;left:0;right:auto;transform:translate(-50%,-50%);
+  width:11px;height:11px;opacity:1!important}
+#coastal-gauge #gauge-dot-circle{box-sizing:border-box;width:100%;height:100%;border:1px solid #d9fff4;
+  background:#a8e8db;box-shadow:0 0 6px #3eac9e89;animation:none}
+#coastal-gauge>#gauge-high-label,#coastal-gauge>#gauge-low-label{position:absolute;left:auto;
+  right:9px;align-items:flex-end;gap:2px;white-space:nowrap;text-align:right}
+#coastal-gauge>#gauge-high-label{top:var(--coastal-gauge-top,35%);color:#0a3047;transform:translateY(-62%)}
+#coastal-gauge>#gauge-low-label{bottom:var(--coastal-gauge-bottom,23%);color:#eafafa;transform:translateY(64%)}
+body.coastal-gauge-dark #coastal-gauge>#gauge-high-label{color:#eef9fb}
+#coastal-gauge .g-time,#coastal-gauge .g-val,#coastal-gauge .g-name{
+  color:inherit;font-family:inherit;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.06}
+#coastal-gauge>#gauge-high-label span{text-shadow:0 0 4px #d5eff4b8}
+body.coastal-gauge-dark #coastal-gauge>#gauge-high-label span,#coastal-gauge>#gauge-low-label span{text-shadow:0 1px 4px #08293f}
+#coastal-gauge .g-name{font-size:.62rem;font-weight:650}
+#coastal-gauge .g-val{font-size:.78rem;font-weight:740}
+#coastal-gauge .g-time{font-size:.67rem;font-weight:650}
+body.zen-mode #coastal-gauge .g-time,body.zen-mode #coastal-gauge .g-val{display:none}
+body.zen-mode #coastal-gauge>#gauge-high-label,body.zen-mode #coastal-gauge>#gauge-low-label{
+  right:auto;left:0;align-items:center}
+body.zen-mode #coastal-gauge>#gauge-high-label{transform:translate(-50%,-145%)}
+body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
+#ocean.coastal-active~#coastal-gauge>#gauge-dot{top:var(--coastal-marker-y)!important;transition:none!important}
+#ocean.coastal-welcome~#coastal-gauge{visibility:hidden}
+#app:has(#coastal-station[hidden]) #hero{margin:0;justify-content:flex-start;padding-top:clamp(58px,18dvh,160px)}
+/* Quiet shared typography and a separate right-hand gauge lane. */
+:root{--coastal-font:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+#app,#app #level-big,#app #level-unit,#app .tr-time,#app .tr-level,#coastal-gauge{
+  font-family:var(--coastal-font)!important}
+.coastal-icon{display:block;width:16px;height:16px;flex:none}
+#header #hdr-wx .coastal-icon{width:18px;height:18px}
+#app #tide-arrow,#app .tr-icon,#app .date-pill-label,#app .ci-chevron{color:var(--coastal-ink)!important}
+#app #tide-arrow{font-size:.89rem;filter:none;align-self:center;text-shadow:none}
+#app #tide-panel .tide-alarm-btn{color:var(--coastal-ink)!important}
+#app #tide-panel .tide-alarm-btn.active .coastal-icon{fill:currentColor;fill-opacity:.17;stroke-width:2}
+#app #tide-panel .coastal-actions{display:flex;justify-content:space-between;align-items:center;
+  gap:8px;border-top:1px solid color-mix(in srgb,var(--coastal-ink),transparent 71%)}
+#app #tide-panel .coastal-actions button{min-height:40px;margin:0;padding:0 2px;align-self:auto;
+  color:var(--coastal-ink);text-shadow:var(--coastal-shadow);background:none;border:0;font-size:.72rem;font-weight:650}
+body.zen-mode #app #tide-panel .coastal-actions{display:none}
+#app #footer{display:none}
+#app #tide-list{padding-bottom:0}
+#app #hero-glass #tide-badge{letter-spacing:0}
+#refresh-btn{background:#0a2b4260;border:1px solid #e1faff58;box-shadow:none;color:#e6f7f8}
+#refresh-btn svg{stroke:currentColor}
+@media(max-width:600px){
+ body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{padding-left:6%!important;padding-right:21%!important}
+ body:not(.zen-mode) #app #hero-glass{width:100%!important}
+ body:not(.zen-mode) #app #tide-panel{padding-left:6%;padding-right:21%}
+ #app:not(.coastal-dark) .gauge-title{color:var(--coastal-ink)}
+}
+/* Detail reveals a centered stack without moving the live reading or header. */
+#app #header{height:calc(env(safe-area-inset-top,0px) + 66px);box-sizing:border-box}
+#app #header .hdr-right{position:relative}
+#app #header #lunar{position:absolute;top:100%;right:0;white-space:nowrap}
+body #app:has(#coastal-station:not([hidden])) #hero,
+body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{
+  padding:clamp(32px,7.1dvh,66px) 18px 0!important;
+}
+body #app #hero-glass,body:not(.zen-mode) #app #hero-glass{width:min(100%,290px)!important;margin-inline:auto}
+body:not(.zen-mode) #app #hero-glass>.hero-top-row:first-child{
+  position:absolute;top:-42px;left:50%;transform:translateX(-50%);margin:0!important
+}
+body:not(.zen-mode) #app #hero-glass>.hero-top-row:has(#tide-badge){
+  position:absolute;top:-17px;left:50%;transform:translateX(-50%);margin:0!important
+}
+body:not(.zen-mode) #app #tide-view-toggle #zen-next-tide:not(:empty){display:block}
+#app #ci-flip-wrap{max-width:268px;margin:12px auto 0}
+body:not(.zen-mode) #app #tide-panel{
+  align-self:center;width:min(74vw,286px);padding:0!important;margin-top:8px!important;
+}
+#app #level-wrap{position:relative}
+#app #level-wrap #tide-arrow{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);margin:0}
+</style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>바당때</title>
+
+
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="바당때">
+<meta name="theme-color" content="#060f1e" id="theme-color-meta">
+
+
+
+
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 
@@ -36,180 +212,6 @@ html,body{height:100dvh;overflow:hidden;background:var(--sky);color:#fff;font-fa
 
 /* ══════════════════════════════════
    SPLASH — 고급 잠수함 컨셉
-══════════════════════════════════ */
-#splash{
-  position:fixed;inset:0;z-index:9999;
-  background:#1a1a2e;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;
-  overflow:hidden;
-  transition:opacity .9s cubic-bezier(.4,0,.2,1),transform .9s cubic-bezier(.4,0,.2,1);
-  will-change:opacity,transform;
-}
-#splash.hide{opacity:0;transform:scale(1.06);pointer-events:none}
-
-/* 하늘 사이클 배경 */
-#sp-sky{
-  position:absolute;inset:0;z-index:0;
-  animation:spSky 2.5s ease-in-out forwards;
-}
-@keyframes spSky{
-  0%{background:linear-gradient(180deg,#0d1b2a 0%,#1b2838 50%,#1a1520 100%)}
-  12%{background:linear-gradient(180deg,#2a3560 0%,#c08090 40%,#e8a0a0 70%,#ffd4b0 100%)}
-  28%{background:linear-gradient(180deg,#4a90c8 0%,#6bb5e8 40%,#a0d4f0 100%)}
-  55%{background:linear-gradient(180deg,#5a9fd4 0%,#87ceeb 50%,#b0e0f0 100%)}
-  72%{background:linear-gradient(180deg,#2a4070 0%,#d46040 40%,#f08050 60%,#ffaa55 100%)}
-  86%{background:linear-gradient(180deg,#0d1b3a 0%,#1a2548 40%,#2a1a3a 100%)}
-  100%{background:linear-gradient(180deg,#060f1e 0%,#0a1628 50%,#0d1b30 100%)}
-}
-
-/* 해 */
-#sp-sun{
-  position:absolute;z-index:1;pointer-events:none;
-  width:48px;height:48px;border-radius:50%;
-  background:radial-gradient(circle,#fff 30%,#ffe066 60%,rgba(255,180,50,0) 100%);
-  box-shadow:0 0 40px 15px rgba(255,200,60,.5),0 0 80px 30px rgba(255,150,50,.2);
-  animation:spSunMove 2.5s ease-in-out forwards;
-  opacity:0;
-}
-@keyframes spSunMove{
-  0%{right:-50px;top:38%;opacity:0}
-  8%{right:8%;top:34%;opacity:1}
-  20%{right:22%;top:30%;opacity:1;
-    background:radial-gradient(circle,#fff 30%,#ffe066 60%,rgba(255,180,50,0) 100%);
-    box-shadow:0 0 40px 15px rgba(255,200,60,.5),0 0 80px 30px rgba(255,150,50,.2)}
-  38%{right:42%;top:28%;opacity:1}
-  52%{right:55%;top:28%;opacity:1}
-  62%{right:64%;top:29%;opacity:1;
-    background:radial-gradient(circle,#fff 30%,#ffe066 60%,rgba(255,180,50,0) 100%);
-    box-shadow:0 0 40px 15px rgba(255,200,60,.5),0 0 80px 30px rgba(255,150,50,.2)}
-  72%{right:72%;top:31%;opacity:1;
-    background:radial-gradient(circle,#ffcc66 30%,#ff9944 60%,rgba(255,120,50,0) 100%);
-    box-shadow:0 0 50px 18px rgba(255,150,50,.5),0 0 100px 40px rgba(255,100,40,.2)}
-  80%{right:80%;top:34%;opacity:.8;
-    background:radial-gradient(circle,#ff8844 30%,#ff5533 60%,rgba(255,60,30,0) 100%);
-    box-shadow:0 0 60px 20px rgba(255,80,30,.6)}
-  88%{right:88%;top:37%;opacity:.4;
-    background:radial-gradient(circle,#ff5522 30%,#cc3300 60%,rgba(200,30,0,0) 100%);
-    box-shadow:0 0 50px 15px rgba(255,60,20,.4)}
-  94%{right:94%;top:39%;opacity:.1}
-  100%{right:100%;top:40%;opacity:0}
-}
-
-/* 노을 글로우 */
-#sp-glow{
-  position:absolute;z-index:0;bottom:0;left:0;right:0;height:50%;
-  opacity:0;
-  background:radial-gradient(ellipse 120% 80% at 20% 100%,rgba(255,100,40,.4),rgba(255,60,30,.1),transparent);
-  animation:spGlow 2.5s ease-in-out forwards;
-}
-@keyframes spGlow{
-  0%,65%{opacity:0}
-  75%{opacity:1}
-  88%{opacity:.6}
-  100%{opacity:0}
-}
-
-/* 달 */
-#sp-moon{
-  position:absolute;z-index:1;pointer-events:none;
-  width:36px;height:36px;border-radius:50%;
-  background:radial-gradient(circle at 35% 35%,#f0f0e8,#d8d8c8);
-  box-shadow:0 0 20px 8px rgba(200,200,180,.3),0 0 50px 15px rgba(180,180,160,.1);
-  opacity:0;
-  animation:spMoonMove 2.5s ease-in-out forwards;
-}
-@keyframes spMoonMove{
-  0%,78%{right:-40px;top:30%;opacity:0}
-  90%{right:18%;top:22%;opacity:.8}
-  100%{right:28%;top:18%;opacity:1}
-}
-
-/* 별 */
-.sp-star{
-  position:absolute;z-index:1;width:2px;height:2px;
-  background:#fff;border-radius:50%;opacity:0;
-  animation:spStarIn 2.5s ease-in-out forwards;
-}
-@keyframes spStarIn{
-  0%,80%{opacity:0}
-  90%{opacity:.7}
-  100%{opacity:.5}
-}
-
-#splash-water{
-  position:absolute;bottom:0;left:0;right:0;height:0%;z-index:2;
-  pointer-events:none;
-  animation:spWaterRise 2.5s ease-in-out forwards;
-}
-@keyframes spWaterRise{
-  0%{height:0%}
-  100%{height:50%}
-}
-.sp-water-body{
-  position:absolute;top:-80px;left:0;right:0;bottom:0;
-  background:linear-gradient(180deg,rgba(0,180,170,0) 0%,rgba(0,150,140,.3) 20%,rgba(0,120,110,.55) 50%,rgba(0,80,80,.85) 100%);
-}
-
-#sp-waves{position:absolute;top:-60px;left:0;right:0;height:90px;overflow:hidden}
-.sp-wave-svg{position:absolute;top:0;left:-10%;width:120%;height:100%}
-.sp-wave-path-1{animation:spwd1 5s ease-in-out infinite}
-.sp-wave-path-2{animation:spwd2 7s ease-in-out infinite}
-.sp-wave-path-3{animation:spwd3 9s ease-in-out -2s infinite}
-@keyframes spwd1{0%,100%{transform:translateX(0) translateY(0)}33%{transform:translateX(-2%) translateY(1px)}66%{transform:translateX(1%) translateY(-1px)}}
-@keyframes spwd2{0%,100%{transform:translateX(0) translateY(0)}50%{transform:translateX(3%) translateY(2px)}}
-@keyframes spwd3{0%,100%{transform:translateX(0) translateY(0)}50%{transform:translateX(-2%) translateY(1px)}}
-
-@keyframes spWave{0%,100%{transform:translateX(0) translateY(0)}25%{transform:translateX(-3%) translateY(2px)}50%{transform:translateX(-6%) translateY(-1px)}75%{transform:translateX(-2%) translateY(3px)}}
-
-.sp-content{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;padding-top:10vh}
-
-/* 로고 — 페이드인 + 플로트 */
-.sp-logo{
-  width:72px;height:72px;border-radius:20px;object-fit:cover;margin-bottom:32px;
-  box-shadow:0 0 0 1px rgba(255,255,255,.1),0 0 40px rgba(0,200,170,.2),0 16px 48px rgba(0,0,0,.3);
-  opacity:0;transform:translateY(18px);
-  animation:spLogoIn .9s cubic-bezier(.22,1,.36,1) .3s forwards,spFloat 4s ease-in-out 1.2s infinite;
-}
-@keyframes spLogoIn{to{opacity:1;transform:translateY(0)}}
-@keyframes spFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-
-/* 아이브로우 — 페이드인 */
-.sp-eyebrow{
-  font-size:.72rem;font-weight:500;letter-spacing:7px;color:rgba(255,255,255,.5);
-  text-transform:none;margin-bottom:18px;
-  opacity:0;transform:translateY(12px);
-  animation:spFadeUp .7s cubic-bezier(.22,1,.36,1) .5s forwards;
-}
-
-/* 타이틀 — 더 볼드, 페이드인 */
-.sp-title{
-  font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:3.2rem;font-weight:800;
-  letter-spacing:14px;
-  color:#fff;
-  text-shadow:0 2px 20px rgba(0,200,170,.3),0 0 40px rgba(0,200,170,.15);
-  line-height:1;
-  opacity:0;transform:translateY(12px);
-  animation:spFadeUp .7s cubic-bezier(.22,1,.36,1) .7s forwards;
-}
-
-/* 슬로건 — 얇은 Light, 넓은 자간, 페이드인 */
-.sp-sub{
-  font-size:.78rem;font-weight:400;color:rgba(255,255,255,.45);
-  letter-spacing:4.5px;margin-top:26px;
-  opacity:0;transform:translateY(10px);
-  animation:spFadeUp .7s cubic-bezier(.22,1,.36,1) .9s forwards;
-}
-
-@keyframes spFadeUp{to{opacity:1;transform:translateY(0)}}
-
-#splash-status{
-  margin-top:44px;font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:.58rem;font-weight:500;
-  letter-spacing:4px;color:rgba(0,229,195,.6);min-height:1em;
-  opacity:0;animation:spFadeUp .5s cubic-bezier(.22,1,.36,1) 1.1s forwards;
-}
-
-/* ══════════════════════════════════
-   OCEAN BG
 ══════════════════════════════════ */
 #ocean{position:fixed;inset:0;z-index:0;overflow:hidden}
 #ocean-sky{
@@ -447,7 +449,6 @@ html,body{height:100dvh;overflow:hidden;background:var(--sky);color:#fff;font-fa
 /* ══════════════════════════════════
    히어로 — 핵심 정보 영역
 ══════════════════════════════════ */
-#onboarding{display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding:0 24px}
 .ob-logo{width:72px;height:72px;border-radius:20px;opacity:.9;animation:spFloat 3s ease-in-out infinite;box-shadow:0 8px 32px rgba(0,0,0,.4)}
 .ob-title{font-family:'Pretendard Variable','Pretendard',sans-serif;font-size:1.6rem;letter-spacing:3px;color:rgba(255,255,255,.9);line-height:1}
 .ob-sub{font-size:.62rem;color:rgba(255,255,255,.35);margin-top:6px;line-height:1.7;font-weight:400}
@@ -628,15 +629,6 @@ body.zen-mode #zen-next-tide{display:block}
 #ci-graph-top{display:flex;align-items:flex-start;justify-content:space-between;width:100%;padding:0 6px;margin-bottom:10px}
 #ci-graph-station{font-size:.78rem;font-weight:700;color:rgba(255,255,255,.65);letter-spacing:.3px}
 #ci-graph-datetime{text-align:right;font-size:.58rem;font-weight:600;color:rgba(255,255,255,.4);line-height:1.4}
-#ci-graph-wx{display:flex;align-items:center;justify-content:center;gap:10px;font-size:.7rem;color:rgba(255,255,255,.5);margin-bottom:14px;white-space:nowrap}
-#ci-graph-wx:empty{display:none}
-#ci-graph-wx .hw-wx{display:flex;align-items:center;gap:4px;font-size:.72rem;color:rgba(255,255,255,.55)}
-#ci-graph-wx .hw-sep{color:rgba(255,255,255,.12);font-size:.55rem}
-#ci-graph-wx .hw-dir{display:flex;align-items:center;gap:4px;font-size:.68rem;font-weight:500;color:rgba(255,255,255,.5)}
-#ci-graph-wx .hw-arrow{width:15px;height:15px;flex-shrink:0;color:rgba(255,255,255,.5)}
-#ci-graph-wx .hw-speed{font-size:.6rem;color:rgba(255,255,255,.45)}
-#ci-graph-wx .hw-wave{display:flex;align-items:center;font-size:.68rem;font-weight:500;color:rgba(255,255,255,.5)}
-#ci-graph-hint{font-size:.48rem;color:rgba(255,255,255,.22);margin-top:10px;}
 
 /* 조류 세기 바 */
 .ci-row{display:flex;align-items:center;gap:10px}
@@ -668,16 +660,6 @@ body.zen-mode #zen-next-tide{display:block}
 
 
 /* 즐겨찾기 별 */
-#fav-star{
-  font-size:.85rem;cursor:pointer;line-height:1;
-  transition:transform .2s,opacity .2s;
-  filter:drop-shadow(0 0 4px rgba(255,210,0,.4));
-  opacity:.4;
-  user-select:none;
-  display:inline-flex;align-items:center;
-}
-#fav-star.active{opacity:1;filter:drop-shadow(0 0 6px rgba(255,210,0,.8));}
-#fav-star:active{transform:scale(1.35);}
 #level-wrap{display:inline-flex;align-items:flex-end;gap:2px}
 #tide-arrow{font-size:1.4rem;margin-left:4px;align-self:center;font-weight:700;transition:color .5s;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
 #hero-wx{
@@ -1308,7 +1290,7 @@ body.zen-mode #gauge-high-label{opacity:.8;pointer-events:none;transition:none!i
 body.zen-mode #gauge-low-label{opacity:.8;pointer-events:none;transition:none!important}
 body.zen-mode .text-toggle-btn{opacity:0;pointer-events:none;transition:none!important}
 body.zen-mode #drawer-overlay:not(.open){opacity:0!important;pointer-events:none!important;transition:none!important}
-body.zen-mode #ci-graph-overlay{display:none!important}
+
 /* 단순모드: Apple Weather 스타일 */
 body.zen-mode #hero-glass>.hero-top-row:first-child{
   flex-direction:column;align-items:center;gap:2px;
@@ -1570,215 +1552,254 @@ body:not(.zen-mode) #tide-panel .tr-time,body:not(.zen-mode) #tide-panel .tr-lev
 #coastal-station{background:none;border:0;color:inherit;font-family:inherit;font-size:1rem;font-weight:700;text-align:left;min-height:44px;max-width:34vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #app #station-pill{display:none}
 
-/* The coastal layout uses the standalone preview's spacing and type hierarchy. */
-#app { --coastal-ink:#0b2b41; --coastal-shadow:0 0 11px #d8f7ffb0 }
-#app.coastal-dark{--coastal-ink:#f3fbff;--coastal-shadow:0 1px 4px #071c2d}
-#header{padding:calc(env(safe-area-inset-top,0px) + 14px) 7% 0;align-items:flex-start;color:var(--coastal-ink)}
-#header .hdr-left-wrap{grid-template-columns:36px minmax(0,1fr);gap:2px}
-#header .coastal-menu{padding:0;min-width:36px;justify-content:center}
-#header .coastal-menu svg{stroke:currentColor}
-#coastal-station{font-size:1.29rem;font-weight:780;letter-spacing:-.035em}
-#header .hdr-right{padding-top:2px}
-#header #hdr-wx{align-items:flex-end;padding:4px 0 0}
-#header #hdr-wx .hw-line1,#header #hdr-wx .hw-line2{
-  color:inherit;text-shadow:var(--coastal-shadow);font-size:.72rem;gap:5px;line-height:1.25}
-#header #hdr-wx .hw-line1 strong{font-size:1.42rem;font-weight:770;letter-spacing:-.04em}
-#header #hdr-wx .hw-line2{font-variant-numeric:tabular-nums;font-weight:650}
-#header #clock,#header #solar-date{display:none}
-#header #lunar{color:inherit;opacity:.82;text-shadow:var(--coastal-shadow);font-size:.61rem}
-body.zen-mode #header #lunar{display:none}
-#app:has(#coastal-station:not([hidden])) #hero{flex:0 0 auto!important;min-height:0;margin-top:0!important;padding:clamp(26px,7.5dvh,74px) 18px 0!important;justify-content:flex-start!important}
-body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{padding-top:clamp(14px,3.1dvh,28px)!important}
-#app #hero-inner{transform:none!important}
-#app #hero-glass,#app.zen-mode #hero-glass,body.zen-mode #app #hero-glass{
-  transform:none!important;width:78%;padding:0;background:none!important;border:0!important;color:var(--coastal-ink)}
-#app #hero-wx{display:none!important}
-body.zen-mode #app #hero-glass>.hero-top-row{display:none}
-#app #hero-glass>.hero-top-row{margin:0 0 5px!important}
-#app #hero-glass>.hero-top-row:has(#fav-star){position:absolute;top:0;right:0}
-#app #hero-glass .date-pill,#app #hero-glass .dp-arr,#app #hero-glass #fav-star{color:inherit;text-shadow:var(--coastal-shadow)}
-#app #tide-badge{min-width:0;background:none;border:0;padding:0 6px;color:inherit;backdrop-filter:none;letter-spacing:.04em;text-shadow:var(--coastal-shadow)}
-#app #tide-view-toggle{align-items:center;min-width:150px;padding:4px 7px;touch-action:manipulation;color:var(--coastal-ink)}
-body #app #hero-glass #tide-view-toggle .level-label{
-  color:inherit;font-size:.81rem!important;letter-spacing:0;font-weight:650!important;text-shadow:var(--coastal-shadow);padding:0}
-body #app #hero-glass #tide-view-toggle #level-big{
-  color:inherit;font-family:inherit;font-size:clamp(3.1rem,14vw,4.45rem)!important;font-weight:770!important;
-  font-variant-numeric:tabular-nums;line-height:1;letter-spacing:-.07em;text-shadow:var(--coastal-shadow)}
-body #app #hero-glass #level-unit{color:inherit;opacity:1;font-size:1.06rem!important;font-weight:700!important;padding-bottom:4px;text-shadow:var(--coastal-shadow)}
-#app #level-wrap{align-items:baseline;gap:5px}
-#app #zen-next-tide{color:inherit;font-size:.77rem;text-shadow:var(--coastal-shadow);margin-top:7px}
-#app #hero-glass>.hg-divider{display:none}
-#app #ci-flip-wrap{width:100%}
-#app #current-info{background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
-#app .ci-row{padding:6px 0;color:var(--coastal-ink);border-bottom:1px solid currentColor}
-#app .ci-label,#app .ci-desc,#app .coastal-record{color:var(--coastal-ink);font-weight:650;text-shadow:var(--coastal-shadow)}
-#app .coastal-record{order:5;margin-top:6px;padding-inline:2px}
-body:not(.zen-mode) #app #tide-panel{margin-top:12px!important;padding-inline:13%;max-height:36dvh}
-body.zen-mode #app #tide-panel{visibility:inherit}
-#app #panel-spacer{height:0}
-body:not(.zen-mode) #app #tide-panel .tide-row{width:100%;padding:8px 0;margin:0;gap:7px;grid-template-columns:12px 1fr 7.6ch auto;min-height:36px;backdrop-filter:none}
-body:not(.zen-mode) #app #tide-panel .tr-body{display:contents}
-body:not(.zen-mode) #app #tide-panel .tr-label{grid-row:1;grid-column:2;font-size:.75rem;font-weight:650}
-body:not(.zen-mode) #app #tide-panel .tr-level{grid-row:1;grid-column:4;font-size:.85rem;font-weight:750;text-align:right;white-space:nowrap}
-body:not(.zen-mode) #app #tide-panel .tr-time{grid-row:1;grid-column:3;font-size:.75rem;font-weight:650}
-#app #tide-panel .tr-label,#app #tide-panel .tr-level,#app #tide-panel .tr-time{color:var(--coastal-ink);text-shadow:var(--coastal-shadow)}
-#app #tide-panel .tide-row.is-dim{opacity:.84}
+/* Shared surfaces for the navigation, forms, and tide graph */
+:where(#drawer,#auth-sheet,#wx-sheet,#sheet,#cal-sheet,#log-sheet,#loglist-sheet,#myinfo-sheet,#terms-sheet,#cp-sheet,#cpmap-sheet,#pro-sheet,#ci-graph-card){
+  --panel-ink:#edf7f8;--panel-muted:#abc5cd;--panel-line:rgba(175,217,225,.19);
+  --panel-accent:#b5ebdd;--panel-fill:linear-gradient(158deg,#193e4b,#102c3a 48%,#0a222f);
+  --accent:var(--panel-accent);font-family:var(--coastal-font,system-ui,sans-serif);color:var(--panel-ink);
+}
+:is(#drawer,#auth-sheet,#wx-sheet,#sheet,#cal-sheet,#log-sheet,#loglist-sheet,#myinfo-sheet,#terms-sheet,#cp-sheet,#cpmap-sheet,#pro-sheet,#ci-graph-card){
+  background:var(--panel-fill);border-color:var(--panel-line);
+  box-shadow:0 18px 60px rgba(5,19,30,.33);
+}
+:is(#drawer-overlay,#auth-overlay,#ci-graph-overlay){background:rgba(4,19,29,.52)}
+.coastal-panel-icon{width:20px;height:20px;display:block;flex:none}
+.coastal-panel-close{
+  width:44px;height:44px;display:grid;place-items:center;flex:none;border:1px solid var(--panel-line);
+  border-radius:50%;background:rgba(208,242,246,.04);color:var(--panel-ink);cursor:pointer;
+}
+.coastal-panel-close:hover{background:rgba(208,242,246,.11)}
+:is(#drawer,#auth-sheet,#ci-graph-card) :focus-visible{outline:2px solid var(--panel-accent);outline-offset:2px}
+#drawer{width:min(86vw,340px);max-width:none}
+#drawer .drawer-profile{
+  position:relative;isolation:isolate;padding:26px 20px 20px;
+  border-bottom:1px solid var(--panel-line);
+  background:radial-gradient(ellipse at 18% 0%,rgba(151,219,213,.19),transparent 75%);
+}
+#drawer .drawer-profile .coastal-panel-close{position:absolute;right:13px;top:14px}
+#drawer .drawer-profile-name{padding-right:40px;color:var(--panel-ink);font:750 24px/1.25 var(--coastal-font,system-ui,sans-serif);letter-spacing:-.05em;overflow-wrap:anywhere}
+#drawer .drawer-logo{width:31px;height:31px;border-radius:9px}
+#drawer .drawer-profile-email{color:var(--panel-muted);font-size:12px;overflow-wrap:anywhere}
+#drawer .drawer-profile-login{
+  width:100%;display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-top:14px;
+  border:1px solid var(--panel-line);border-radius:12px;padding:0 13px;
+  font:700 14px var(--coastal-font,system-ui,sans-serif);color:var(--panel-accent);background:rgba(181,235,221,.07);
+}
+#drawer .drawer-profile-login span{font-size:20px}
+#drawer .drawer-menu{padding:13px 13px 16px;min-height:0}
+#drawer .drawer-section-label{color:var(--panel-muted);font:650 12px var(--coastal-font,system-ui,sans-serif);letter-spacing:.01em;padding:11px 9px 6px}
+#drawer .drawer-item{
+  width:100%;display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 8px;
+  background:transparent;border:0;border-radius:11px;text-align:left;cursor:pointer;
+}
+#drawer .drawer-item:hover,#drawer .drawer-item:active{background:rgba(181,235,221,.09)}
+#drawer .drawer-item-icon{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:9px;background:rgba(181,235,221,.075);color:var(--panel-accent)}
+#drawer .drawer-item-text{font:600 14px/1.25 var(--coastal-font,system-ui,sans-serif);color:var(--panel-ink)}
+#drawer .drawer-item-arrow,#drawer .drawer-credit{color:var(--panel-muted)}
+#drawer .drawer-divider,#drawer .drawer-footer{border-color:var(--panel-line)}
+#drawer .drawer-divider{margin:10px 8px;background:var(--panel-line)}
+#drawer .unit-switch{border-color:var(--panel-line);background:rgba(7,24,33,.42);flex:none}
+#drawer .unit-opt{color:var(--panel-muted);font-size:11px}
+#drawer .unit-opt.active{color:var(--panel-ink)}
+#drawer .unit-slider{background:rgba(181,235,221,.18)}
 
-#coastal-sky{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}
-#ocean.coastal-active #coastal-sky{display:block}
-#ocean.coastal-active #sky-sun,#ocean.coastal-active .sky-cloud{visibility:hidden}
-#ocean.coastal-active #sky-moon{filter:brightness(.91) saturate(.74)}
+#auth-sheet{border-radius:28px 28px 0 0}
+#auth-sheet .auth-body{padding:17px clamp(20px,6vw,32px) 24px;gap:14px}
+.coastal-auth-header{
+  min-height:68px;display:flex;align-items:center;gap:13px;padding-bottom:14px;
+  border-bottom:1px solid var(--panel-line);
+}
+.coastal-auth-header .coastal-panel-close{margin-left:auto}
+.coastal-auth-mark{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:rgba(181,235,221,.09);border:1px solid var(--panel-line);color:var(--panel-accent)}
+.coastal-auth-mark img{width:100%;height:100%;display:block}
+#auth-sheet .auth-title{color:var(--panel-ink);font:750 25px/1.2 var(--coastal-font,system-ui,sans-serif);letter-spacing:-.05em}
+#auth-sheet .auth-tabs{gap:4px;padding:4px;border:1px solid var(--panel-line);border-radius:13px;background:rgba(6,24,35,.45)}
+#auth-sheet .auth-tab{min-height:42px;border-radius:9px;color:var(--panel-muted);font:650 14px var(--coastal-font,system-ui,sans-serif)}
+#auth-sheet .auth-tab.active{background:rgba(181,235,221,.15);color:var(--panel-ink)}
+#auth-sheet .auth-label{color:var(--panel-muted);font-size:13px;letter-spacing:0}
+#auth-sheet .auth-input{min-height:48px;border-radius:11px;border-color:var(--panel-line);color:var(--panel-ink);background:rgba(6,24,35,.42);font:500 16px var(--coastal-font,system-ui,sans-serif)}
+#auth-sheet .auth-input::placeholder{color:#90aab4}
+#auth-sheet :is(.auth-btn,.log-save-btn){min-height:48px;border-radius:12px;background:var(--panel-accent);border:0;color:#13353a;font:750 15px var(--coastal-font,system-ui,sans-serif);letter-spacing:0}
+#auth-sheet .auth-err{color:#ffc2b5;font-size:13px}
+#auth-sheet .auth-err:empty{display:none}
+#auth-sheet :is(.auth-switch,.auth-sub,.auth-pw-hint){color:var(--panel-muted);font-size:13px}
+#auth-sheet .auth-pw-hint.warn{color:#ffc2b5}
+#auth-sheet .auth-pw-hint.ok,#auth-sheet .auth-switch span{color:var(--panel-accent)}
+#auth-sheet #auth-remember-wrap label{color:var(--panel-muted)!important;font-size:13px!important}
+#auth-sheet #auth-remember{accent-color:var(--panel-accent)!important}
+#auth-sheet #auth-forgot-btn{color:var(--panel-accent)!important}
 
-/* Alarms occupy a reserved column, even when a row has no alarm action. */
-body:not(.zen-mode) #app #tide-panel .tide-row{
-  grid-template-columns:12px minmax(52px,1fr) minmax(56px,7ch) minmax(44px,6ch) 32px;
-  padding:1px 0;min-height:42px;gap:5px;color:var(--coastal-ink);
-}
-#app #tide-panel .tr-icon{font-size:.56rem}
-#app #tide-panel .tr-time{font-variant-numeric:tabular-nums}
-#app #tide-panel .tr-level small{font-size:.67em;font-weight:650}
-#app #tide-panel .tr-alarm{grid-column:5;grid-row:1;width:32px;height:36px;display:grid;place-items:center}
-#app #tide-panel .tide-alarm-btn{display:grid;place-items:center;padding:0;margin:0;width:32px;height:36px;color:inherit;opacity:.68}
-#app #tide-panel .tide-alarm-btn.active{opacity:1}
-#app #tide-panel .day-tag{padding:0 2px;background:none;color:inherit;opacity:.75}
-#app #ci-flip-wrap #current-info .ci-row{display:grid;align-items:center;
-  grid-template-columns:max-content minmax(36px,1fr) 4ch 14px;gap:9px;
-  border-bottom:1px solid color-mix(in srgb,currentColor 28%,transparent)}
-#app #ci-flip-wrap .ci-bars{display:block;position:relative;height:4px;width:100%;margin:0;
-  border-radius:999px;background:color-mix(in srgb,currentColor 24%,transparent);overflow:hidden}
-#app #ci-flip-wrap .ci-bars .ci-bar{display:none}
-#app #ci-flip-wrap .ci-bars::after{content:"";display:block;height:100%;width:var(--current-fill,0%);
-  border-radius:inherit;background:#70c9ba;transition:width .32s ease}
-#app #ci-flip-wrap .ci-desc{margin:0;text-align:right;font-variant-numeric:tabular-nums}
-#app #ci-flip-wrap .ci-chevron{justify-self:end}
+#ci-graph-card{max-width:488px;width:100%;max-height:calc(100dvh - 30px);overflow:auto;border-radius:26px;padding:18px clamp(12px,3.8vw,21px) 17px;align-items:stretch}
+#ci-graph-top{align-items:center;margin:0 0 12px;padding:0}
+#ci-graph-top h2{font-size:24px;line-height:1.2;margin:0 0 5px;letter-spacing:-.05em}
+#ci-graph-station{font-size:13px;color:var(--panel-muted);letter-spacing:0}
+#ci-graph-meta{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0 9px}
+#ci-graph-datetime{color:var(--panel-muted);font-size:12px;text-align:left}
+#ci-graph-legend{display:flex;gap:10px;font-size:11px;font-weight:650}
+#ci-graph-legend span:nth-child(1){color:#ffb6ad}
+#ci-graph-legend span:nth-child(2){color:#a6d4ff}
+#ci-graph-legend span:nth-child(3){color:#b7f2e2}
+#ci-graph-plot{background:linear-gradient(180deg,#102c3a,#091f2b);border:1px solid var(--panel-line);border-radius:17px;overflow:hidden}
+#ci-graph-card canvas{width:100%;display:block;border-radius:0}
+#ci-graph-timebar{height:25px;padding:0;margin:0}
+#ci-graph-timebar span{font:650 11px var(--coastal-font,system-ui,sans-serif);color:var(--panel-muted);letter-spacing:0}
+#ci-graph-empty{font-size:14px;color:var(--panel-muted);margin:26px 0;text-align:center}
 
-body.zen-mode #app #tide-view-toggle #tide-arrow{display:none!important}
-body.zen-mode #app #tide-view-toggle #zen-next-tide{font-weight:650;letter-spacing:0;color:inherit}
-body.zen-mode #app #tide-view-toggle{outline:none;box-shadow:none;-webkit-tap-highlight-color:transparent}
-body.zen-mode #app #tide-view-toggle:focus-visible{outline:1px solid currentColor;outline-offset:4px}
+/* The opening uses the same sky and water canvases as the main screen. */
+#splash[hidden],#startup-station[hidden]{display:none!important}
+#splash{
+  --entry-ink:#102c3b;--entry-muted:#284553;
+  position:fixed;inset:0;z-index:40;display:grid;justify-items:center;align-items:start;pointer-events:none;
+  padding:clamp(94px,28dvh,300px) 20px 18px;color:var(--entry-ink);
+  font-family:var(--coastal-font,system-ui,sans-serif);
+  background:radial-gradient(ellipse min(56vw,350px) 23dvh at 50% 36%,#e9efea40,transparent 95%);
+}
+#splash .entry-content{width:min(100%,340px);text-align:center;display:grid;justify-items:center}
+#splash .entry-brand{display:flex;align-items:center;justify-content:center;gap:11px}
+#splash .entry-icon{display:block;width:40px;height:40px;border-radius:10px}
+#splash h1{margin:0;font-size:clamp(31px,8vw,49px);line-height:1.04;letter-spacing:-.065em;font-weight:760}
+#splash-status{
+  margin:15px 0 1px;min-height:1.5em;color:var(--entry-muted);font-size:14px;font-weight:630;
+  line-height:1.5;letter-spacing:-.023em;word-break:keep-all
+}
+#startup-station{
+  display:inline-flex;align-items:center;gap:8px;pointer-events:auto;
+  padding:0 12px;min-height:44px;border:0;background:none;color:var(--entry-ink);
+  font:730 14px var(--coastal-font,system-ui,sans-serif);cursor:pointer;
+}
+#startup-station:hover{text-decoration:underline;text-underline-offset:4px}
+#startup-station:focus-visible{outline:2px solid #163d52;outline-offset:2px;border-radius:4px}
+#startup-station svg{width:15px;height:15px}
+body[data-entry="loading"] #splash-status::before{
+  content:'';width:6px;height:6px;margin-right:7px;display:inline-block;vertical-align:2px;border-radius:50%;
+  background:#1e626c;animation:entry-pulse 1.4s ease-in-out infinite
+}
+@keyframes entry-pulse{50%{opacity:.32}}
+@media(prefers-reduced-motion:reduce){body[data-entry="loading"] #splash-status::before{animation:none}}
+@media(max-height:440px){
+  #splash{padding-top:clamp(66px,22dvh,105px)}
+  #splash .entry-icon{width:34px;height:34px}
+  #splash-status{margin:9px 0 0}
+}
+body:not([data-entry="main"]) #app,
+body:not([data-entry="main"]) #app *,
+body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
+  visibility:hidden!important;pointer-events:none
+}
 
-/* One fixed overlay anchors all ruler components on the same axis. */
-#coastal-gauge{position:fixed;top:0;bottom:0;right:22px;right:max(22px,env(safe-area-inset-right,0px));
-  width:1px;z-index:23;pointer-events:none;color:#0a3047;font-family:system-ui,-apple-system,sans-serif}
-#coastal-gauge>#gauge-rail{position:absolute;inset:0 auto 0 0;width:1px;opacity:1!important}
-#coastal-gauge #gauge-track{top:var(--coastal-gauge-top,35%);bottom:var(--coastal-gauge-bottom,23%);width:1px;border-radius:1px;background:#effcffb3;box-shadow:0 0 2px #08314b49}
-#coastal-gauge #gauge-fill-bar{background:#b7f4e6b0}
-#coastal-gauge #gauge-top-tick,#coastal-gauge #gauge-bot-tick,#coastal-gauge #gauge-mid{width:7px;height:1px;background:#efffffcc}
-#coastal-gauge #gauge-25,#coastal-gauge #gauge-75{width:4px;height:1px;background:#f8feff9c}
-#coastal-gauge>#gauge-dot{position:absolute;left:0;right:auto;transform:translate(-50%,-50%);
-  width:11px;height:11px;opacity:1!important}
-#coastal-gauge #gauge-dot-circle{box-sizing:border-box;width:100%;height:100%;border:1px solid #d9fff4;
-  background:#a8e8db;box-shadow:0 0 6px #3eac9e89;animation:none}
-#coastal-gauge>#gauge-high-label,#coastal-gauge>#gauge-low-label{position:absolute;left:auto;
-  right:9px;align-items:flex-end;gap:2px;white-space:nowrap;text-align:right}
-#coastal-gauge>#gauge-high-label{top:var(--coastal-gauge-top,35%);color:#0a3047;transform:translateY(-62%)}
-#coastal-gauge>#gauge-low-label{bottom:var(--coastal-gauge-bottom,23%);color:#eafafa;transform:translateY(64%)}
-body.coastal-gauge-dark #coastal-gauge>#gauge-high-label{color:#eef9fb}
-#coastal-gauge .g-time,#coastal-gauge .g-val,#coastal-gauge .g-name{
-  color:inherit;font-family:inherit;letter-spacing:0;font-variant-numeric:tabular-nums;line-height:1.06}
-#coastal-gauge>#gauge-high-label span{text-shadow:0 0 4px #d5eff4b8}
-body.coastal-gauge-dark #coastal-gauge>#gauge-high-label span,#coastal-gauge>#gauge-low-label span{text-shadow:0 1px 4px #08293f}
-#coastal-gauge .g-name{font-size:.62rem;font-weight:650}
-#coastal-gauge .g-val{font-size:.78rem;font-weight:740}
-#coastal-gauge .g-time{font-size:.67rem;font-weight:650}
-body.zen-mode #coastal-gauge .g-time,body.zen-mode #coastal-gauge .g-val{display:none}
-body.zen-mode #coastal-gauge>#gauge-high-label,body.zen-mode #coastal-gauge>#gauge-low-label{
-  right:auto;left:0;align-items:center}
-body.zen-mode #coastal-gauge>#gauge-high-label{transform:translate(-50%,-145%)}
-body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
-#ocean.coastal-active~#coastal-gauge>#gauge-dot{top:var(--coastal-marker-y)!important;transition:none!important}
-#ocean.coastal-welcome~#coastal-gauge{visibility:hidden}
-#app:has(#coastal-station[hidden]) #hero{margin:0;justify-content:flex-start;padding-top:clamp(58px,18dvh,160px)}
-#app #onboarding{gap:12px;color:#0a3045;text-shadow:0 0 12px #dcf7fdaa}
-#app.coastal-dark #onboarding{color:#f2fbff;text-shadow:0 1px 8px #10253c}
-#onboarding .ob-title{color:inherit;margin:0;font:780 clamp(3.05rem,15vw,4.25rem)/1 system-ui;letter-spacing:-.075em}
-#onboarding .ob-sub{color:inherit;font-size:.9rem;font-weight:650;margin:0}
-#onboarding .ob-btn{min-height:44px;margin-top:10px;background:#102f43;
-  color:#f1fcff;border:1px solid #bde6eb75;box-shadow:none;letter-spacing:0;font-size:.84rem}
-#sp-sky{background:linear-gradient(#18394e,#5b9baa 65%,#b4d0c6)!important}
-#splash-water .sp-water-body{background:linear-gradient(180deg,#187e88,#092b48 88%)!important}
-#splash .sp-content{padding-top:0}
-#splash .sp-logo{width:54px;height:54px;border-radius:15px;animation:none;opacity:.93}
-#splash .sp-title{font:780 clamp(3rem,14vw,4.2rem)/1.1 system-ui;letter-spacing:-.068em;margin-top:13px}
-#splash-status{margin-top:16px;letter-spacing:.055em}
+/* Station finder and tide detail */
+#sheet{
+  --sheet-gutter:clamp(17px,4.3vw,28px);
+  width:min(100%,512px);max-width:512px;max-height:min(84dvh,710px);box-sizing:border-box;
+  overflow:auto;overscroll-behavior:contain;border-radius:27px 27px 0 0;
+  border:1px solid #b0dbdc35;border-bottom:0;
+  background:radial-gradient(ellipse at 12% 2%,#24505a 0%,transparent 68%),#102d3b;
+  box-shadow:0 -18px 65px #071b326e;padding-bottom:max(13px,env(safe-area-inset-bottom));
+  scrollbar-width:thin;scrollbar-color:#477078 transparent;
+}
+.station-sheet-header{display:flex;justify-content:space-between;align-items:center;margin:0 var(--sheet-gutter);padding:17px 0 13px}
+.station-sheet-header h2{color:#f3fafb;font-size:24px;letter-spacing:-.054em;line-height:1.18;margin:0}
+#sheet .coastal-panel-close{border-color:#b8e2e237;color:#e6f5f4}
+#sheet .station-icon svg{width:19px;height:19px;flex:none}
+.station-sheet-tools{display:grid;gap:8px;margin:0 var(--sheet-gutter)}
+#sheet .gps-nearest-btn{
+  display:flex;align-items:center;gap:11px;margin:0;width:100%;
+  padding:0 13px;min-height:46px;border-radius:11px;color:#103739;background:#b4ebdf;
+  border:0;text-align:left;font:740 14px var(--coastal-font,system-ui,sans-serif);letter-spacing:0
+}
+#sheet .station-tool-arrow{margin-left:auto;font-size:22px;line-height:1}
+#sheet .sheet-search-wrap{
+  display:flex;align-items:center;gap:9px;padding:0 12px;
+  min-height:45px;border:1px solid #b1d9dc40;border-radius:11px;background:#102b3aab;color:#c2dce1;
+}
+#sheet .sheet-search-wrap:focus-within{border-color:#b5ebdd;outline:1px solid #b5ebdd}
+#sheet .sheet-search{font:500 16px var(--coastal-font,system-ui,sans-serif);border:0;background:none;padding:0;min-height:43px}
+#sheet .sheet-search::placeholder{color:#a0c0ca}
+#sheet .sheet-step{padding:15px var(--sheet-gutter) 2px}
+#sheet .sheet-title{font-size:13px;letter-spacing:0;color:#c6e0e5;margin:0 0 9px}
+#sheet .sheet-back{min-height:36px;color:#c2ece7;margin:0 0 5px;font-size:13px}
+#sheet .region-grid{gap:8px}
+#sheet [data-region=jeju]{--coast:#b2efe3}
+#sheet [data-region=west]{--coast:#b8d6f5}
+#sheet [data-region=south]{--coast:#a4e1e4}
+#sheet [data-region=east]{--coast:#c4d1fd}
+#sheet .region-item{
+  position:relative;isolation:isolate;overflow:hidden;min-height:68px;padding:10px 12px;
+  text-align:left;color:#eff9fb;font-family:inherit;border-radius:12px;border:1px solid #bddedf33;
+  background:linear-gradient(145deg,#20414f,#142d3e);gap:6px;transition:background .18s,border-color .18s;
+}
+#sheet .region-item:hover{border-color:var(--coast)}
+#sheet .region-item.active{border-color:var(--coast);background:linear-gradient(145deg,#294e58,#173648)}
+#sheet .region-caption{display:grid;gap:4px;white-space:nowrap}
+#sheet .region-label{font-size:16px;font-weight:780;line-height:1;color:#f1fbfc}
+#sheet .region-count{font-size:11px;line-height:1;color:#bad6df;margin:0}
+#sheet .region-scene{position:absolute;z-index:-1;bottom:0;right:-2px;width:58%;max-width:97px;opacity:.72;pointer-events:none}
+#sheet .region-chevron{position:absolute;right:10px;top:6px;color:var(--coast);font-size:17px}
+#sheet .station-grid{gap:7px}
+#sheet .station-item{font-family:inherit;min-height:48px;justify-content:center;background:#163544;border-color:#aecddc32;border-radius:10px}
+#sheet .station-item:hover,#sheet .station-item.active{border-color:var(--coast,#b5ebdd);background:#234b54}
+#sheet .station-item-name{color:#eaf7f9;font-size:13px;overflow-wrap:anywhere}
+#sheet .station-coast-label{color:#accbd6;font-size:10px}
+#sheet .station-empty{grid-column:1/-1;margin:10px 0 15px;color:#c3dce2;text-align:center;font-size:14px}
+#sheet :is(button,a):focus-visible{outline:2px solid #c1f1e8;outline-offset:2px}
 
-/* Quiet shared typography and a separate right-hand gauge lane. */
-:root{--coastal-font:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
-#app,#app #level-big,#app #level-unit,#app .tr-time,#app .tr-level,#coastal-gauge,#splash .sp-title,#onboarding .ob-title{
-  font-family:var(--coastal-font)!important}
-.coastal-icon{display:block;width:16px;height:16px;flex:none}
-#header #hdr-wx .coastal-icon{width:18px;height:18px}
-#app #tide-arrow,#app .tr-icon,#app .date-pill-label,#app .ci-chevron,#app #fav-star{color:var(--coastal-ink)!important}
-#app #tide-arrow{font-size:.89rem;filter:none;align-self:center;text-shadow:none}
-#app #tide-panel .tide-alarm-btn{color:var(--coastal-ink)!important}
-#app #tide-panel .tide-alarm-btn.active .coastal-icon{fill:currentColor;fill-opacity:.17;stroke-width:2}
-#app #tide-panel .coastal-actions{display:flex;justify-content:space-between;align-items:center;
-  gap:8px;border-top:1px solid color-mix(in srgb,var(--coastal-ink),transparent 71%)}
-#app #tide-panel .coastal-actions button{min-height:40px;margin:0;padding:0 2px;align-self:auto;
-  color:var(--coastal-ink);text-shadow:var(--coastal-shadow);background:none;border:0;font-size:.72rem;font-weight:650}
-body.zen-mode #app #tide-panel .coastal-actions{display:none}
-#app #footer{display:none}
-#app #tide-list{padding-bottom:0}
-#app #hero-glass>.hero-top-row:has(#fav-star){right:0;top:0}
-#app #hero-glass #tide-badge{letter-spacing:0}
-#refresh-btn{background:#0a2b4260;border:1px solid #e1faff58;box-shadow:none;color:#e6f7f8}
-#refresh-btn svg{stroke:currentColor}
-@media(max-width:600px){
- body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{padding-left:6%!important;padding-right:21%!important}
- body:not(.zen-mode) #app #hero-glass{width:100%!important}
- body:not(.zen-mode) #app #tide-panel{padding-left:6%;padding-right:21%}
- #app:not(.coastal-dark) .gauge-title{color:var(--coastal-ink)}
+#ci-graph-overlay{padding:12px;align-items:center}
+#ci-graph-card{
+  max-width:516px;max-height:min(720px,calc(100dvh - 24px));box-sizing:border-box;
+  border-color:#afd8dc40;border-radius:23px;padding:clamp(14px,4vw,22px);
+  background:radial-gradient(ellipse at 10% 0%,#224857,transparent 58%),#102b3a;
 }
-body.splash-active #splash{background:#071b2b26;backdrop-filter:none}
-body.splash-active #splash #sp-sky,body.splash-active #splash #splash-water,
-body.splash-active #splash #sp-sun,body.splash-active #splash #sp-moon,
-body.splash-active #splash #sp-glow,body.splash-active #splash .sp-star{display:none}
-body.splash-active #splash .sp-content{position:absolute;top:26%;margin:0;gap:8px}
-body.splash-active #splash .sp-logo{display:none}
-body.splash-active #splash .sp-title{color:#0b2b41;text-shadow:0 0 20px #dbf8f7b8;margin:0}
-body.splash-active:has(#app.coastal-dark) #splash .sp-title{color:#f3fbff;text-shadow:0 1px 7px #10243a}
-body.splash-active #splash #splash-status{margin:0;color:inherit}
-#app #onboarding{gap:14px}
-#app #onboarding .ob-title{font-weight:770!important}
-#app #onboarding .ob-sub{font-size:.91rem;font-weight:550}
-#app #onboarding .ob-btn{min-width:153px;justify-content:space-between;gap:16px;background:#102f43e8}
+#ci-graph-top{margin-bottom:8px}
+#ci-graph-top h2{margin:0 0 4px;font-size:25px}
+#ci-graph-station{font-size:14px;color:#d1e5eb}
+#ci-graph-meta{padding:6px 0 11px}
+#ci-graph-datetime{color:#c1d9df}
+#ci-graph-legend{gap:8px}
+#ci-graph-summary{display:grid;grid-template-columns:1fr 1fr;align-items:center;min-height:64px;padding:4px 0 12px;gap:10px}
+#ci-graph-summary[hidden]{display:none}
+#ci-graph-summary>span{display:grid;gap:4px}
+#ci-graph-summary>span+span{border-left:1px solid #a5d2d33b;padding-left:clamp(9px,3vw,18px)}
+#ci-graph-summary small{font-size:11px;font-weight:650;color:#b3d4dd}
+#ci-graph-summary strong{font-size:clamp(16px,4.9vw,24px);font-weight:770;color:#f0fafb;line-height:1.15;letter-spacing:-.05em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ci-graph-summary>span+span strong{font-size:clamp(13px,3.9vw,19px)}
+#ci-graph-plot{background:linear-gradient(180deg,#132f3e,#102938);border:1px solid #afd8dc38;border-radius:13px}
+#ci-graph-timebar{height:21px}
+#ci-graph-timebar span{color:#b9d6de;font-size:10px}
+#ci-graph-events{display:grid;grid-template-columns:repeat(auto-fit,minmax(59px,1fr));gap:0;margin-top:11px}
+#ci-graph-events[hidden]{display:none}
+#ci-graph-events>div{display:grid;align-content:start;gap:4px;padding:6px 5px 6px 9px;border-left:1px solid #add9db39;font-variant-numeric:tabular-nums}
+#ci-graph-events>div:first-child{border-left:0;padding-left:0}
+#ci-graph-events span,#ci-graph-events small{font-size:10px;line-height:1.2;white-space:nowrap}
+#ci-graph-events .graph-high span{color:#ffb6ad}
+#ci-graph-events .graph-low span{color:#a6d4ff}
+#ci-graph-events time{font-size:11px;color:#cbe1e8}
+#ci-graph-events strong{font-size:13px;color:#f2f9fa;white-space:nowrap}
+#ci-graph-events small{color:#a6cad5}
+#ci-graph-sun{margin-top:7px;border-top:1px solid #add9db2a;padding-top:7px;color:#c8dce1;font-size:11px;font-variant-numeric:tabular-nums}
 
-/* Detail reveals a centered stack without moving the live reading or header. */
-#app #header{height:calc(env(safe-area-inset-top,0px) + 66px);box-sizing:border-box}
-#app #header .hdr-right{position:relative}
-#app #header #lunar{position:absolute;top:100%;right:0;white-space:nowrap}
-body #app:has(#coastal-station:not([hidden])) #hero,
-body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{
-  padding:clamp(32px,7.1dvh,66px) 18px 0!important;
+#header .coastal-station-group{display:flex;align-items:center;min-width:0}
+#header #coastal-station{min-width:0}
+#header #coastal-station[hidden]+#fav-star{display:none}
+#header #fav-star{
+  display:inline-grid;place-items:center start;flex:none;box-sizing:border-box;width:44px;min-height:44px;margin-left:0;padding:0 0 0 4px;
+  background:none;border:0;color:inherit;cursor:pointer;opacity:.78;
 }
-body #app #hero-glass,body:not(.zen-mode) #app #hero-glass{width:min(100%,290px)!important;margin-inline:auto}
-body:not(.zen-mode) #app #hero-glass>.hero-top-row:first-child{
-  position:absolute;top:-42px;left:50%;transform:translateX(-50%);margin:0!important
-}
-body:not(.zen-mode) #app #hero-glass>.hero-top-row:has(#fav-star){top:-42px;right:0}
-body:not(.zen-mode) #app #hero-glass>.hero-top-row:has(#tide-badge){
-  position:absolute;top:-17px;left:50%;transform:translateX(-50%);margin:0!important
-}
-body:not(.zen-mode) #app #tide-view-toggle #zen-next-tide:not(:empty){display:block}
-#app #ci-flip-wrap{max-width:268px;margin:12px auto 0}
-body:not(.zen-mode) #app #tide-panel{
-  align-self:center;width:min(74vw,286px);padding:0!important;margin-top:8px!important;
-}
-body.zen-mode #app:has(#coastal-station[hidden]) #onboarding,
-body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
-  visibility:visible;pointer-events:auto
-}
-#app:has(#coastal-station[hidden]) #hero{padding-top:clamp(42px,15dvh,130px)}
-#app #level-wrap{position:relative}
-#app #level-wrap #tide-arrow{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);margin:0}</style>
+#header #fav-star svg{width:17px;height:17px}
+#header #fav-star.active{opacity:1}
+#header #fav-star.active svg{fill:currentColor}
+#header #fav-star:focus-visible{outline:2px solid currentColor;outline-offset:-5px;border-radius:9px}
+</style>
 <!-- AdSense -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
+
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2296%22%20height%3D%2296%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sky%22%20x2%3D%22.72%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%23345d6c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23142c45%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%220%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%2348c5b3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2315577c%22%2F%3E%3C%2FlinearGradient%3E%3CclipPath%20id%3D%22tile%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Cg%20clip-path%3D%22url(%23tile)%22%3E%3Cpath%20fill%3D%22url(%23sky)%22%20d%3D%22M0%200h96v96H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23sea)%22%20d%3D%22M0%2057c15%201%2021-18%2038-18s21%2014%2033%2014c10%200%2015-4%2025-5v48H0z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23cefaeb%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20d%3D%22M-4%2056c17%205%2023-17%2042-17%2015%200%2020%2014%2033%2014%2010%200%2018-5%2028-5%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23edf8f7%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20d%3D%22M71%2028v50m0-50h6m-6%2050h6%22%2F%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2253%22%20r%3D%225%22%20fill%3D%22%23f4fff8%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23ecffff%22%20stroke-opacity%3D%22.26%22%20d%3D%22M12%201.5h72q10.5%200%2010.5%2010.5v72q0%2010.5-10.5%2010.5H12Q1.5%2094.5%201.5%2084V12Q1.5%201.5%2012%201.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">
+<link rel="apple-touch-icon" sizes="180x180" href="logo.png">
 </head>
-<body>
+<body data-entry="loading">
 
 
 <div id="mini-loader">
-  <img src="https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png" alt="">
+  <img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2296%22%20height%3D%2296%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sky%22%20x2%3D%22.72%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%23345d6c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23142c45%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%220%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%2348c5b3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2315577c%22%2F%3E%3C%2FlinearGradient%3E%3CclipPath%20id%3D%22tile%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Cg%20clip-path%3D%22url(%23tile)%22%3E%3Cpath%20fill%3D%22url(%23sky)%22%20d%3D%22M0%200h96v96H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23sea)%22%20d%3D%22M0%2057c15%201%2021-18%2038-18s21%2014%2033%2014c10%200%2015-4%2025-5v48H0z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23cefaeb%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20d%3D%22M-4%2056c17%205%2023-17%2042-17%2015%200%2020%2014%2033%2014%2010%200%2018-5%2028-5%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23edf8f7%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20d%3D%22M71%2028v50m0-50h6m-6%2050h6%22%2F%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2253%22%20r%3D%225%22%20fill%3D%22%23f4fff8%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23ecffff%22%20stroke-opacity%3D%22.26%22%20d%3D%22M12%201.5h72q10.5%200%2010.5%2010.5v72q0%2010.5-10.5%2010.5H12Q1.5%2094.5%201.5%2084V12Q1.5%201.5%2012%201.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" alt="">
   <div class="ml-text">바다를 읽는 중입니다<span class="ml-dots"></span></div>
 </div>
 <div id="moon-popup-overlay" role="dialog" aria-label="달 정보 팝업" onclick="closeMoonPopup()">
@@ -1793,39 +1814,17 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
   </div>
 </div>
 
-<!-- SPLASH -->
-<div id="splash">
-  <div id="sp-sky"></div>
-  <div id="sp-sun"></div>
-  <div id="sp-glow"></div>
-  <div id="sp-moon"></div>
-  <div class="sp-star" style="top:18%;left:12%"></div>
-  <div class="sp-star" style="top:10%;left:35%"></div>
-  <div class="sp-star" style="top:25%;left:55%"></div>
-  <div class="sp-star" style="top:8%;left:70%"></div>
-  <div class="sp-star" style="top:30%;left:82%"></div>
-  <div class="sp-star" style="top:15%;left:90%"></div>
-  <div class="sp-star" style="top:22%;left:45%"></div>
-  <div class="sp-star" style="top:12%;left:60%"></div>
-  <div id="splash-water">
-    <div class="sp-water-body">
-      <div id="sp-waves">
-        <svg class="sp-wave-svg" viewBox="0 0 1440 90" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-          <path class="sp-wave-path-1" d="M0,40 Q360,72 720,40 Q1080,8 1440,40 L1440,0 L0,0 Z" fill="rgba(0,200,170,.2)"/>
-          <path class="sp-wave-path-2" d="M0,28 Q320,55 640,30 Q960,5 1280,28 Q1360,36 1440,28 L1440,0 L0,0 Z" fill="rgba(0,180,160,.12)"/>
-          <path class="sp-wave-path-3" d="M0,16 Q400,38 800,18 Q1200,0 1440,16 L1440,0 L0,0 Z" fill="rgba(255,255,255,.06)"/>
-        </svg>
-      </div>
+<section id="splash" aria-label="바당때 시작 화면">
+  <div class="entry-content">
+    <div class="entry-brand">
+    <img class="entry-icon" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2296%22%20height%3D%2296%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sky%22%20x2%3D%22.72%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%23345d6c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23142c45%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%220%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%2348c5b3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2315577c%22%2F%3E%3C%2FlinearGradient%3E%3CclipPath%20id%3D%22tile%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Cg%20clip-path%3D%22url(%23tile)%22%3E%3Cpath%20fill%3D%22url(%23sky)%22%20d%3D%22M0%200h96v96H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23sea)%22%20d%3D%22M0%2057c15%201%2021-18%2038-18s21%2014%2033%2014c10%200%2015-4%2025-5v48H0z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23cefaeb%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20d%3D%22M-4%2056c17%205%2023-17%2042-17%2015%200%2020%2014%2033%2014%2010%200%2018-5%2028-5%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23edf8f7%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20d%3D%22M71%2028v50m0-50h6m-6%2050h6%22%2F%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2253%22%20r%3D%225%22%20fill%3D%22%23f4fff8%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23ecffff%22%20stroke-opacity%3D%22.26%22%20d%3D%22M12%201.5h72q10.5%200%2010.5%2010.5v72q0%2010.5-10.5%2010.5H12Q1.5%2094.5%201.5%2084V12Q1.5%201.5%2012%201.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="49" height="49" alt="">
+    <h1>바당때</h1>
     </div>
+    <p id="splash-status" role="status">가까운 바다를 찾는 중</p>
+    <button id="startup-station" type="button" onclick="chooseStartupStation()">관측소 선택 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h8.5M8 4l4 4-4 4"/></svg></button>
   </div>
-  <div class="sp-content">
-    <img class="sp-logo" src="https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png" alt="">
-    <div class="sp-title">바당때</div>
-    <div id="splash-status">INITIALIZING</div>
-  </div>
-</div>
+</section>
 
-<!-- 글씨 크기 선택 (최초 1회) -->
 <div id="fontpick-overlay">
   <div id="fontpick-card">
     <div class="fp-title">글자 크기를 선택해주세요</div>
@@ -1942,7 +1941,12 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         <span id="hdr-sub" style="display:none"></span>
       </button>
-      <button type="button" id="coastal-station" onclick="openSheet()" aria-label="관측소 선택" hidden></button>
+      <div class="coastal-station-group">
+        <button type="button" id="coastal-station" onclick="openSheet()" aria-label="관측소 선택" hidden></button>
+        <button type="button" id="fav-star" onclick="toggleFav()" aria-label="즐겨찾기 추가" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 4.25h11a1 1 0 0 1 1 1V20l-6.5-4.2L5.5 20V5.25a1 1 0 0 1 1-1z"/></svg>
+        </button>
+      </div>
       <div id="wx-alert" style="display:none"></div>
     </div>
     <div class="hdr-right">
@@ -1973,12 +1977,6 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
 
   <div id="hero">
     <!-- 온보딩: 관측소 미선택 상태 -->
-    <div id="onboarding">
-      <h1 class="ob-title">바당때</h1>
-      <p class="ob-sub">어느 바다의 물때를 볼까요?</p>
-      <button type="button" class="ob-btn" onclick="openSheet()">관측 지점 선택 <span aria-hidden="true">›</span></button>
-    </div>
-
     <div id="hero-inner">
       <div id="hero-glass">
         <!-- 날짜 + 관측소 -->
@@ -1986,7 +1984,7 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
           <div class="date-pill"><span class="dp-arr" onclick="shiftDate(-1)">‹</span><span id="date-pill-text" onclick="openCalendar()">--/--</span><span class="date-pill-label" id="date-pill-label" onclick="openCalendar()">오늘</span><span class="dp-arr" onclick="shiftDate(+1)">›</span></div>
         </div>
         <div class="hero-top-row" style="margin-top:-6px;margin-bottom:6px">
-          <div class="station-pill" id="station-pill" onclick="openSheet()" role="button" aria-label="관측소 선택"></div><span id="fav-star" onclick="toggleFav()" role="button" aria-label="즐겨찾기">☆</span>
+          <div class="station-pill" id="station-pill" onclick="openSheet()" role="button" aria-label="관측소 선택"></div>
         </div>
         <!-- 날씨 -->
         <div id="hero-wx" onclick="openWeatherSheet()"></div>
@@ -2067,14 +2065,19 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
 
 <!-- 관측소 시트 -->
 <div class="sheet-overlay" id="sheet-overlay" onclick="closeSheet()"></div>
-<div class="sheet" id="sheet">
-  <div class="sheet-handle"></div>
-  <button class="gps-nearest-btn" onclick="findNearestByGps()">📍 현재 위치에서 가장 가까운 바다 찾기</button>
-  <!-- 검색 -->
-  <div class="sheet-search-wrap">
-    <input type="text" id="station-search" class="sheet-search" placeholder="관측소 검색" autocomplete="off" oninput="onStationSearch(this.value)">
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="station-sheet-title" inert>
+  <header class="station-sheet-header">
+    <h2 id="station-sheet-title">관측소 선택</h2>
+    <button type="button" class="coastal-panel-close station-icon" onclick="closeSheet()" aria-label="관측소 선택 닫기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  </header>
+  <div class="station-sheet-tools">
+    <button class="gps-nearest-btn station-icon" type="button" onclick="findNearestByGps()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg><span>가까운 바다 찾기</span><span aria-hidden="true" class="station-tool-arrow">›</span></button>
+    <label class="sheet-search-wrap station-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.7" cy="10.7" r="5.7"/><path d="m15 15 4.3 4.3"/></svg>
+      <input type="search" id="station-search" class="sheet-search" aria-label="관측소 검색" placeholder="관측소 검색" autocomplete="off" oninput="onStationSearch(this.value)">
+    </label>
   </div>
   <div class="sheet-step" id="step-search" style="display:none">
+    <div class="sheet-title">검색 결과</div>
     <div class="station-grid" id="search-grid"></div>
   </div>
   <!-- 커스텀 포인트 섹션 -->
@@ -2092,10 +2095,22 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
   <div class="sheet-step" id="step-region">
     <div class="sheet-title">지역 선택</div>
     <div class="region-grid">
-      <div class="region-item" onclick="selectRegion('jeju')"><span class="region-dot" style="color:#ff9f43">●</span><div><div class="region-label">제주</div><div class="region-count">9개 관측소</div></div></div>
-      <div class="region-item" onclick="selectRegion('west')"><span class="region-dot" style="color:#54a0ff">●</span><div><div class="region-label">서해</div><div class="region-count">23개 관측소</div></div></div>
-      <div class="region-item" onclick="selectRegion('south')"><span class="region-dot" style="color:#00d2d3">●</span><div><div class="region-label">남해</div><div class="region-count">7개 관측소</div></div></div>
-      <div class="region-item" onclick="selectRegion('east')"><span class="region-dot" style="color:#a29bfe">●</span><div><div class="region-label">동해</div><div class="region-count">3개 관측소</div></div></div>
+      <button type="button" class="region-item" data-region="jeju" onclick="selectRegion('jeju')">
+        <span class="region-caption"><strong class="region-label">제주</strong><small class="region-count"></small></span>
+        <svg class="region-scene" viewBox="0 0 94 51" aria-hidden="true"><path fill="#468ba0" d="M0 35 25 25 37 26 52 13 63 18 94 18v32H0z"/><path fill="#173e52" d="m0 41 30-2 9-7 12-1 9-5 10 6 24-1v20H0z"/><path fill="#80e2d0" fill-opacity=".46" d="M0 45q22-5 42 0t52-2v8H0z"/></svg><span class="region-chevron" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="region-item" data-region="west" onclick="selectRegion('west')">
+        <span class="region-caption"><strong class="region-label">서해</strong><small class="region-count"></small></span>
+        <svg class="region-scene" viewBox="0 0 94 51" aria-hidden="true"><path fill="#739ab4" d="M0 27q32-5 94 14v10H0z"/><path fill="#3d719f" d="M0 40q24-14 41-7t53 10v8H0z"/><path d="M33 31c1 4 11 6 21 7s24 2 34 8m-25-6c8 0 13-2 15-4" fill="none" stroke="#a3cbe7" stroke-opacity=".65"/></svg><span class="region-chevron" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="region-item" data-region="south" onclick="selectRegion('south')">
+        <span class="region-caption"><strong class="region-label">남해</strong><small class="region-count"></small></span>
+        <svg class="region-scene" viewBox="0 0 94 51" aria-hidden="true"><path fill="#426f86" d="M0 39 23 31 35 23 47 21 54 25 63 24 80 14 94 13v37H0z"/><path fill="#26556a" d="m0 46 17-6 18-2 15 1 22-8 22 5v16H0z"/><path d="M0 46c13 1 30-2 53 1s30-1 41-1" fill="none" stroke="#69d7d1" stroke-opacity=".66"/></svg><span class="region-chevron" aria-hidden="true">›</span>
+      </button>
+      <button type="button" class="region-item" data-region="east" onclick="selectRegion('east')">
+        <span class="region-caption"><strong class="region-label">동해</strong><small class="region-count"></small></span>
+        <svg class="region-scene" viewBox="0 0 94 51" aria-hidden="true"><path fill="#546f9e" d="m23 44 24-12 12 2 12-18 23-7v42z"/><path fill="#2c4d7a" d="m26 45 20-4 16-8 6 3 26-7v22H25z"/><path d="M0 44q13-4 27 0t25 1" fill="none" stroke="#97badf"/></svg><span class="region-chevron" aria-hidden="true">›</span>
+      </button>
     </div>
   </div>
   <div class="sheet-step" id="step-station" style="display:none">
@@ -2180,30 +2195,36 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
 <div id="drawer-overlay" onclick="closeDrawer()"></div>
 <div id="drawer">
   <div class="drawer-profile" id="drawer-profile">
-    <div class="drawer-profile-name" id="drawer-name"><img class="drawer-logo" src="https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png">바당때</div>
+    <button class="coastal-panel-close" type="button" onclick="closeDrawer()" aria-label="메뉴 닫기"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    <div class="drawer-profile-name" id="drawer-name"><img class="drawer-logo" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2296%22%20height%3D%2296%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sky%22%20x2%3D%22.72%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%23345d6c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23142c45%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%220%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%2348c5b3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2315577c%22%2F%3E%3C%2FlinearGradient%3E%3CclipPath%20id%3D%22tile%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Cg%20clip-path%3D%22url(%23tile)%22%3E%3Cpath%20fill%3D%22url(%23sky)%22%20d%3D%22M0%200h96v96H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23sea)%22%20d%3D%22M0%2057c15%201%2021-18%2038-18s21%2014%2033%2014c10%200%2015-4%2025-5v48H0z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23cefaeb%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20d%3D%22M-4%2056c17%205%2023-17%2042-17%2015%200%2020%2014%2033%2014%2010%200%2018-5%2028-5%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23edf8f7%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20d%3D%22M71%2028v50m0-50h6m-6%2050h6%22%2F%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2253%22%20r%3D%225%22%20fill%3D%22%23f4fff8%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23ecffff%22%20stroke-opacity%3D%22.26%22%20d%3D%22M12%201.5h72q10.5%200%2010.5%2010.5v72q0%2010.5-10.5%2010.5H12Q1.5%2094.5%201.5%2084V12Q1.5%201.5%2012%201.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">바당때</div>
     <div class="drawer-profile-email" id="drawer-email"></div>
-    <div class="drawer-profile-login" id="drawer-login-link" onclick="openAuth();closeDrawer()">로그인</div>
+    <button type="button" class="drawer-profile-login" id="drawer-login-link" onclick="openAuth();closeDrawer()">로그인 <span aria-hidden="true">›</span></button>
   </div>
   <div class="drawer-menu">
 
     <div class="drawer-section-label">바다 정보</div>
     <div class="drawer-item" onclick="closeDrawer();openSheet()">
-      <span class="drawer-item-icon">📍</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.3"/></svg></span>
       <span class="drawer-item-text">관측소 선택</span>
       <span class="drawer-item-arrow">›</span>
     </div>
+    <button type="button" class="drawer-item" onclick="closeDrawer();openTideGraph()">
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M3 14c3 0 3-7 6-7s3 7 6 7 3-7 6-7"/></svg></span>
+      <span class="drawer-item-text">조석 그래프</span>
+      <span class="drawer-item-arrow" aria-hidden="true">›</span>
+    </button>
     <div class="drawer-item" onclick="closeDrawer();openLogList()">
-      <span class="drawer-item-icon">📒</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H6a2 2 0 0 1-2-2V6a2 2 0 0 1 1-2Zm3 5h7m-7 4h7"/></svg></span>
       <span class="drawer-item-text">출조 기록</span>
       <span class="drawer-item-arrow">›</span>
     </div>
     <div class="drawer-item" onclick="closeDrawer();openFavSheet()">
-      <span class="drawer-item-icon">⭐</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.3.9-4.5 4.4 1 6.1-5.5-3-5.5 3 1-6.1L3 9.5l6.3-.9Z"/></svg></span>
       <span class="drawer-item-text">즐겨찾기 관리</span>
       <span class="drawer-item-arrow">›</span>
     </div>
     <div class="drawer-item" onclick="closeDrawer();openCustomPointSheet()">
-      <span class="drawer-item-icon">📌</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3m10 7h-3M12 22v-3M2 12h3"/></svg></span>
       <span class="drawer-item-text">커스텀 포인트</span>
       <span class="premium-badge">PRO</span>
       <span class="drawer-item-arrow">›</span>
@@ -2212,17 +2233,17 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
     <div class="drawer-divider"></div>
     <div class="drawer-section-label">기타</div>
     <div class="drawer-item" onclick="closeDrawer();openMoonPopup()">
-      <span class="drawer-item-icon">🌙</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 13a8.6 8.6 0 0 1-10-10A8.7 8.7 0 1 0 21 13Z"/></svg></span>
       <span class="drawer-item-text">달 위상 보기</span>
       <span class="drawer-item-arrow">›</span>
     </div>
     <div class="drawer-item" onclick="openTerms()">
-      <span class="drawer-item-icon">📖</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6v14M3 4c4 0 7 .6 9 2 2-1.4 5-2 9-2v14c-4 0-7 .6-9 2-2-1.4-5-2-9-2Z"/></svg></span>
       <span class="drawer-item-text">조석 용어 설명</span>
       <span class="drawer-item-arrow">›</span>
     </div>
     <div class="drawer-item" style="cursor:default">
-      <span class="drawer-item-icon">🔠</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h14M10 6v13m-4 0h8m2-7h6m-3 0v7"/></svg></span>
       <span class="drawer-item-text">글자 크기</span>
       <div class="unit-switch" id="text-switch" onclick="toggleTextSize()">
         <div class="unit-opt" data-val="normal">표준</div>
@@ -2232,7 +2253,7 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
     </div>
 
     <div class="drawer-item" style="cursor:default">
-      <span class="drawer-item-icon">📏</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m3 16 13-13 5 5L8 21Zm10-10 2 2m-5 1 2 2m-5 1 2 2"/></svg></span>
       <span class="drawer-item-text">수위 단위</span>
       <div class="unit-switch" id="unit-switch" onclick="toggleUnit();updateUnitSwitch()">
         <div class="unit-opt" data-val="cm">cm</div>
@@ -2241,12 +2262,12 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
       </div>
     </div>
     <div class="drawer-item" onclick="hardRefresh()">
-      <span class="drawer-item-icon">🔄</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6v5h-5m5 0A8 8 0 1 0 18 18"/></svg></span>
       <span class="drawer-item-text">최신버전 업데이트</span>
       <span class="drawer-item-arrow">›</span>
     </div>
     <div class="drawer-item" id="drawer-pro-btn" onclick="closeDrawer();openProSheet()" style="display:none">
-      <span class="drawer-item-icon">⭐</span>
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.3.9-4.5 4.4 1 6.1-5.5-3-5.5 3 1-6.1L3 9.5l6.3-.9Z"/></svg></span>
       <span class="drawer-item-text" style="background:linear-gradient(135deg,#ffd700,#ffaa00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:900">PRO 업그레이드</span>
       <span class="drawer-item-arrow">›</span>
     </div>
@@ -2408,31 +2429,34 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
 <div id="auth-sheet" onclick="event.stopPropagation()">
   <div class="auth-handle"></div>
   <div class="auth-body">
-    <div style="text-align:center;margin-bottom:4px"><img src="https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png" style="width:44px;height:44px;border-radius:12px;box-shadow:0 0 20px rgba(0,229,195,.15)"></div>
-    <div class="auth-title" style="margin-bottom:-4px">바당때</div>
+    <header class="coastal-auth-header">
+      <div class="coastal-auth-mark"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2296%22%20height%3D%2296%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sky%22%20x2%3D%22.72%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%23345d6c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23142c45%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%220%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%2348c5b3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2315577c%22%2F%3E%3C%2FlinearGradient%3E%3CclipPath%20id%3D%22tile%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Cg%20clip-path%3D%22url(%23tile)%22%3E%3Cpath%20fill%3D%22url(%23sky)%22%20d%3D%22M0%200h96v96H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23sea)%22%20d%3D%22M0%2057c15%201%2021-18%2038-18s21%2014%2033%2014c10%200%2015-4%2025-5v48H0z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23cefaeb%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20d%3D%22M-4%2056c17%205%2023-17%2042-17%2015%200%2020%2014%2033%2014%2010%200%2018-5%2028-5%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23edf8f7%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20d%3D%22M71%2028v50m0-50h6m-6%2050h6%22%2F%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2253%22%20r%3D%225%22%20fill%3D%22%23f4fff8%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23ecffff%22%20stroke-opacity%3D%22.26%22%20d%3D%22M12%201.5h72q10.5%200%2010.5%2010.5v72q0%2010.5-10.5%2010.5H12Q1.5%2094.5%201.5%2084V12Q1.5%201.5%2012%201.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" width="48" height="48" alt=""></div>
+      <div class="auth-title">바당때</div>
+      <button class="coastal-panel-close" type="button" onclick="closeAuth()" aria-label="로그인 닫기"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </header>
     <div class="auth-tabs">
       <button class="auth-tab active" id="tab-login" onclick="switchAuthTab('login')">로그인</button>
       <button class="auth-tab" id="tab-signup" onclick="switchAuthTab('signup')">회원가입</button>
     </div>
     <div class="auth-field">
-      <div class="auth-label">이메일</div>
+      <label class="auth-label" for="auth-email">이메일</label>
       <input class="auth-input" id="auth-email" type="email" placeholder="hello@sea.com" autocomplete="email">
     </div>
     <div class="auth-field">
-      <div class="auth-label">비밀번호</div>
+      <label class="auth-label" for="auth-pw">비밀번호</label>
       <input class="auth-input" id="auth-pw" type="password" placeholder="••••••••" autocomplete="current-password">
     </div>
     <div class="auth-pw-hint" id="auth-pw-hint" style="display:none">영문+숫자 포함 6자 이상</div>
     <div class="auth-field" id="auth-pw2-wrap" style="display:none">
-      <div class="auth-label">비밀번호 확인</div>
+      <label class="auth-label" for="auth-pw2">비밀번호 확인</label>
       <input class="auth-input" id="auth-pw2" type="password" placeholder="••••••••" autocomplete="new-password">
     </div>
     <div class="auth-field" id="auth-name-wrap" style="display:none">
-      <div class="auth-label">이름</div>
+      <label class="auth-label" for="auth-name">이름</label>
       <input class="auth-input" id="auth-name" type="text" placeholder="홍길동" autocomplete="name">
     </div>
     <div class="auth-field" id="auth-phone-wrap" style="display:none">
-      <div class="auth-label">휴대폰 번호</div>
+      <label class="auth-label" for="auth-phone">휴대폰 번호</label>
       <input class="auth-input" id="auth-phone" type="tel" placeholder="010-0000-0000" autocomplete="tel">
     </div>
     <div id="auth-remember-wrap" style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
@@ -2477,13 +2501,14 @@ body.zen-mode #app:has(#coastal-station[hidden]) #onboarding *{
 
 
 
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 /* ═══ 전역 변수 네임스페이싱 ═══ */
 window.__app={
   lastTideData:null, lastTideRaw:null, nextTideLabel:null,
   currentWaveHeight:null, marineData:null, loglistRemaining:null,
-  splashHidden:false, splashSafeTimer:null, cpParams:null,
+  cpParams:null,
   stopGaugeDotLoop:null, startGaugeDotLoop:null,
   forceNight:false, forceDay:false
 };
@@ -2643,15 +2668,9 @@ function renderCurrentInfo(tn){
 function openTideGraph(){
   const stEl=document.getElementById('ci-graph-station');
   if(stEl)stEl.textContent=document.getElementById('station-pill')?.textContent||'';
-  const wxEl=document.getElementById('ci-graph-wx');
-  const hwEl=document.getElementById('hero-wx');
-  if(wxEl&&hwEl)wxEl.innerHTML=hwEl.innerHTML;
   const dtEl=document.getElementById('ci-graph-datetime');
   if(dtEl){
-    const now=new Date();
-    const days=['일','월','화','수','목','금','토'];
-    const time=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-    dtEl.innerHTML=`${time}<br>${now.getMonth()+1}월 ${now.getDate()}일 (${days[now.getDay()]})`;
+    dtEl.textContent=new Intl.DateTimeFormat('ko-KR',{month:'long',day:'numeric',weekday:'short'}).format(getOffsetDate(selectedDateOffset));
   }
   const ov=document.getElementById('ci-graph-overlay');
   ov.style.display='flex';
@@ -2660,7 +2679,7 @@ function openTideGraph(){
 function closeTideGraph(){
   const ov=document.getElementById('ci-graph-overlay');
   ov.classList.remove('open');
-  setTimeout(()=>{ov.style.display='none';},300);
+  setTimeout(()=>{if(!ov.classList.contains('open'))ov.style.display='none';},300);
   _tideGraphCacheKey=''; // 닫을 때 캐시 초기화 (크기 변경 대응)
 }
 
@@ -2669,13 +2688,23 @@ function drawTideGraph(){
   const canvas=document.getElementById('tide-graph');
   if(!canvas)return;
   const raw=window.__app.lastTideRaw||(window.__app.lastTideData||[]).filter(d=>!d.isCurrent);
-  // 캐시: 데이터가 변하지 않았으면 다시 그리지 않음
-  const cacheKey=JSON.stringify(raw.map(d=>d.time+'_'+d.level));
+  const allTides=raw.filter(d=>d.level!=null);
+  const todayTides=allTides.filter(d=>!d.isYesterday&&!d.isNextDay).sort((a,b)=>toMins(a)-toMins(b));
+  const available=todayTides.length>=2;
+  const wrap=canvas.parentElement;
+  wrap.hidden=!available;
+  document.getElementById('ci-graph-summary').hidden=!available;
+  document.getElementById('ci-graph-events').hidden=!available;
+  if(!available)document.getElementById('ci-graph-sun').hidden=true;
+  document.getElementById('ci-graph-empty').hidden=available;
+  if(!available){_tideGraphCacheKey='';return;}
+  const wrapW=wrap.clientWidth||300;
+  const {hour}=getCoastalClock();
+  const minute=Math.floor(hour*60);
+  const wd=currentWeatherDetail;
+  const cacheKey=JSON.stringify([raw,wrapW,minute,selectedDateOffset,unitM,wd?.sunrise,wd?.sunset]);
   if(cacheKey===_tideGraphCacheKey&&canvas.width>0)return;
   _tideGraphCacheKey=cacheKey;
-  const allTides=raw.filter(d=>d.level!=null);
-  const todayTides=allTides.filter(d=>!d.isYesterday&&!d.isNextDay);
-  if(todayTides.length<2)return;
 
   // 진입/퇴장 곡선용
   const ydLast=[...allTides].filter(d=>d.isYesterday).pop();
@@ -2686,29 +2715,77 @@ function drawTideGraph(){
   if(tmFirst)tides.push(tmFirst);
 
   const dpr=window.devicePixelRatio||1;
-  const wrap=canvas.parentElement;
-  const wrapW=wrap.getBoundingClientRect().width||wrap.offsetWidth||300;
-  const W=Math.round((wrapW-24)*dpr);
-  const H=330*dpr;
+  const W=Math.round(wrapW*dpr);
+  const height=wrapW<330?188:224;
+  const H=height*dpr;
   canvas.width=W;canvas.height=H;
-  canvas.style.height='330px';
+  canvas.style.height=height+'px';
   const ctx=canvas.getContext('2d');
   ctx.scale(dpr,dpr);
   const w=W/dpr,h=H/dpr;
-  // 반투명 어두운 배경으로 시인성 확보
-  ctx.fillStyle='rgba(10,42,68,.5)';
-  ctx.beginPath();ctx.roundRect(0,0,w,h,10);ctx.fill();
+  const chartFont='system-ui, "Apple SD Gothic Neo", sans-serif';
+  const marker={high:'#ffb6ad',low:'#a6d4ff',now:'#b7f2e2'};
 
   const todayMins=todayTides.map(t=>toMins(t));
-  const minTime=Math.min(...todayMins)-60,maxTime=Math.max(...todayMins)+60;
+  const minTime=Math.max(0,Math.min(...todayMins)-75),maxTime=Math.min(1440,Math.max(...todayMins)+75);
+  const value=level=>unitM?(level/100).toFixed(2):String(Math.round(level));
+  const unit=unitM?'m':'cm';
+  const levelText=level=>value(level)+' '+unit;
+  const eventType=t=>t.type==='high'?'만조':'간조';
+  const today=selectedDateOffset===0;
+  const next=today?tides.find(t=>toMins(t)>minute):null;
+  const summary=(id,text)=>document.getElementById('ci-graph-'+id).textContent=text;
+  const current=today?(window.__app.lastTideData||[]).find(t=>t.isCurrent):null;
+  summary('level-label',current?'현재 예측 수위':'일일 수위 범위');
+  const todayLevels=todayTides.map(t=>t.level);
+  summary('level',current?levelText(current.level):value(Math.min(...todayLevels))+'–'+levelText(Math.max(...todayLevels)));
+  summary('next-label',next?'다음 '+eventType(next):'최고 만조');
+  const reference=next||todayTides.filter(t=>t.type==='high').reduce((a,b)=>!a||b.level>a.level?b:a,null);
+  summary('next',reference?reference.time+' · '+levelText(reference.level):'—');
+  document.getElementById('ci-graph-events').setAttribute('aria-label','선택한 날짜의 만조와 간조');
+  const events=todayTides.map((t,index)=>{
+    const prior=todayTides[index-1]||ydLast;
+    const delta=prior?t.level-prior.level:null;
+    const event=document.createElement('div');event.className=t.type==='high'?'graph-high':'graph-low';
+    const name=document.createElement('span');
+    name.textContent=(t.type==='high'?'▲ ':'▼ ')+eventType(t);
+    const time=document.createElement('time');time.textContent=t.time;
+    const level=document.createElement('strong');level.textContent=levelText(t.level);
+    event.append(name,time,level);
+    if(delta!==null){
+      const change=document.createElement('small');
+      change.textContent=(delta>0?'+':'')+levelText(delta);
+      change.setAttribute('aria-label','직전 대비 '+change.textContent);
+      event.append(change);
+    }
+    return event;
+  });
+  document.getElementById('ci-graph-events').replaceChildren(...events);
+  const sunText=today&&wd?[['일출',wd.sunrise],['일몰',wd.sunset]].filter(([,time])=>time&&time!=='--')
+    .map(([name,time])=>name+' '+time).join('   ·   '):'';
+  summary('sun',sunText);
+  document.getElementById('ci-graph-sun').hidden=!sunText;
   const allLevels=tides.map(t=>t.level);
   const minLv=Math.min(...allLevels),maxLv=Math.max(...allLevels);
   const lvRange=maxLv-minLv||1;
-  const pad={top:44,bot:90,left:16,right:16};
+  const pad={top:29,bot:30,left:unitM?44:35,right:17};
   const gw=w-pad.left-pad.right,gh=h-pad.top-pad.bot;
 
   function tx(m){return pad.left+((m-minTime)/(maxTime-minTime))*gw;}
   function ty(lv){return pad.top+gh-(((lv-minLv)/lvRange)*gh);}
+
+  // 수위 눈금
+  ctx.font='500 10px '+chartFont;
+  ctx.textAlign='right';
+  for(let tick=0;tick<=3;tick++){
+    if(maxLv===minLv&&tick>0)break;
+    const level=maxLv-(maxLv-minLv)*tick/3;
+    const y=ty(level);
+    ctx.beginPath();ctx.moveTo(pad.left,y);ctx.lineTo(w-pad.right,y);
+    ctx.strokeStyle='rgba(166,205,218,.20)';ctx.lineWidth=1;ctx.stroke();
+    ctx.fillStyle='#bacfd7';ctx.fillText(value(level),pad.left-6,y+3);
+  }
+  ctx.fillStyle='#bacfd7';ctx.fillText(unit,pad.left-6,pad.top-13);
 
   // 코사인 보간
   const pts=[];
@@ -2728,8 +2805,9 @@ function drawTideGraph(){
 
   // 영역
   const grad=ctx.createLinearGradient(0,pad.top,0,h-pad.bot);
-  grad.addColorStop(0,'rgba(0,229,195,.18)');
-  grad.addColorStop(1,'rgba(0,229,195,.02)');
+  grad.addColorStop(0,'rgba(111,222,193,.29)');
+  grad.addColorStop(.64,'rgba(70,156,186,.13)');
+  grad.addColorStop(1,'rgba(43,112,165,.04)');
   ctx.beginPath();
   ctx.moveTo(visPts[0].x,h-pad.bot);
   visPts.forEach(p=>ctx.lineTo(p.x,p.y));
@@ -2740,84 +2818,48 @@ function drawTideGraph(){
   // 곡선
   ctx.beginPath();
   visPts.forEach((p,i)=>i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
-  ctx.strokeStyle='rgba(0,229,195,.65)';ctx.lineWidth=2;ctx.stroke();
+  const outline=ctx.createLinearGradient(0,pad.top,0,h-pad.bot);
+  outline.addColorStop(0,'#b6f2de');outline.addColorStop(1,'#7ec5df');
+  ctx.strokeStyle=outline;ctx.lineWidth=2.4;ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();
 
-  // 일출/일몰 — 항상 그래프 영역 아래 고정 (간조 데이터와 겹치지 않게)
-  const wd=currentWeatherDetail;
-  if(wd){
-    [['일출',wd.sunrise],['일몰',wd.sunset]].forEach(([label,timeStr])=>{
-      if(!timeStr||timeStr==='--')return;
-      const [hh,mm]=timeStr.split(':').map(Number);
-      const sm=hh*60+mm;
-      if(sm<minTime||sm>maxTime)return;
-      const sx=tx(sm);
-      // 점선 — 일출/일몰 레이블 영역까지 연장
-      ctx.setLineDash([2,3]);
-      ctx.beginPath();ctx.moveTo(sx,pad.top);ctx.lineTo(sx,h-pad.bot+57);
-      ctx.strokeStyle='rgba(255,200,50,.12)';ctx.lineWidth=1;ctx.stroke();
-      ctx.setLineDash([]);
-      // 텍스트 — 간조 박스보다 충분히 아래
-      ctx.textAlign='center';
-      ctx.font='bold 9px "Pretendard Variable",sans-serif';ctx.fillStyle='rgba(255,200,50,.7)';
-      ctx.fillText(label,sx,h-pad.bot+55);
-      ctx.font='bold 9px "Pretendard Variable",sans-serif';ctx.fillStyle='rgba(255,200,50,.55)';
-      ctx.fillText(timeStr,sx,h-pad.bot+67);
-    });
-  }
-
-  // 현재 시각 세로선 + 포인트
-  const now=new Date(),nm=now.getHours()*60+now.getMinutes();
-  if(nm>=minTime&&nm<=maxTime){
+  // Sunrise and sunset appear below the plot, alongside the day's tide events.
+  const nm=minute;
+  const showNow=selectedDateOffset===0&&nm>=minTime&&nm<=maxTime;
+  document.getElementById('ci-graph-now').hidden=!showNow;
+  if(showNow){
     const nx=tx(nm);
     ctx.setLineDash([3,3]);
     ctx.beginPath();ctx.moveTo(nx,pad.top);ctx.lineTo(nx,h-pad.bot);
-    ctx.strokeStyle='rgba(0,229,195,.25)';ctx.lineWidth=1;ctx.stroke();
+    ctx.strokeStyle='rgba(183,242,226,.56)';ctx.lineWidth=1;ctx.stroke();
     ctx.setLineDash([]);
-    const cLv=calcLive(allTides);
-    const cy=ty(cLv);
+    const nearest=visPts.reduce((best,p)=>Math.abs(p.m-nm)<Math.abs(best.m-nm)?p:best);
+    const cy=nearest.y;
     ctx.beginPath();ctx.arc(nx,cy,4.5,0,Math.PI*2);
-    ctx.fillStyle='#00e5c3';ctx.fill();
+    ctx.fillStyle=marker.now;ctx.fill();
     ctx.beginPath();ctx.arc(nx,cy,7,0,Math.PI*2);
-    ctx.strokeStyle='rgba(0,229,195,.3)';ctx.lineWidth=1.5;ctx.stroke();
+    ctx.strokeStyle='rgba(183,242,226,.60)';ctx.lineWidth=1.5;ctx.stroke();
   }
 
   // 만조/간조 레이블 + 전 물때 대비 차이
   ctx.textAlign='center';
-  todayTides.forEach((t,idx)=>{
+  const occupiedLabels=[];
+  todayTides.forEach(t=>{
     const px=tx(toMins(t)),py=ty(t.level);
     const isH=t.type==='high';
     // 점
-    ctx.beginPath();ctx.arc(px,py,4,0,Math.PI*2);
-    ctx.fillStyle=isH?'#1a5cff':'#ff7a95';ctx.fill();
-    // 전 물때 대비 차이 (어제 마지막 물때 포함)
-    let diffStr='';
-    const prevTide=idx>0?todayTides[idx-1]:(ydLast||null);
-    if(prevTide){
-      const diff=t.level-prevTide.level;
-      diffStr=(diff>0?'+':'')+diff;
-    }
-    // 배경 박스
-    const boxH=diffStr?34:26;
-    const boxY=isH?py-(boxH+8):py+8;
-    ctx.fillStyle='rgba(10,42,68,.8)';
-    ctx.beginPath();ctx.roundRect(px-32,boxY,64,boxH,5);ctx.fill();
-    ctx.strokeStyle=isH?'rgba(122,179,245,.2)':'rgba(255,122,149,.2)';
-    ctx.lineWidth=1;ctx.stroke();
-    // 시간
-    ctx.font='bold 11px "Pretendard Variable",sans-serif';
-    ctx.fillStyle=isH?'#1a5cff':'#ff7a95';
-    ctx.fillText(t.time,px,boxY+12);
-    // 수위
-    ctx.font='600 9px "Pretendard Variable",sans-serif';
-    ctx.fillStyle='rgba(255,255,255,.45)';
-    ctx.fillText(t.level+'cm',px,boxY+22);
-    // 차이
-    if(diffStr){
-      ctx.font='bold 8px "Pretendard Variable",sans-serif';
-      const dv=parseInt(diffStr);
-      ctx.fillStyle=dv>0?'rgba(122,179,245,.5)':'rgba(255,122,149,.5)';
-      ctx.fillText(diffStr+'cm',px,boxY+31);
-    }
+    ctx.beginPath();ctx.moveTo(px,py+(isH?-5:5));
+    ctx.lineTo(px-4,py+(isH?3:-3));ctx.lineTo(px+4,py+(isH?3:-3));
+    ctx.closePath();ctx.fillStyle=isH?marker.high:marker.low;ctx.fill();
+    ctx.strokeStyle='#0b2531';ctx.lineWidth=1;ctx.stroke();
+    const amount=value(t.level);
+    ctx.font='700 11px '+chartFont;
+    const radius=ctx.measureText(amount).width/2;
+    const center=Math.max(pad.left+radius,Math.min(w-radius-8,px));
+    const y=py+(isH?-11:18);
+    if(occupiedLabels.some(label=>Math.abs(center-label.x)<radius+label.radius+6&&Math.abs(y-label.y)<14))return;
+    occupiedLabels.push({x:center,y,radius});
+    ctx.fillStyle=isH?marker.high:marker.low;
+    ctx.fillText(amount,center,y);
   });
 
   // X축 시간 눈금 — HTML로 표시 (canvas 밖)
@@ -2827,7 +2869,7 @@ function drawTideGraph(){
     for(let hh=0;hh<=24;hh+=6){
       const m=hh*60;
       if(m<minTime||m>maxTime)continue;
-      const pct=((m-minTime)/(maxTime-minTime))*100;
+      const pct=tx(m)/w*100;
       html+=`<span style="position:absolute;left:${pct}%;transform:translateX(-50%)">${String(hh%24).padStart(2,'0')}시</span>`;
     }
     timeBar.innerHTML=html;
@@ -3441,33 +3483,13 @@ function setOceanLevel(pct,isFalling,animate=true){
     },50);
     return;
   }
-  const ease=isFalling?'cubic-bezier(.55,.05,.7,.4)':'cubic-bezier(.2,.6,.35,1)';
-  const dur='5s';
-  const iP=isFalling?100:0;
-  const iDotY=tBot-(iP/100)*tH;
-  const iWp=((vh-iDotY)/vh)*100;
-  const iHorizon=(100-iWp)+'%';
-
-  [water,horizon,fill,dot].forEach(el=>el.style.transition='none');
-  void water.offsetWidth;
-  water.style.height=iWp+'%';horizon.style.top=iHorizon;fill.style.height=iP+'%';dot.style.top=iHorizon;
-  void water.offsetWidth;
-  setTimeout(()=>{
-    water.style.transition=`height ${dur} ${ease}`;
-    horizon.style.transition=`top ${dur} ${ease}`;
-    fill.style.transition=`height ${dur} ${ease}`;
-    dot.style.transition=`top ${dur} ${ease}`;
-    // 물 시작 시 루프 정지, dot 숨기기
-    if(window.__app.stopGaugeDotLoop)window.__app.stopGaugeDotLoop();
-    dot.style.opacity='0';
-    apply();
-    // 물 완료 후 dot 보이기 + 루프 시작
-    setTimeout(()=>{
-      dot.style.transition='top 5s cubic-bezier(.25,.46,.45,.94)';
-      dot.style.opacity='1';
-      setTimeout(()=>{if(window.__app.startGaugeDotLoop)window.__app.startGaugeDotLoop();},300);
-    },5200);
-  },100);
+  const easing=isFalling?'cubic-bezier(.55,.05,.7,.4)':'cubic-bezier(.2,.6,.35,1)';
+  const duration=matchMedia('(prefers-reduced-motion: reduce)').matches?'0s':'1.4s';
+  water.style.transition=`height ${duration} ${easing}`;
+  horizon.style.transition=`top ${duration} ${easing}`;
+  fill.style.transition=`height ${duration} ${easing}`;
+  dot.style.transition=`top ${duration} ${easing}`;
+  apply();
 }
 
 
@@ -3852,6 +3874,8 @@ async function deleteCustomPoint(id){
   if(cp&&currentStation===cp.name){
     currentStation=null;
     localStorage.removeItem('lastStation');
+    document.getElementById('coastal-station').hidden=true;
+    setEntryView('welcome');
   }
 
   try{
@@ -3938,9 +3962,18 @@ function openMoonPopup(){
 function closeMoonPopup(){document.getElementById('moon-popup-overlay').classList.remove('open');}
 
 /* 시트 */
-function openSheet(){document.getElementById('sheet-overlay').classList.add('open');document.getElementById('sheet').classList.add('open');document.getElementById('station-search').value='';document.getElementById('step-search').style.display='none';renderCustomPointGrid();renderFavGrid();showRegionStep();}
-function closeSheet(){document.getElementById('sheet-overlay').classList.remove('open');document.getElementById('sheet').classList.remove('open');}
-function showRegionStep(){document.getElementById('step-region').style.display='block';document.getElementById('step-station').style.display='none';document.querySelectorAll('.region-item').forEach(el=>{const r=el.getAttribute('onclick').match(/'(\w+)'/)?.[1];el.classList.toggle('active',currentStation&&getStation(currentStation)?.region===r);});}
+function openSheet(){document.getElementById('sheet-overlay').classList.add('open');document.getElementById('sheet').inert=false;document.getElementById('sheet').scrollTop=0;document.getElementById('sheet').classList.add('open');document.getElementById('station-search').value='';document.getElementById('step-search').style.display='none';renderCustomPointGrid();renderFavGrid();showRegionStep();}
+function closeSheet(){document.getElementById('sheet-overlay').classList.remove('open');document.getElementById('sheet').classList.remove('open');document.getElementById('sheet').inert=true;}
+function showRegionStep(){
+  document.getElementById('step-region').style.display='block';
+  document.getElementById('step-station').style.display='none';
+  const stations=Object.entries(STATIONS).filter(([name])=>!HIDDEN_STATIONS.includes(name));
+  document.querySelectorAll('#sheet .region-item').forEach(button=>{
+    const region=button.dataset.region;
+    button.querySelector('.region-count').textContent=stations.filter(([,station])=>station.region===region).length+'개 관측소';
+    button.classList.toggle('active',getStation(currentStation)?.region===region);
+  });
+}
 function backToRegion(){showRegionStep();document.getElementById('station-search').value='';onStationSearch('');}
 function onStationSearch(q){
   q=q.trim();
@@ -3968,31 +4001,76 @@ function onStationSearch(q){
   customPoints.forEach(cp=>{
     if(cp.name.includes(q))results.push({name:cp.name,region:cp.region});
   });
-  if(!results.length){
-    grid.innerHTML='<div style="text-align:center;color:rgba(255,255,255,.25);font-size:.65rem;padding:20px 0;grid-column:1/-1">검색 결과가 없어요</div>';
-    return;
-  }
-  grid.innerHTML=results.map(r=>{
-    const clr=RI[r.region]?.color||'#00e5c3';
-    const label=RI[r.region]?.label||'';
-    const isActive=r.name===currentStation;
-    return `<div class="station-item${isActive?' active':''}" onclick="pickStation('${r.name}')"><span class="station-item-dot" style="color:${clr}">●</span><span class="station-item-name">${r.name}</span><span style="font-size:.45rem;color:rgba(255,255,255,.25)">${label}</span></div>`;
-  }).join('');
+  renderStationButtons(grid,results,true);
 }
 const HIDDEN_STATIONS=['청굴물'];
-function selectRegion(r){document.getElementById('step-region').style.display='none';document.getElementById('step-station').style.display='block';const info=RI[r];document.getElementById('step-station-title').textContent=`${info.label} 관측소`;const names=Object.keys(STATIONS).filter(k=>STATIONS[k].region===r&&!HIDDEN_STATIONS.includes(k));document.getElementById('station-grid').innerHTML=names.map(n=>`<div class="station-item ${currentStation===n?'active':''}" onclick="pickStation('${n}')"><span class="station-item-dot" style="color:${info.color}">●</span><span class="station-item-name">${n}</span></div>`).join('');}
+function renderStationButtons(grid,results,showRegion=false){
+  grid.replaceChildren();
+  if(!results.length){
+    const empty=document.createElement('p');
+    empty.className='station-empty';empty.textContent='검색 결과가 없어요.';
+    grid.append(empty);return;
+  }
+  results.forEach(({name,region})=>{
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='station-item'+(name===currentStation?' active':'');
+    button.dataset.region=region;
+    button.onclick=()=>pickStation(name);
+    const label=document.createElement('span');
+    label.className='station-item-name';label.textContent=name;
+    button.append(label);
+    if(showRegion){
+      const type=document.createElement('small');
+      type.className='station-coast-label';type.textContent=RI[region]?.label||'';
+      button.append(type);
+    }
+    if(name===currentStation)button.setAttribute('aria-current','true');
+    grid.append(button);
+  });
+}
+function selectRegion(region){
+  document.getElementById('step-region').style.display='none';
+  document.getElementById('step-station').style.display='block';
+  document.getElementById('step-station-title').textContent=RI[region].label+' 관측소';
+  const stations=Object.keys(STATIONS).filter(name=>STATIONS[name].region===region&&!HIDDEN_STATIONS.includes(name));
+  renderStationButtons(document.getElementById('station-grid'),stations.map(name=>({name,region})));
+}
 function pickStation(n){closeSheet();_stationByGps=false;selectStation(n);}
 async function selectStation(name){
+  const station=getStation(name);
+  if(!station)return;
+  const entering=document.body.dataset.entry!=='main';
+  if(entering){
+    document.getElementById('startup-station').hidden=true;
+    document.getElementById('splash-status').textContent=name+' 조석 정보 불러오는 중';
+    setEntryView('loading');
+  }
   document.getElementById('weather').classList.remove('show');
   setTimeout(updateFavStar,100);
   coastalCloudCover=null;
-  currentStation=name;localStorage.setItem('lastStation',name);
-  const s=getStation(name);
-  if(!s)return;
-  const region=s.region,ri=RI[region];
-  document.getElementById('station-pill').innerHTML=zenMode?name:`<span class="sp-pin">${stationIcon()} </span>${ri.label} · ${name}`;
-  applyTheme(region,currentWeatherCode,currentWindSpeed);
-  await Promise.all([loadTide(name),loadWeather(s.lat,s.lng)]);
+  currentStation=name;
+  if(!entering)localStorage.setItem('lastStation',name);
+  updateStationPill();
+  applyTheme(station.region,currentWeatherCode,currentWindSpeed);
+  const weather=loadWeather(station.lat,station.lng).catch(()=>{});
+  let loaded=await loadTide(name);
+  if(entering&&loaded!==true&&currentStation===name)loaded=await loadTide(name);
+  if(!entering){
+    await weather;
+  }else if(currentStation===name){
+    await waitForOpening();
+    if(currentStation!==name)return;
+    if(loaded===true){
+      localStorage.setItem('lastStation',name);
+      showMainEntry();
+    }else{
+      currentStation=null;
+      document.getElementById('coastal-station').hidden=true;
+      document.getElementById('splash-status').textContent=name+' 조석 정보를 불러오지 못했어요.';
+      setEntryView('welcome');
+    }
+  }
 }
 
 /* API */
@@ -4014,7 +4092,7 @@ async function loadTide(name){
   _tideAC=new AbortController();
   const tideSignal=_tideAC.signal;
   const seq=_loadSeq;
-  showMiniLoader();
+  if(document.body.dataset.entry==='main')showMiniLoader();
   showLoading();document.getElementById('hero-inner').style.display='none';
   try{
     const s=getStation(name),dateStr=dateToStr(getOffsetDate(selectedDateOffset)),isToday=selectedDateOffset===0;
@@ -4039,11 +4117,12 @@ async function loadTide(name){
     // 현재/미래 모두 현재시각 기준 수위 계산
     if(td.length>0){const now=new Date(),nm=now.getHours()*60+now.getMinutes(),lv=calcLive(td);td.push({isCurrent:true,level:lv,time:minsToTime(nm),type:'current',mins:nm});td.sort((a,b)=>toMins(a)-toMins(b));}
     const cl=td.filter(d=>d&&(d.isCurrent||d.time));
-    if(!cl.length){showError('데이터 없음');showToast('조석 데이터를 불러오지 못했어요');return;}
+    if(!cl.length){showError('데이터 없음');showToast('조석 데이터를 불러오지 못했어요');hideMiniLoader();return false;}
     renderTide(cl,name,true,isToday);
     document.getElementById('panel-upd').textContent=isToday?new Date().toLocaleTimeString('ko-KR'):'';
     const luEl=document.getElementById('last-update');if(luEl&&isToday)luEl.textContent='마지막 업데이트 '+new Date().toLocaleTimeString('ko-KR');
     hideMiniLoader();
+    return true;
   }catch(e){
     // AbortError는 무시 (새 요청에 의해 취소된 경우)
     if(e.name==='AbortError'){hideMiniLoader();return;}
@@ -4060,7 +4139,7 @@ async function loadTide(name){
         td.sort((a,b)=>toMins(a)-toMins(b));
         renderTide(td.filter(d=>d&&(d.isCurrent||d.time)),name,true,selectedDateOffset===0);
         showToast('오프라인 — 캐시 데이터 표시 중');
-        hideMiniLoader();return;
+        hideMiniLoader();return true;
       }
     }catch(e2){}
     if(!navigator.onLine){showError('오프라인 상태입니다. 인터넷 연결 후 다시 시도해 주세요');showToast('오프라인 상태입니다',3000);}else{showError('오류: '+e.message);showToast('조석 데이터 로딩 실패');}hideMiniLoader();
@@ -4151,7 +4230,6 @@ function renderTide(data,name,isToday,isRealToday){
   data.sort((a,b)=>toMins(a)-toMins(b));
   updateStationPill();
   // 온보딩 숨김, 패널 헤더 표시
-  const ob=document.getElementById('onboarding');if(ob)ob.style.display='none';
   const ph=document.getElementById('panel-hdr');
   const sel=getOffsetDate(selectedDateOffset),ld=getLunarDay(sel),region=getStation(name)?.region,tn=getTideName(ld,region);
   const hi=document.getElementById('hero-inner');
@@ -4370,7 +4448,7 @@ function toggleTideAlarm(btn,time,type,dateStr){
   _tideAlarms[key]=setTimeout(()=>{
     if(navigator.vibrate)navigator.vibrate([200,100,200]);
     if(typeof Notification!=='undefined'&&Notification.permission==='granted'){
-      new Notification('바당때',{body:`${label} ${time} — 30분 전이에요`,icon:'https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png'});
+      new Notification('바당때',{body:`${label} ${time} — 30분 전이에요`,icon:'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2296%22%20height%3D%2296%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sky%22%20x2%3D%22.72%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%23345d6c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23142c45%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%220%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%2348c5b3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2315577c%22%2F%3E%3C%2FlinearGradient%3E%3CclipPath%20id%3D%22tile%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Cg%20clip-path%3D%22url(%23tile)%22%3E%3Cpath%20fill%3D%22url(%23sky)%22%20d%3D%22M0%200h96v96H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23sea)%22%20d%3D%22M0%2057c15%201%2021-18%2038-18s21%2014%2033%2014c10%200%2015-4%2025-5v48H0z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23cefaeb%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20d%3D%22M-4%2056c17%205%2023-17%2042-17%2015%200%2020%2014%2033%2014%2010%200%2018-5%2028-5%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23edf8f7%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20d%3D%22M71%2028v50m0-50h6m-6%2050h6%22%2F%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2253%22%20r%3D%225%22%20fill%3D%22%23f4fff8%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23ecffff%22%20stroke-opacity%3D%22.26%22%20d%3D%22M12%201.5h72q10.5%200%2010.5%2010.5v72q0%2010.5-10.5%2010.5H12Q1.5%2094.5%201.5%2084V12Q1.5%201.5%2012%201.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E'});
     }
     showToast(`${label} ${time} — 30분 전이에요`,5000);
     delete _tideAlarms[key];
@@ -4661,8 +4739,46 @@ let _refreshing=false;
 async function refresh(){if(_refreshing||!currentStation)return;_refreshing=true;try{const btn=document.getElementById('refresh-btn');btn.classList.add('spinning');setTimeout(()=>btn.classList.remove('spinning'),700);const s=getStation(currentStation);await Promise.all([loadTide(currentStation),loadWeather(s.lat,s.lng)]);}finally{_refreshing=false;}}
 
 /* 스플래시 */
-function setSplashProg(pct,text,dur){if(text)document.getElementById('splash-status').textContent=text;}
-function hideSplash(){if(window.__app.splashHidden)return;window.__app.splashHidden=true;if(window.__app.splashSafeTimer)clearTimeout(window.__app.splashSafeTimer);const el=document.getElementById('splash');el.classList.add('hide');setTimeout(()=>{el.style.display='none';document.body.classList.remove('splash-active');if(!localStorage.getItem('fontPicked'))setTimeout(showFontPick,300);else if(!localStorage.getItem('coachSeen'))setTimeout(showCoach,600);},900);}
+const OPENING_DURATION=4800;
+const openingReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let openingStartedAt=performance.now();
+function openingProgress(now=performance.now()){
+  return openingReducedMotion.matches ? 1 : Math.max(0,Math.min(1,(now-openingStartedAt)/OPENING_DURATION));
+}
+async function waitForOpening(){
+  const deadline=openingStartedAt+OPENING_DURATION;
+  if(!openingReducedMotion.matches&&deadline>performance.now())
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,deadline-performance.now())));
+}
+function setEntryView(view){
+  document.body.dataset.entry=view;
+  document.getElementById('splash').hidden=view==='main';
+  if(view==='welcome')document.getElementById('startup-station').hidden=false;
+}
+function showMainEntry(){
+  if(document.body.dataset.entry==='main')return;
+  setEntryView('main');
+  if(!localStorage.getItem('fontPicked'))setTimeout(()=>{if(document.body.dataset.entry==='main')showFontPick();},300);
+  else if(!localStorage.getItem('coachSeen'))setTimeout(()=>{if(document.body.dataset.entry==='main')showCoach();},600);
+}
+function chooseStartupStation(){
+  setEntryView('welcome');
+  document.getElementById('splash-status').textContent='관측소를 선택해 주세요.';
+  openSheet();
+}
+function getStartupNearbyStation(){
+  if(!navigator.geolocation)return Promise.resolve(null);
+  return new Promise(resolve=>{
+    const finish=station=>{clearTimeout(timer);resolve(station);};
+    const timer=setTimeout(()=>finish(null),7500);
+    try{
+      navigator.geolocation.getCurrentPosition(
+        ({coords})=>finish(findNearestStation(coords.latitude,coords.longitude).name),
+        ()=>finish(null),
+        {enableHighAccuracy:false,timeout:6500,maximumAge:60000});
+    }catch{finish(null);}
+  });
+}
 let _coachStep=0;const _coachTotal=3;
 function showCoach(){
   if(localStorage.getItem('coachSeen'))return;
@@ -4704,9 +4820,6 @@ window.addEventListener('DOMContentLoaded',async()=>{
   _elOceanWater=$('ocean-water');
   _elHorizon=$('horizon');
 
-  // 스플래시 강제 타임아웃 — 6초 후 무조건 넘김
-  window.__app.splashSafeTimer=setTimeout(()=>{try{hideSplash();}catch(e){}},6000);
-
   // 초기 UI 상태 설정 — 항상 먼저 실행
   updateLunarDisplay();
   updateDateNav();
@@ -4720,98 +4833,43 @@ window.addEventListener('DOMContentLoaded',async()=>{
   // Supabase 워밍업
   {const _ac=new AbortController();setTimeout(()=>_ac.abort(),5000);fetch('https://raykkfvchlfsjtlkbpji.supabase.co/functions/v1/get-tide-data',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${SUPABASE_KEY}`},body:JSON.stringify({obsCode:'DT_0004',date:dateToStr(getOffsetDate(0)),isToday:true}),signal:_ac.signal}).catch(()=>{});}
 
-  await new Promise(r=>setTimeout(r,400));
-
-  // 부트 시 세션에서 커스텀 포인트 미리 로드
-  try{
-    const{data:{session}}=await supabaseClient.auth.getSession();
-    if(session?.user){
-      const uid=session.user.id;
-      try{const cached=JSON.parse(localStorage.getItem('cp_'+uid)||'[]');if(cached.length)customPoints=cached;}catch(e){}
-    }
-  }catch(e){}
+  await startNearbyEntry();
+});
+async function startNearbyEntry(){
+  openingStartedAt=performance.now();
+  const startedAt=openingStartedAt;
+  document.getElementById('startup-station').hidden=false;
+  document.getElementById('splash-status').textContent='가까운 바다를 찾는 중';
+  setEntryView('loading');
+  const nearby=await getStartupNearbyStation();
+  if(startedAt!==openingStartedAt||currentStation||document.body.dataset.entry!=='loading')return;
 
   const last=localStorage.getItem('lastStation');
-  if(!last||!getStation(last)){
-    // 저장된 관측소 없음 → GPS 자동 추천 시도
-    setTimeout(()=>setSplashProg(60,'',1.4),100);
-    setTimeout(hideSplash,1400);
-    setTimeout(tryGeolocate,1800);
+  if(!nearby&&last&&!getStation(last)){
+    // A saved custom point may need its locally cached account data.
+    try{
+      const session=await Promise.race([
+        supabaseClient.auth.getSession().then(result=>result.data.session),
+        new Promise(resolve=>setTimeout(()=>resolve(null),1200))
+      ]);
+      if(session?.user){
+        const cached=JSON.parse(localStorage.getItem('cp_'+session.user.id)||'[]');
+        if(cached.length)customPoints=cached;
+      }
+    }catch{}
+  }
+  if(startedAt!==openingStartedAt||currentStation||document.body.dataset.entry!=='loading')return;
+  const station=nearby||(last&&getStation(last)?last:null);
+  if(!station){
+    await waitForOpening();
+    if(startedAt!==openingStartedAt||currentStation||document.body.dataset.entry!=='loading')return;
+    document.getElementById('splash-status').textContent='현재 위치를 확인하지 못했어요.';
+    setEntryView('welcome');
     return;
   }
-
-  const region=getStation(last).region,ri=RI[region];
-  // 히어로 관측소 표시
-  document.getElementById('station-pill').innerHTML=zenMode?last:`<span class="sp-pin">${stationIcon()} </span>${ri.label} · ${last}`;
-  currentStation=last;
-  applyTheme(region,0);
-
-  // 날짜/음력 한 번 더 갱신 (혹시 초기화 후 값이 안 반영된 경우 대비)
-  updateLunarDisplay();
-  updateDateNav();
-
-  setSplashProg(10,'LOADING STATION',.8);
-  const s=getStation(last);
-
-  // 날씨와 조석 병렬 로드
-  const wp=loadWeather(s.lat,s.lng).catch(e=>{
-    console.warn('날씨 로드 실패:', e);
-    // 날씨 실패해도 테마는 적용
-    applyTheme(region,0);
-  });
-
-  let td=null;
-  for(let attempt=0;attempt<2;attempt++){
-    try{
-      const ds=dateToStr(getOffsetDate(0));
-      setSplashProg(35,'FETCHING TIDES',1.2);
-      if(s.type==='blend'){
-        const[r1,r2]=await Promise.all([getTideData(s.obs1,ds,true),getTideData(s.obs2,ds,true)]);
-        td=blendTides(r1,r2,s.w1,s.w2,s.timeCorr,true);
-      }else if(s.type==='scale'){
-        td=scaleTides(await getTideData(s.obs,ds,true),s.scale,s.timeCorr,true,s.tcH,s.tcL);
-      }else{
-        td=scaleTides(await getTideData(s.obs,ds,true),1,s.timeCorr||0,true,s.tcH,s.tcL);
-      }
-      setSplashProg(75,'PROCESSING',1.5);
-      if(td&&td.length>0)break;
-      await new Promise(r=>setTimeout(r,600));
-    }catch(e){
-      console.warn('조석 로드 실패 (시도'+(attempt+1)+'):', e);
-      td=null;
-      await new Promise(r=>setTimeout(r,600));
-    }
-  }
-
-  await wp;
-  setSplashProg(95,'RENDERING',1.0);
-  await new Promise(r=>setTimeout(r,200));
-
-  if(td&&td.length>0){
-    td.sort((a,b)=>toMins(a)-toMins(b));
-    window.__app.lastTideData=td;
-    window.__app.lastTideRaw=td.filter(d=>!d.isCurrent);
-    const now=new Date(),nm=now.getHours()*60+now.getMinutes(),lv=calcLive(td);
-    td.push({isCurrent:true,level:lv,time:minsToTime(nm),type:'current',mins:nm});
-    td.sort((a,b)=>toMins(a)-toMins(b));
-    const cl=td.filter(d=>d&&(d.isCurrent||d.time));
-    if(cl.length){
-      renderTide(cl,last,true);
-      document.getElementById('panel-upd').textContent=new Date().toLocaleTimeString('ko-KR');
-      const luEl2=document.getElementById('last-update');if(luEl2)luEl2.textContent='마지막 업데이트 '+new Date().toLocaleTimeString('ko-KR');
-    }
-  } else {
-    // 데이터 없어도 UI는 최소한 표시
-    const ob=document.getElementById('onboarding');if(ob)ob.style.display='none';
-    const ph=document.getElementById('panel-hdr');
-    document.getElementById('panel-title').textContent='데이터를 불러오지 못했어요';
-    document.getElementById('tide-list').innerHTML='<div class="err-msg">⚠ 새로고침을 눌러 다시 시도해주세요</div>';
-  }
-
-  setSplashProg(100,'READY',.4);
-  await new Promise(r=>setTimeout(r,350));
-  hideSplash();
-});
+  _stationByGps=Boolean(nearby);
+  await selectStation(station);
+}
 
 setInterval(()=>{if(currentStation&&selectedDateOffset===0)refresh();},600000); // 오늘만 자동갱신
 
@@ -5061,23 +5119,6 @@ function findNearestByGps(){
     {timeout:8000,maximumAge:60000}
   );
 }
-function tryGeolocate(){
-  if(!navigator.geolocation)return;
-  if(localStorage.getItem('lastStation'))return; // 이미 선택한 적 있으면 건너뜀
-  navigator.geolocation.getCurrentPosition(
-    function(pos){
-      const nearest=findNearestStation(pos.coords.latitude,pos.coords.longitude);
-      if(nearest&&nearest.name&&!currentStation){
-        _stationByGps=true;
-        showToast('📍 현재 위치 기준: '+nearest.name);
-        selectStation(nearest.name);
-      }
-    },
-    function(){},
-    {timeout:5000,maximumAge:300000}
-  );
-}
-
 function pickFontSize(val){
   localStorage.setItem('textSize',val);
   localStorage.setItem('fontPicked','1');
@@ -5365,7 +5406,7 @@ let zenMode=localStorage.getItem('zenMode')!=='false';
 
 // 시작 시 모드 적용 + 스플래시 중 돛단배 숨김
 document.body.classList.toggle('zen-mode',zenMode);
-document.body.classList.add('splash-active');
+
 
 function toggleNightMode(){
   window.__app.forceNight=!window.__app.forceNight;
@@ -5514,7 +5555,12 @@ let fishActive=false;
     ct.appendChild(b);
     setTimeout(()=>b.remove(),(dur+2)*1000);
   }
-  setInterval(()=>{if(document.getElementById('ocean-water')?.style.opacity!=='0')spawn();},1800);
+  setInterval(()=>{
+    if(document.hidden||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    const ocean=document.getElementById('ocean');
+    if(!ocean?.classList.contains('coastal-active')&&document.body.dataset.entry==='main'&&
+       document.getElementById('ocean-water')?.style.opacity==='1')spawn();
+  },1800);
 })();
 
 function spawnFishSchool(){
@@ -5597,9 +5643,9 @@ function updateDrawerProfile(){
     if(logoutBtn)logoutBtn.style.display='block';
     updateProUI();
   }else{
-    if(nameEl){nameEl.innerHTML='<img class="drawer-logo" src="https://raw.githubusercontent.com/gujwatourjeju-collab/seatime/main/logo.png">바당때';nameEl.classList.remove('clickable');nameEl.onclick=null;}
+    if(nameEl){nameEl.innerHTML='<img class="drawer-logo" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2296%22%20height%3D%2296%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sky%22%20x2%3D%22.72%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%23345d6c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23142c45%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%220%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%2348c5b3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2315577c%22%2F%3E%3C%2FlinearGradient%3E%3CclipPath%20id%3D%22tile%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Cg%20clip-path%3D%22url(%23tile)%22%3E%3Cpath%20fill%3D%22url(%23sky)%22%20d%3D%22M0%200h96v96H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23sea)%22%20d%3D%22M0%2057c15%201%2021-18%2038-18s21%2014%2033%2014c10%200%2015-4%2025-5v48H0z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23cefaeb%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20d%3D%22M-4%2056c17%205%2023-17%2042-17%2015%200%2020%2014%2033%2014%2010%200%2018-5%2028-5%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23edf8f7%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20d%3D%22M71%2028v50m0-50h6m-6%2050h6%22%2F%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2253%22%20r%3D%225%22%20fill%3D%22%23f4fff8%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23ecffff%22%20stroke-opacity%3D%22.26%22%20d%3D%22M12%201.5h72q10.5%200%2010.5%2010.5v72q0%2010.5-10.5%2010.5H12Q1.5%2094.5%201.5%2084V12Q1.5%201.5%2012%201.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E">바당때';nameEl.classList.remove('clickable');nameEl.onclick=null;}
     if(emailEl)emailEl.textContent='';
-    if(loginLink)loginLink.style.display='block';
+    if(loginLink)loginLink.style.display='flex';
     if(logoutBtn)logoutBtn.style.display='none';
   }
 }
@@ -5712,6 +5758,7 @@ async function toggleFav(){
   const isFav=favorites.includes(currentStation);
   if(isFav){
     favorites=favorites.filter(f=>f!==currentStation);
+    updateFavStar();
     try{await supabaseClient.from('favorites').delete().eq('user_id',currentUser.id).eq('station',currentStation);}
     catch(e){safeLSSet('fav_'+currentUser.id,JSON.stringify(favorites));}
   }else{
@@ -5721,6 +5768,7 @@ async function toggleFav(){
       showToast('즐겨찾기는 최대 '+favMax+'개까지 가능해요');return;
     }
     favorites.push(currentStation);
+    updateFavStar();
     try{await supabaseClient.from('favorites').insert({user_id:currentUser.id,station:currentStation});}
     catch(e){safeLSSet('fav_'+currentUser.id,JSON.stringify(favorites));}
   }
@@ -5732,7 +5780,8 @@ function updateFavStar(){
   const star=document.getElementById('fav-star');
   if(!star)return;
   const isFav=currentStation&&favorites.includes(currentStation);
-  star.textContent=isFav?'★':'☆';
+  star.setAttribute('aria-pressed',String(!!isFav));
+  star.setAttribute('aria-label',isFav?'즐겨찾기 해제':'즐겨찾기 추가');
   star.classList.toggle('active',!!isFav);
 }
 
@@ -6021,11 +6070,25 @@ supabaseClient.auth.onAuthStateChange((_,session)=>{
 <!-- 조석 그래프 오버레이 -->
 <div id="ci-graph-overlay" role="dialog" aria-label="조석 그래프" onclick="closeTideGraph()">
   <div id="ci-graph-card" onclick="event.stopPropagation()">
-    <div id="ci-graph-top"><div id="ci-graph-station"></div><div id="ci-graph-datetime"></div></div>
-    <div id="ci-graph-wx"></div>
-    <div id="ci-graph-timebar"></div>
-    <canvas id="tide-graph" height="200"></canvas>
-    <div id="ci-graph-hint">바깥을 탭하여 닫기</div>
+    <header id="ci-graph-top">
+      <div><h2>조석 그래프</h2><div id="ci-graph-station"></div></div>
+      <button class="coastal-panel-close" type="button" onclick="closeTideGraph()" aria-label="그래프 닫기"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </header>
+    <div id="ci-graph-meta">
+      <span id="ci-graph-datetime"></span>
+      <div id="ci-graph-legend"><span>▲ 만조</span><span>▼ 간조</span><span id="ci-graph-now">● 현재</span></div>
+    </div>
+    <div id="ci-graph-summary" hidden>
+      <span><small id="ci-graph-level-label">현재 예측 수위</small><strong id="ci-graph-level"></strong></span>
+      <span><small id="ci-graph-next-label">다음 물때</small><strong id="ci-graph-next"></strong></span>
+    </div>
+    <div id="ci-graph-plot">
+      <canvas id="tide-graph" height="200" role="img" aria-label="시간별 예측 수위 곡선"></canvas>
+      <div id="ci-graph-timebar" aria-hidden="true"></div>
+    </div>
+    <div id="ci-graph-events" aria-label="오늘의 만조와 간조"></div>
+    <div id="ci-graph-sun"></div>
+    <p id="ci-graph-empty" hidden>표시할 조석 데이터가 없습니다.</p>
   </div>
 </div>
 
@@ -6116,33 +6179,76 @@ function contour(points, fill) {
   ctx.fillStyle=fill;
   ctx.fill();
 }
-function drawHornedShell(theme) {
-  const size=Math.min(1.32,Math.max(.77,width/375));
+const hornedShellOutline=new Path2D(
+  'M-24 8 Q-25 3-21-2 L-24-9 -18-7 Q-17-10-16-12 L-20-21 -12-18 L-10-23 '+
+  'Q-7-24-4-19 L0-16 C2-16 5-15 7-13 L13-18 13-10 L17-7 24-8 21-2 Q25 3 24 8 '+
+  'L27 11 21 13 C16 19 7 22-2 21 L-9 24 -9 20 C-17 19-22 14-24 8Z'
+);
+function drawHornedShell(theme){
+  const size=Math.min(1.25,Math.max(.67,width/465));
+  const shade=(rgb,alpha=1)=>rgba(dim(rgb,.36+theme.dim*.64),alpha);
   ctx.save();
-  ctx.translate(width*.114,height*.672);
+  ctx.translate(width*.124,height*.697);
   ctx.scale(size,size);
-  ctx.rotate(-.29);
-  ctx.beginPath();ctx.ellipse(2,5,18,6,0,0,Math.PI*2);
-  ctx.fillStyle=rgba([7,17,18],.57);ctx.fill();
-  const body=ctx.createLinearGradient(-11,-13,10,11);
-  body.addColorStop(0,rgba(dim([174,164,123],theme.dim),1));
-  body.addColorStop(.52,rgba(dim([114,107,74],theme.dim),1));
-  body.addColorStop(1,rgba(dim([53,56,42],theme.dim),1));
-  contour([[-17,4],[-16,-3],[-13,-5],[-15,-10],[-10,-9],[-7,-15],[-4,-10],
-    [2,-10],[5,-15],[7,-10],[11,-8],[16,-10],[14,-4],[18,0],[15,6],
-    [8,10],[-2,11],[-11,9]],body);
-  ctx.lineCap='round';
-  for(let ring=0;ring<4;ring++){
-    const shift=ring*2.3;
-    ctx.beginPath();ctx.moveTo(-12+shift,4-shift*.35);
-    ctx.bezierCurveTo(-14+shift,-3-shift*.35,-7+shift,-8+shift*.28,0+shift,-7+shift*.37);
-    ctx.bezierCurveTo(7+shift,-7+shift*.37,9+shift,1,4+shift,4);
-    ctx.strokeStyle=rgba(dim(ring%2?[211,191,145]:[61,64,46],theme.dim),.78);
-    ctx.lineWidth=ring===0?1.8:1.1;ctx.stroke();
+  ctx.rotate(-.23);
+  ctx.lineCap='round';ctx.lineJoin='round';
+
+  const shadow=ctx.createRadialGradient(0,15,1,0,15,27);
+  shadow.addColorStop(0,'rgba(8,16,18,.71)');shadow.addColorStop(1,'rgba(8,16,18,0)');
+  ctx.save();ctx.translate(0,9);ctx.scale(1,.52);ctx.fillStyle=shadow;
+  ctx.fillRect(-27,-12,54,54);ctx.restore();
+
+  const body=ctx.createLinearGradient(-18,-22,16,22);
+  body.addColorStop(0,shade([176,161,111]));body.addColorStop(.33,shade([116,123,83]));
+  body.addColorStop(.63,shade([86,93,64]));body.addColorStop(1,shade([41,52,44]));
+  ctx.fillStyle=body;ctx.fill(hornedShellOutline);
+  ctx.save();ctx.clip(hornedShellOutline);
+  const facets=[
+    [[-20,-21],[-12,-18],[-11,-10],[-16,-12]],
+    [[-10,-23],[-4,-19],[-2,-13],[-9,-15]],
+    [[13,-18],[13,-10],[10,-4],[7,-13]],
+    [[24,-8],[21,-2],[14,2],[17,-7]],
+    [[-24,-9],[-18,-7],[-16,0],[-21,-2]],
+    [[27,11],[21,13],[15,10],[23,6]]
+  ];
+  facets.forEach(points=>contour(points,shade([217,190,127],.57)));
+
+  // The pointed spire opens into wider, overlapping whorls.
+  const whorls=[
+    'M-16-15 Q-12-19-5-17',
+    'M-19-9 C-15-14-8-15-1-13',
+    'M-22-2 C-16-8-4-12 5-9 Q11-8 13-4',
+    'M-23 5 C-18-2-6-7 6-4 Q17-2 19 4',
+    'M-21 11 C-15 3-3 0 7 1 Q18 3 21 9',
+    'M-16 17 C-10 8 2 5 10 7 Q18 9 18 14'
+  ];
+  whorls.forEach((line,index)=>{
+    const seam=new Path2D(line);
+    ctx.lineWidth=index>1?2.05:1.35;ctx.strokeStyle=shade([28,39,31],.79);ctx.stroke(seam);
+    ctx.translate(0,-.86);
+    ctx.lineWidth=index>1?1.45:.95;ctx.strokeStyle=shade([214,191,128],.72);ctx.stroke(seam);
+    ctx.translate(0,.86);
+  });
+  for(let i=0;i<68;i++){
+    const x=-24+noise(2400+i)*49,y=-22+noise(2600+i)*46;
+    const radius=.25+noise(2800+i)*.79;
+    ctx.fillStyle=shade(i%3?[27,42,34]:[220,193,128],i%3?.30:.42);
+    ctx.fillRect(x,y,radius,.67+radius*.4);
   }
-  ctx.beginPath();ctx.ellipse(8,5,6.3,3.4,-.2,0,Math.PI*2);
-  ctx.fillStyle=rgba(dim([45,46,33],theme.dim),1);ctx.fill();
-  ctx.strokeStyle=rgba(dim([186,173,122],theme.dim),.85);ctx.lineWidth=1.1;ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle=shade([39,44,35],.9);ctx.lineWidth=.75;ctx.stroke(hornedShellOutline);
+
+  // A pale lip frames the recessed opening on the broad side.
+  const lip=new Path2D('M1 16 C1 9 8 4 16 5 Q24 6 22 12 C19 18 11 20 5 20 Q1 20 1 16Z');
+  const pearl=ctx.createLinearGradient(4,7,16,20);
+  pearl.addColorStop(0,shade([233,213,162]));pearl.addColorStop(.56,shade([167,177,140]));
+  pearl.addColorStop(1,shade([94,128,112]));
+  ctx.fillStyle=pearl;ctx.fill(lip);
+  ctx.beginPath();ctx.ellipse(12,13,7.2,4.2,-.36,0,Math.PI*2);
+  ctx.fillStyle=shade([37,52,44]);ctx.fill();
+  ctx.beginPath();ctx.ellipse(11.3,13.2,4.3,2.7,-.36,0,Math.PI*2);
+  ctx.fillStyle=shade([103,114,79]);ctx.fill();
+  ctx.strokeStyle=shade([190,189,132],.72);ctx.lineWidth=.8;ctx.stroke();
   ctx.restore();
 }
 function drawCrab(x,y,size,theme,phase,colors,heading,stride) {
@@ -6183,35 +6289,10 @@ function drawCrab(x,y,size,theme,phase,colors,heading,stride) {
 }
 function drawWestLife(theme) {
   const x=f=>width*f,y=f=>height*f;
-  const stones=[
-    [.042,.662,.035,.012,-.20],[.103,.670,.028,.010,.17],
-    [.074,.681,.026,.009,.35],[.157,.676,.018,.007,-.28],
-    [.020,.687,.019,.006,.08]
-  ];
-  for(const [i,[px,py,rx,ry,tilt]] of stones.entries()){
-    ctx.save();ctx.translate(x(px),y(py));ctx.rotate(tilt);
-    const w=x(rx),h=y(ry);
-    ctx.beginPath();ctx.ellipse(0,h*.62,w*1.14,h*.64,0,0,Math.PI*2);
-    ctx.fillStyle=rgba([53,40,29],.29);ctx.fill();
-    const stone=ctx.createLinearGradient(-w*.4,-h,w*.2,h);
-    stone.addColorStop(0,rgba(dim([133,126,109],theme.dim),1));
-    stone.addColorStop(1,rgba(dim([78,73,60],theme.dim),1));
-    contour([[-w,h*.46],[-w*.81,-h*.34],[-w*.44,-h*.76],
-      [w*.14,-h*.88],[w*.74,-h*.53],[w,h*.15],[w*.68,h*.45],[-w*.31,h*.62]],stone);
-    for(let k=0;k<(i<3?4:1);k++){
-      const bx=(noise(k+i*11+901)-.5)*w*1.29,by=-h*(.12+noise(k+i*11+937)*.35);
-      const r=Math.min(2.1,Math.max(1.1,w*.13));
-      contour([[bx-r,by+.4],[bx-r*.65,by-r*.78],[bx+r*.56,by-r*.87],
-        [bx+r,by+.7],[bx,by+r*.72]],rgba(dim([184,170,143],theme.dim),.88));
-      ctx.beginPath();ctx.ellipse(bx,by-.47,r*.36,r*.24,-.2,0,Math.PI*2);
-      ctx.fillStyle=rgba([49,42,34],.9);ctx.fill();
-    }
-    ctx.restore();
-  }
   const crabs=[
-    {zone:[.169,.263,.669,.683],pace:3.7,size:.81,colors:[[86,65,47],[160,126,84],[120,80,57]]},
-    {zone:[.278,.406,.679,.689],pace:4.8,size:.71,colors:[[87,93,71],[146,151,111],[94,113,103]]},
-    {zone:[.119,.260,.699,.755],pace:5.3,size:.74,colors:[[102,66,51],[162,110,78],[124,78,57]]}
+    {zone:[.151,.244,.714,.731],pace:3.7,size:.81,colors:[[86,65,47],[160,126,84],[120,80,57]]},
+    {zone:[.38,.52,.745,.767],pace:4.8,size:.71,colors:[[87,93,71],[146,151,111],[94,113,103]]},
+    {zone:[.09,.230,.765,.792],pace:5.3,size:.74,colors:[[102,66,51],[162,110,78],[124,78,57]]}
   ];
   for(const [i,crab] of crabs.entries()){
     const [left,right,top,bottom]=crab.zone;
@@ -6379,7 +6460,164 @@ function textureCoast(points, kind, theme) {
   ctx.drawImage(tile,left,top);
   ctx.restore();
 }
-function drawCoast(region, theme, horizon) {
+const westBank=new Path2D('M-6 700 C105 695 172 696 248 701 C353 706 455 713 545 718 C647 725 728 736 814 739 C890 744 946 760 1010 769 L1010 1002H-6Z');
+const southRidge=new Path2D('M-8 559 L54 568 88 581 119 579 157 603 210 614 237 631 280 628 330 644 365 666 406 668 437 686 453 712 506 724 540 750 561 780 592 796 609 834 647 889 661 1004H-8Z');
+const westChannels=[
+  ['M310 696 C271 715 352 732 411 739 C497 747 552 746 585 768 C622 791 677 801 763 809 C858 817 946 839 1015 914',15],
+  ['M65 720 C112 711 144 733 204 737 C255 741 265 760 329 775 C432 798 526 782 585 768',8],
+  ['M666 801 C693 788 697 774 735 771 C767 769 794 772 817 776',5],
+  ['M288 759 C251 751 240 768 213 778 C193 784 167 784 141 790',4]
+].map(([path,size])=>[new Path2D(path),size]);
+const southFaces=[
+  [[89,581,119,579],[156,603,206,613],[175,651,105,658],[58,630,-8,629], [108,109,101]],
+  [[-8,628,58,630],[105,658,175,651],[159,692,105,716],[34,702,-8,690], [85,91,84]],
+  [[175,651,206,613],[238,632,280,629],[329,644,319,682],[272,716,212,708],[159,692], [120,120,106]],
+  [[319,682,329,644],[365,667,406,668],[434,687,419,712],[366,748,328,739],[272,716], [83,93,92]],
+  [[-8,692,34,702],[105,716,151,697],[181,732,147,750],[89,768,-8,750], [121,119,105]],
+  [[151,697,212,708],[272,716,328,739],[295,769,243,783],[192,761,147,750],[181,732], [93,101,91]],
+  [[329,739,366,748],[419,712,448,709],[505,725,540,750],[508,776,464,782],[419,801,369,797],[295,769,0,0], [128,122,105]],
+  [[-8,750,89,768],[147,750,192,761],[243,783,208,814],[149,839,-8,819], [91,100,95]],
+  [[243,783,295,769],[369,797,419,801],[390,830,331,829],[277,851,208,814], [115,115,101]],
+  [[419,801,464,782],[508,776,540,750],[561,780,592,796],[606,825,543,831],[484,846,390,830], [85,95,88]]
+];
+const southFractures=[
+  'M-5 628 L58 630 105 658 175 651 206 614',
+  'M-5 692 L34 702 105 716 151 697 159 692 175 651',
+  'M151 697 L181 732 147 750 89 768 -5 750',
+  'M206 715 L212 708 272 716 319 682 330 646',
+  'M295 769 L328 739 366 748 419 712 447 709',
+  'M208 814 L243 783 295 769 369 797 419 801 464 782 508 776 539 750',
+  'M4 778 L62 785 78 806 130 820',
+  'M165 664 L132 670 116 688',
+  'M248 646 L251 673 235 696',
+  'M380 685 L373 711 350 723'
+].map(path=>new Path2D(path));
+const algaeBeds=[[108,718,1.07],[155,741,.64],[272,721,.52],[301,771,1.11],[369,794,.8],[465,781,.96],[512,783,.48]];
+let intertidalGround=null;
+
+function drawIntertidalGround(region,theme){
+  const scale=Math.min(devicePixelRatio||1,2);
+  const key=[region,width,height,scale,theme.dim].join('/');
+  if(intertidalGround?.key!==key){
+    const tile=document.createElement('canvas');
+    const top=Math.floor(height*.53);
+    tile.width=Math.ceil(width*scale);tile.height=Math.ceil((height-top)*scale);
+    const g=tile.getContext('2d');
+    const sx=width/1000,sy=height/1000;
+    g.setTransform(sx*scale,0,0,sy*scale,0,-top*scale);
+    const color=(rgb,alpha=1)=>rgba(dim(rgb,.23+theme.dim*.77),alpha);
+    if(region==='west')paintMudflat(g,color);
+    else paintSouthernRock(g,color);
+    intertidalGround={key,tile,top,scale};
+  }
+  const {tile,top,scale:resolution}=intertidalGround;
+  ctx.drawImage(tile,0,top,tile.width/resolution,tile.height/resolution);
+}
+
+function paintMudflat(g,color){
+  g.clip(westBank);
+  const silt=g.createLinearGradient(80,675,310,859);
+  silt.addColorStop(0,color([151,145,126]));silt.addColorStop(.41,color([127,129,117]));
+  silt.addColorStop(.77,color([103,111,105]));silt.addColorStop(1,color([79,94,94]));
+  g.fillStyle=silt;g.fillRect(0,660,1010,345);
+  // Short horizontal ripples catch the sky in the wet sediment.
+  for(let i=0;i<575;i++){
+    const px=noise(1912+i)*1020,py=673+150*noise(2930+i),length=2+noise(4780+i)*27;
+    g.fillStyle=color(i%3?[51,62,57]:[214,220,193],i%3?.12:.24);
+    g.fillRect(px,py,length,.6+noise(5071+i)*1.4);
+  }
+  g.lineCap='round';g.lineJoin='round';
+  const water=g.createLinearGradient(170,697,670,824);
+  water.addColorStop(0,color([91,106,99]));water.addColorStop(.57,color([126,148,142],.9));
+  water.addColorStop(1,color([106,140,147]));
+  for(const [channel,size] of westChannels){
+    g.strokeStyle=color([67,81,72],.46);g.lineWidth=size+4;g.stroke(channel);
+    g.save();g.translate(0,.9);g.strokeStyle=color([194,203,177],.28);g.lineWidth=size+2;g.stroke(channel);g.restore();
+    g.strokeStyle=water;g.lineWidth=size;g.stroke(channel);
+  }
+  const pools=[[174,759,53,5],[364,800,65,6],[719,751,48,4],[912,816,36,4],[96,790,31,3]];
+  for(const [px,py,rx,ry] of pools){
+    g.beginPath();g.ellipse(px,py,rx,ry,-.09,0,Math.PI*2);
+    g.fillStyle=color([143,168,162],.57);g.fill();
+    g.strokeStyle=color([205,222,204],.42);g.lineWidth=1.45;g.stroke();
+  }
+  const pebbles=[[34,709,14,8],[57,712,20,11],[83,709,11,7],[111,719,14,7],[65,726,8,4],[127,725,6,3]];
+  pebbles.forEach(([px,py,rx,ry],i)=>{
+    g.beginPath();g.ellipse(px+3,py+2,rx*1.12,ry*.8,-.12,0,Math.PI*2);
+    g.fillStyle=color([53,62,56],.36);g.fill();
+    const stone=g.createLinearGradient(px,py-ry,px+4,py+ry);
+    stone.addColorStop(0,color([147,149,125]));stone.addColorStop(.54,color([104,111,94]));stone.addColorStop(1,color([76,83,73]));
+    g.beginPath();g.moveTo(px-rx,py+ry*.14);
+    g.bezierCurveTo(px-rx*.69,py-ry,px+rx*.35,py-ry*1.19,px+rx,py-2);
+    g.bezierCurveTo(px+rx*.92,py+ry*.66,px-rx*.66,py+ry*.56,px-rx,py+ry*.14);
+    g.fillStyle=stone;g.fill();
+    for(let j=0;j<(i===1?6:2);j++){
+      g.beginPath();g.ellipse(px+(noise(144+j+i*11)-.5)*rx*1.32,py-ry*.3+noise(183+j+i*11)*ry*.48,1.65,1.08,-.16,0,Math.PI*2);
+      g.strokeStyle=color([213,211,183],.77);g.lineWidth=.95;g.stroke();
+    }
+  });
+  for(const [px,py] of [[156,718],[203,747],[299,707],[432,757],[482,778],[89,762],[568,731],[623,775]]){
+    g.beginPath();g.ellipse(px,py,3.2,1.62,0,0,Math.PI*2);g.fillStyle=color([58,65,58],.7);g.fill();
+    g.beginPath();g.ellipse(px,py+.7,4.1,1.9,0,0,Math.PI);g.strokeStyle=color([176,174,145],.56);g.lineWidth=.9;g.stroke();
+  }
+}
+function paintSouthernRock(g,color){
+  g.clip(southRidge);
+  const base=g.createLinearGradient(34,579,239,853);
+  base.addColorStop(0,color([120,121,106]));base.addColorStop(1,color([56,69,65]));
+  g.fillStyle=base;g.fillRect(0,554,675,450);
+  southFaces.forEach((face,index)=>{
+    const rgb=mix(face[face.length-1],[107,112,103],.24);
+    const points=face.slice(0,-1).flat();
+    const tone=g.createLinearGradient(points[0],points[1]-12,points[points.length-2]+34,points[points.length-1]+34);
+    tone.addColorStop(0,color(rgb.map(v=>v+9)));tone.addColorStop(1,color(rgb.map(v=>v-10)));
+    g.beginPath();g.moveTo(points[0],points[1]);
+    for(let i=2;i<points.length;i+=2)g.lineTo(points[i],points[i+1]);
+    g.closePath();g.fillStyle=tone;g.fill();
+  });
+  for(let i=0;i<905;i++){
+    const px=noise(i+158)*644,py=572+noise(i+2810)*270;
+    const length=.6+noise(i+3191)*(i%7===0?14:5);
+    g.strokeStyle=color(i%3===0?[211,196,165]:[51,62,58],i%3===0?.18:.20);
+    g.lineWidth=.65+noise(i+4210)*1.2;
+    g.beginPath();g.moveTo(px,py);g.lineTo(px+length,py+length*.31);g.stroke();
+  }
+  g.lineJoin='round';g.lineCap='round';
+  southFractures.forEach((crack,i)=>{
+    g.strokeStyle=color([34,49,46],i<6?.53:.4);g.lineWidth=i<6?3.0:1.45;g.stroke(crack);
+    g.save();g.translate(.8,1.6);
+    g.strokeStyle=color([195,184,149],.36);g.lineWidth=.94;g.stroke(crack);g.restore();
+  });
+  algaeBeds.forEach(([rootX,rootY,scale],cluster)=>{
+    const spread=12*scale;
+    g.save();g.translate(rootX,rootY);g.rotate(.10+(noise(cluster+580)-.5)*.88);
+    g.beginPath();g.ellipse(spread*.24,1,spread*1.04,scale*5,.17,0,Math.PI*2);
+    g.fillStyle=color([42,59,35],.62);g.fill();
+    for(let i=0;i<16;i++){
+      const seed=314+cluster*31+i;
+      const start=(noise(seed+31)-.52)*spread*1.28;
+      const endX=(noise(seed+9)-.40)*53*scale;
+      const endY=(-21+noise(seed+42)*33)*scale;
+      const width=(1.4+noise(seed+7)*3.2)*scale;
+      const swing=(noise(seed+73)-.5)*14;
+      const frond=g.createLinearGradient(start,3,endX,endY);
+      frond.addColorStop(0,color([41,60,37],.99));
+      frond.addColorStop(.64,color(i%4===0?[126,115,62]:[86,108,62],.96));
+      frond.addColorStop(1,color(i%3===0?[154,147,91]:[77,96,54],.89));
+      g.beginPath();g.moveTo(start,2);
+      g.bezierCurveTo(start+swing,endY*.23,endX*.74,endY*.63,endX,endY);
+      g.bezierCurveTo(endX*.73,endY*.55+width*1.5,start+swing*.5,endY*.55+width,start+width*.8,2.9);
+      g.fillStyle=frond;g.fill();
+      if(i%4===0){
+        g.beginPath();g.moveTo(start+1,1);g.quadraticCurveTo(start+swing*.86,endY*.39,endX*.94,endY*.94);
+        g.strokeStyle=color([181,164,98],.45);g.lineWidth=.85;g.stroke();
+      }
+    }
+    g.restore();
+  });
+}
+
+function drawCoast(region, theme) {
   const x = fraction => width*fraction;
   const y = fraction => height*fraction;
   if(region==='jeju') {
@@ -6405,103 +6643,9 @@ function drawCoast(region, theme, horizon) {
     }
     drawHornedShell(theme);
   }
-  if(region==='west') {
-    const mud=ctx.createLinearGradient(0,y(.646),x(.44),y(.79));
-    mud.addColorStop(0,rgba(dim([150,131,109],theme.dim),1));
-    mud.addColorStop(.43,rgba(dim([125,105,87],theme.dim),1));
-    mud.addColorStop(1,rgba(dim([85,73,64],theme.dim),1));
-    const mudOutline=[[0,y(.649)],[x(.088),y(.651)],[x(.142),y(.656)],[x(.222),y(.658)],
-      [x(.291),y(.666)],[x(.353),y(.674)],[x(.416),y(.687)],[x(.473),y(.706)],
-      [x(.497),y(.739)],[x(.47),y(.785)],[x(.439),y(.867)],[0,y(.92)]];
-    contour(mudOutline,mud);
-    textureCoast(mudOutline,'mud',theme);
-    ctx.save();ctx.lineCap='round';
-    ctx.beginPath();ctx.moveTo(x(.06),y(.683));
-    ctx.bezierCurveTo(x(.138),y(.685),x(.123),y(.708),x(.233),y(.722));
-    ctx.bezierCurveTo(x(.30),y(.728),x(.289),y(.756),x(.418),y(.771));
-    ctx.strokeStyle=rgba(dim([67,58,49],theme.dim),.68);ctx.lineWidth=5;ctx.stroke();
-    ctx.strokeStyle=rgba(dim([152,150,130],theme.dim),.47);ctx.lineWidth=1.7;ctx.stroke();
-    ctx.beginPath();ctx.moveTo(x(.232),y(.722));
-    ctx.bezierCurveTo(x(.245),y(.704),x(.326),y(.707),x(.363),y(.695));
-    ctx.strokeStyle=rgba(dim([91,82,68],theme.dim),.61);ctx.lineWidth=2.2;ctx.stroke();
-    ctx.restore();
-    const burrows = [[.117,.687,.0038],[.175,.694,.0046],[.248,.681,.0032],[.367,.712,.0042]];
-    for(const [px,py,size] of burrows){
-      const opening=Math.max(2,x(size));
-      ctx.beginPath();
-      ctx.ellipse(x(px),y(py),opening,opening*.57,-.15,0,Math.PI*2);
-      ctx.fillStyle=rgba(dim([44,48,46],theme.dim),.94);ctx.fill();
-      ctx.beginPath();
-      ctx.arc(x(px),y(py)+.6,opening+1,.22,2.54);
-      ctx.lineWidth=.8;ctx.strokeStyle=rgba(theme.light,.32);ctx.stroke();
-    }
-    ctx.fillStyle=rgba(dim([76,70,62],theme.dim),.8);
-    for(let step=0;step<7;step++){
-      const px=x(.157+step*.010),py=y(.701+step*.0026);
-      const direction=step%2===0?-1:1;
-      ctx.beginPath();
-      ctx.ellipse(px,py+direction*1.7,1.35,.61,direction*.48,0,Math.PI*2);
-      ctx.ellipse(px+1.7,py+direction*3.0,.72,.52,0,0,Math.PI*2);
-      ctx.fill();
-    }
-    drawWestLife(theme);
-  }
-  if(region==='south') {
-    // Rock shelves are fixed to the shore, with their submerged bases masked by the sea.
-    const stone=ctx.createLinearGradient(0,y(.605),x(.44),y(.84));
-    stone.addColorStop(0,rgba(dim([149,143,126],theme.dim),1));
-    stone.addColorStop(.46,rgba(dim([113,113,88],theme.dim),1));
-    stone.addColorStop(1,rgba(dim([60,80,71],theme.dim),1));
-    const shoreOutline=[[0,y(.597)],[x(.041),y(.602)],[x(.083),y(.619)],
-      [x(.15),y(.629)],[x(.192),y(.643)],[x(.264),y(.65)],
-      [x(.31),y(.669)],[x(.389),y(.677)],[x(.434),y(.695)],
-      [x(.483),y(.721)],[x(.541),y(.741)],[x(.572),y(.765)],
-      [x(.60),y(.837)],[x(.58),height],[0,height]];
-    contour(shoreOutline,stone);
-    textureCoast(shoreOutline,'south',theme);
-    const ledges=[
-      [[0,.619],[.051,.632],[.104,.633],[.152,.646],[.208,.651],[.255,.666],[.211,.677],[.145,.671],[.081,.656],[0,.653]],
-      [[0,.677],[.063,.682],[.132,.683],[.185,.691],[.251,.688],[.312,.699],[.401,.703],[.454,.721],[.432,.735],[.356,.73],[.278,.725],[.203,.714],[.122,.714],[.058,.708],[0,.703]],
-      [[0,.731],[.103,.738],[.194,.743],[.256,.741],[.313,.753],[.431,.752],[.531,.775],[.567,.789],[.498,.804],[.402,.789],[.284,.785],[.233,.775],[.136,.775],[0,.758]]
-    ];
-    for(const [i,ledge] of ledges.entries()){
-      contour(ledge.map(([px,py])=>[x(px),y(py)]),
-        rgba(dim(i%2?[193,182,154]:[167,162,132],theme.dim),.38));
-      ctx.beginPath();
-      for(const [index,[px,py]] of ledge.slice(0,Math.ceil(ledge.length/2)).entries()){
-        if(index===0)ctx.moveTo(x(px),y(py));else ctx.lineTo(x(px),y(py));
-      }
-      ctx.strokeStyle=rgba(dim([217,201,165],theme.dim),.49);
-      ctx.lineWidth=1.2;ctx.stroke();
-    }
-
-    const beds=[[.059,.645,.75],[.146,.661,.61],[.213,.681,.93],[.301,.705,1],
-      [.383,.722,.66],[.076,.723,.87],[.252,.744,.68],[.462,.757,.73]];
-    for(const [i,[px,py,spread]] of beds.entries()){
-      const rootX=x(px),rootY=y(py),w=x(.079*spread),h=y(.028*spread);
-      ctx.beginPath();ctx.ellipse(rootX+w*.26,rootY+h*.30,w*.42,h*.27,.23,0,Math.PI*2);
-      ctx.fillStyle=rgba(dim([38,61,43],theme.dim),.46);ctx.fill();
-      for(let leaf=0;leaf<7;leaf++){
-        const bias=noise(880+i*17+leaf);
-        const tipX=rootX+w*(.20+bias*.85);
-        const tipY=rootY+h*(.38+noise(950+i*17+leaf)*.78);
-        const curl=(leaf%2===0?-1:1)*h*.28;
-        const ink=ctx.createLinearGradient(rootX,rootY,tipX,tipY);
-        ink.addColorStop(0,rgba(dim([33,58,40],theme.dim),.91));
-        ink.addColorStop(.68,rgba(dim(leaf%3?[87,111,68]:[121,101,62],theme.dim),.94));
-        ink.addColorStop(1,rgba(dim([65,83,49],theme.dim),.88));
-        ctx.beginPath();ctx.moveTo(rootX,rootY);
-        ctx.bezierCurveTo(rootX+w*.26,rootY+curl,tipX-w*.26,tipY-h*.25,tipX,tipY);
-        ctx.bezierCurveTo(tipX-w*.24,tipY+h*.17,rootX+w*.34,rootY+h*.37,rootX,rootY);
-        ctx.fillStyle=ink;ctx.fill();
-        if(leaf%3===0){
-          ctx.beginPath();ctx.moveTo(rootX+w*.12,rootY+h*.06);
-          ctx.quadraticCurveTo(rootX+w*.47,rootY+h*.12,tipX-w*.07,tipY-h*.06);
-          ctx.strokeStyle=rgba(dim([186,181,115],theme.dim),.34);
-          ctx.lineWidth=.65;ctx.stroke();
-        }
-      }
-    }
+  if(region==='west'||region==='south'){
+    drawIntertidalGround(region,theme);
+    if(region==='west')drawWestLife(theme);
   }
   if(region==='east'){
     const rock=ctx.createLinearGradient(x(.76),y(.63),width,y(.87));
@@ -6775,29 +6919,43 @@ function skyLighting(hour,rise,set,condition,cloudCover){
  const openness=Math.max(.08,1-cover*.70-rainLoss);
  return {progress,sunVisible,daylight,openness,cover};
 }
-function drawSky(horizon,tod,condition,lighting){
+function drawSky(tod,condition,lighting,opening=null){
+ const intro=opening!==null;
  const storm=condition==='storm',wet=storm||/rain|shower|drizzle/.test(condition);
  const dark=tod==='night'||tod==='evening';
  const mode=dark&&wet?'wetNight':dark?'night':storm?'storm':wet?'rain':condition==='cloudy'?'overcast':
    tod==='dusk'?'dusk':tod==='dawn'?'dawn':'day';
- const air=atmosphere[mode],end=Math.max(horizon,height*.42);
- const skyColor=sky.createLinearGradient(0,0,0,end);
- skyColor.addColorStop(0,air.sky[0]);skyColor.addColorStop(.61,air.sky[1]);skyColor.addColorStop(1,air.sky[2]);
+ const air=atmosphere[mode],skyDepth=height*.64;
+ const duskBlend=intro?smoothstep(.58,.98,opening.progress):0;
+ const dawnBlend=intro?smoothstep(0,.38,opening.progress):1;
+ const skyTones=intro?air.sky.map((_,i)=>{
+   const rgb=hex=>[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
+   return rgba(mix(mix(rgb(atmosphere.dawn.sky[i]),rgb(atmosphere.day.sky[i]),dawnBlend),
+     rgb(atmosphere.dusk.sky[i]),duskBlend),1);
+ }):air.sky;
+  // Keep the cloud deck and solar disc above the highest tide, including wave crests.
+  const skyBand=Math.max(height*.24,height*GAUGE_TOP-22);
+ const skyColor=sky.createLinearGradient(0,0,0,skyDepth);
+ skyColor.addColorStop(0,skyTones[0]);skyColor.addColorStop(.61,skyTones[1]);skyColor.addColorStop(1,skyTones[2]);
  sky.fillStyle=skyColor;sky.fillRect(0,0,width,height);
 
  const {progress,sunVisible,daylight,openness,cover}=lighting;
  const twilight=mode==='dawn'||mode==='dusk';
  const sunX=width*(.18+.66*progress);
- const sunY=horizon*(1-.83*Math.sin(progress*Math.PI));
- if(air.sun&&daylight>0){
+ const solarArc=Math.sin(progress*Math.PI);
+  const sunY=intro?opening.horizon-(opening.horizon-height*.09)*Math.pow(solarArc,.69):skyBand*(.78-.53*solarArc);
+ const sunColor=intro?mix(mix(atmosphere.dawn.sun,atmosphere.day.sun,dawnBlend),atmosphere.dusk.sun,duskBlend):air.sun;
+ if(sunColor&&daylight>0){
    const transmission=daylight*openness;
-   const haloRadius=width*(twilight?.62:.43),disc=width*(twilight?.027:.022);
+   const discOpacity=intro?transmission:openness;
+   const haloRadius=width*(twilight?.62:.43);
+   const disc=Math.min(width*(twilight?.027:.022),skyBand*.12);
    const halo=sky.createRadialGradient(sunX,sunY,0,sunX,sunY,haloRadius);
-   halo.addColorStop(0,rgba(air.sun,.71*transmission));halo.addColorStop(.15,rgba(air.sun,.32*transmission));
-   halo.addColorStop(.53,rgba(air.sun,.11*transmission));halo.addColorStop(1,rgba(air.sun,0));
-   sky.fillStyle=halo;sky.fillRect(0,0,width,end+disc);
+   halo.addColorStop(0,rgba(sunColor,.71*transmission));halo.addColorStop(.15,rgba(sunColor,.32*transmission));
+   halo.addColorStop(.53,rgba(sunColor,.11*transmission));halo.addColorStop(1,rgba(sunColor,0));
+   sky.fillStyle=halo;sky.fillRect(0,0,width,(intro?opening.horizon:skyDepth)+disc);
    const edge=sky.createRadialGradient(sunX,sunY,disc*.51,sunX,sunY,disc*1.13);
-   edge.addColorStop(0,rgba([255,247,221],openness));edge.addColorStop(.65,rgba(air.sun,.93*openness));edge.addColorStop(1,rgba(air.sun,0));
+   edge.addColorStop(0,rgba([255,247,221],discOpacity));edge.addColorStop(.65,rgba(sunColor,.93*discOpacity));edge.addColorStop(1,rgba(sunColor,0));
    if(sunVisible){sky.fillStyle=edge;sky.fillRect(sunX-disc*1.2,sunY-disc*1.2,disc*2.4,disc*2.4);}
  }
  const thick=wet||condition==='cloudy';
@@ -6807,19 +6965,64 @@ function drawSky(horizon,tod,condition,lighting){
  for(let i=0;i<coverage;i++){
   const far=i%3===0,seed=i*53+5;
   const span=width*(thick?.76+noise(seed)*.42:.31+noise(seed)*.48);
-  const cloudH=span*(far?.18:thick?.35:.27);
+  const cloudH=Math.min(span*(far?.18:thick?.35:.27),skyBand*(far?.31:.47));
   const roam=width+span*1.55;
   const x=(width*(i*.39+.03)+elapsed*pace*(far?.27:.64)+span*.75)%roam-span*.75;
-  const y=end*(.09+noise(seed+4)*.61)-cloudH*.19;
+  const y=skyBand*(.19+noise(seed+4)*.32);
   sky.globalAlpha=(.26+cover*.60)*(far?.65:1);
   sky.drawImage(cloudTile(mode,i%3),x,y,span,cloudH);
  }
  sky.restore();
- const haze=sky.createLinearGradient(0,horizon*.61,0,Math.max(horizon,horizon*.61+1));
- haze.addColorStop(0,'transparent');haze.addColorStop(1,rgba(air.sun??air.upper,thick?.18:.22));
- sky.fillStyle=haze;sky.fillRect(0,horizon*.61,width,horizon*.39+1);
+ const hazeEnd=intro?height:skyDepth+1;
+ const haze=sky.createLinearGradient(0,skyDepth*.61,0,hazeEnd);
+ haze.addColorStop(0,'transparent');
+ haze.addColorStop(intro?.58:1,rgba(air.sun??air.upper,thick?.18:.22));
+ if(intro)haze.addColorStop(1,'transparent');
+ sky.fillStyle=haze;sky.fillRect(0,skyDepth*.61,width,hazeEnd-skyDepth*.61);
  const shade=(1-openness)*.19+(dark?0:(1-daylight)*.15);
  if(shade>0){sky.fillStyle=rgba(dark?[8,18,34]:[26,47,63],shade);sky.fillRect(0,0,width,height);}
+}
+
+function tidalBubbleMotion(index,time,falling,waterDepth){
+  const seed=4610+index*17;
+  const duration=5.2+noise(seed+2)*5.8;
+  const cycle=time/duration+noise(seed+4);
+  const fraction=cycle-Math.floor(cycle);
+  const origin=falling ? 5+noise(seed+5)*waterDepth*.17 : 24+noise(seed+5)*waterDepth*.68;
+  const distance=falling ? Math.min(113+noise(seed+9)*92,waterDepth*.72) : origin-1;
+  const travel=falling ? fraction : Math.min(1,fraction/.91);
+  return {
+    depth:origin+(falling?1:-1)*distance*travel,
+    opacity:smoothstep(0,.14,fraction)*(falling?1-smoothstep(.58,1,fraction):1-smoothstep(.86,.91,fraction)),
+    pop:!falling&&fraction>=.91?(fraction-.91)/.09:null,
+    x:noise(seed+Math.floor(cycle)*31),radius:1.15+noise(seed+7)*2.45
+  };
+}
+function drawTidalBubbles(horizon,wave,theme){
+  const falling=!!_isFalling,waterDepth=height-horizon;
+  const pale=mix([196,235,237],theme.light,.32);
+  const count=Math.min(13,Math.max(6,Math.round(width/50)));
+  ctx.save();
+  for(let index=0;index<count;index++){
+    const particle=tidalBubbleMotion(index,elapsed,falling,waterDepth);
+    const x=9+particle.x*(width-18)+Math.sin(elapsed*1.14+index*2)*3.2;
+    const surface=horizon+wave(x);
+    const y=surface+particle.depth;
+    const radius=particle.radius;
+    const alpha=particle.opacity*(.37+theme.dim*.12)*(1-.55*particle.depth/Math.max(1,waterDepth));
+    if(particle.pop!==null){
+      const p=particle.pop;
+      ctx.beginPath();ctx.ellipse(x,surface+1.65,1+radius*(.82+p*1.35),.52+p*.85,0,0,Math.PI*2);
+      ctx.strokeStyle=rgba(pale,.43*(1-p));ctx.lineWidth=.72;ctx.stroke();
+    }else if(y+radius<height){
+      ctx.beginPath();ctx.ellipse(x,y,radius*.86,radius,0,0,Math.PI*2);
+      ctx.fillStyle=rgba(pale,alpha*.13);ctx.fill();
+      ctx.strokeStyle=rgba(pale,alpha*.58);ctx.lineWidth=.65;ctx.stroke();
+      ctx.beginPath();ctx.arc(x-radius*.24,y-radius*.31,.55,0,Math.PI*2);
+      ctx.fillStyle=rgba(pale,alpha);ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 function paint(now) {
@@ -6828,20 +7031,25 @@ function paint(now) {
   last = now;
   elapsed += dt;
   const station=currentStation?getStation(currentStation):null;
-  const welcome=!currentStation||(document.body.classList.contains('splash-active')&&hero.style.display!=='flex');
+  const welcome=document.body.dataset.entry!=='main';
   const active=welcome||station&&selectedDateOffset===0&&legacyWater.style.opacity==='1'&&hero.style.display!=='none';
   ocean.classList.toggle('coastal-welcome',welcome);
   ocean.classList.toggle('coastal-active',!!active);
   if(!active){schedule(false);return;}
-  const region=palettes[station?.region]?station.region:'jeju';
+  const region=!welcome&&palettes[station?.region]?station.region:'jeju';
   if(region!==selection.region){selection.region=region;eastEnteredAt=elapsed;}
-  const tod=getTimeOfDay(),condition=getWeatherCat(currentWeatherCode);
+  const progress=welcome?openingProgress(now):null;
+  const tod=welcome?'day':getTimeOfDay(),condition=welcome?'mostlyclear':getWeatherCat(currentWeatherCode);
   const key=condition==='storm'?'storm':/rain|shower|drizzle/.test(condition)?'rain':tod==='night'||tod==='evening'?'night':condition==='cloudy'?'cloud':tod==='dusk'||tod==='dawn'?'dusk':'clear';
   const {rise,set}=getSunTimes();
   const hour=getCoastalClock().hour;
-  const lighting=skyLighting(hour,rise,set,condition,coastalCloudCover);
+  const lighting=welcome?{
+    progress,sunVisible:progress<1,daylight:.36+.64*Math.sin(progress*Math.PI),
+    openness:1-.9*smoothstep(.89,1,progress),cover:.22
+  }:skyLighting(hour,rise,set,condition,coastalCloudCover);
   const theme={...weather[key],sunlight:weather[key].sunlight*lighting.daylight*lighting.openness},palette=palettes[region];
-  const horizon=welcome?height*.64:Math.max(1,Math.min(height-1,legacyHorizon.getBoundingClientRect().top-ocean.getBoundingClientRect().top));
+  const horizon=welcome?height*(GAUGE_TOP+(GAUGE_BOTTOM-GAUGE_TOP)*smoothstep(0,1,progress)):
+    Math.max(1,Math.min(height-1,legacyHorizon.getBoundingClientRect().top-ocean.getBoundingClientRect().top));
   const phase=elapsed*(_isFalling?-1:1);
   const force=key==='storm'?.8:0;
   const wave = x => theme.wave * (1 + force*.52) *
@@ -6852,9 +7060,13 @@ function paint(now) {
     const y=horizon+wave(rulerX)+oceanBox.top-rulerBox.top;
     ruler.style.setProperty('--coastal-marker-y',y.toFixed(2)+'px');
   }
-  drawSky(horizon,tod,condition,lighting);
+  drawSky(tod,condition,lighting,welcome?{progress,horizon}:null);
   ctx.clearRect(0,0,width,height);
-  if(!welcome)drawCoast(selection.region,theme,horizon);
+  // Fixed shore layers are revealed as the water drops.
+  ctx.save();
+  ctx.translate(0,-height*.052);
+  drawCoast(selection.region,theme);
+  ctx.restore();
   ctx.save();
   ctx.beginPath(); ctx.moveTo(0,horizon+wave(0));
   for(let x=4;x<=width+4;x+=4) ctx.lineTo(x,horizon+wave(x));
@@ -6909,6 +7121,7 @@ function paint(now) {
       x+length*.55,y+1.9+Math.cos(phase+i)*1.8,x+length,y-.6);
     ctx.lineWidth=.58+depth*.90;ctx.strokeStyle=glint;ctx.stroke();
   }
+  if(!welcome&&moving)drawTidalBubbles(horizon,wave,theme);
   if(!welcome&&selection.region!=='east')drawSeaLife(selection.region,theme,horizon);
   drawWhitecaps(selection.region,horizon,wave,force);
   ctx.restore();
@@ -6931,7 +7144,7 @@ function paint(now) {
       ctx.stroke();
     }
   }
-  if(selection.region==='east' && moving) drawJumpingFish(theme,horizon,wave);
+  if(!welcome&&selection.region==='east'&&moving)drawJumpingFish(theme,horizon,wave);
   schedule(true);
 }
 

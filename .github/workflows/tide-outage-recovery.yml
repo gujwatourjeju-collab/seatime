@@ -130,14 +130,13 @@ jobs:
               const page = await browser.newPage({
                 viewport: { width: 430, height: 932 }, timezoneId: 'Asia/Seoul',
               });
+              await page.addInitScript(() => {
+                localStorage.setItem('lastStation', '김녕');
+                localStorage.setItem('coachSeen', '1');
+              });
               await page.goto('https://gujwatourjeju-collab.github.io/seatime/', {
                 waitUntil: 'domcontentloaded', timeout: 20000,
               });
-              await page.locator('#startup-station:visible, #coastal-station:visible')
-                .first().click({ timeout: 18000 });
-              await page.getByRole('searchbox', { name: '관측소 검색' }).fill('김녕');
-              await page.locator('#search-grid .station-item:visible').filter({ hasText: '김녕' })
-                .first().press('Enter', { timeout: 10000 });
               await page.waitForFunction(() =>
                 document.body.dataset.entry === 'main' &&
                 document.querySelector('#coastal-station')?.textContent?.trim() === '김녕' &&

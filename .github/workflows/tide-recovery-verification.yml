@@ -1,63 +1,63 @@
-name: Preview wind-driven waves
+name: Verify responsive coastal canvas
 on:
   push:
     branches: [codex/tide-recovery-verification]
 permissions:
   contents: read
 jobs:
-  preview:
+  verify:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Compare calm water and strong wind
+      - name: Rotate the tide scene repeatedly in mobile WebKit
         run: |
-          npm install --no-save playwright
-          npx playwright install chromium
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps webkit
           node <<'JS'
-          const { chromium } = require('playwright');
+          const { webkit, devices } = require('playwright');
           const { setTimeout: wait } = require('node:timers/promises');
-          const site='https://gujwatourjeju-collab.github.io/seatime/?verify=wind';
+          const site='https://gujwatourjeju-collab.github.io/seatime/?verify=rotation';
           (async()=>{
             let deployed=false;
-            for(let attempt=0;attempt<24;attempt++){
+            for(let attempt=0;attempt<25;attempt++){
               const html=await fetch(site,{cache:'no-store'}).then(r=>r.text());
-              if(html.includes('function drawWindCrests(')){deployed=true;break;}
+              if(html.includes('function syncSceneSize(box)')){deployed=true;break;}
               await wait(4000);
             }
-            if(!deployed)throw Error('New wave code was not deployed');
-            const browser=await chromium.launch();
+            if(!deployed)throw Error('New canvas code was not deployed');
+            const browser=await webkit.launch();
             try{
-              const page=await browser.newPage({viewport:{width:430,height:932},timezoneId:'Asia/Seoul'});
+              const page=await browser.newPage({...devices['iPhone 15'],timezoneId:'Asia/Seoul'});
               await page.addInitScript(()=>{
                 localStorage.setItem('lastStation','김녕');
                 localStorage.setItem('fontPicked','1');
                 localStorage.setItem('coachSeen','1');
-                window.crestStrokes=0;
-                const gradient=CanvasRenderingContext2D.prototype.createLinearGradient;
-                CanvasRenderingContext2D.prototype.createLinearGradient=function(...args){
-                  if(this.canvas.id==='coastal-scene' && args[1]===0 && args[3]===0 && Math.abs(Math.abs(args[2]-args[0])-43)<.001)
-                    window.crestStrokes++;
-                  return gradient.apply(this,args);
-                };
               });
               await page.goto(site,{waitUntil:'domcontentloaded'});
-              await page.waitForFunction(()=>document.body.dataset.entry==='main'&&document.querySelector('#hdr-wx').classList.contains('show'));
-              await page.evaluate(()=>{currentWindSpeed=3;currentWindDirection=270;window.crestStrokes=0;document.querySelector('#hdr-wx .hw-line2').textContent='서풍 3 m/s · 예시';});
-              await page.waitForTimeout(900);
-              const calm=await page.evaluate(()=>window.crestStrokes);
-              if(calm!==0)throw Error('Breaking crests appeared in calm water');
-              await page.screenshot({path:'calm-water-3ms.png'});
-              await page.evaluate(()=>{currentWindSpeed=15;currentWindDirection=270;window.crestStrokes=0;document.querySelector('#hdr-wx .hw-line2').textContent='서풍 15 m/s · 예시';});
-              await page.waitForFunction(()=>window.crestStrokes>=3,null,{timeout:8000});
-              const strong=await page.evaluate(()=>window.crestStrokes);
-              await page.screenshot({path:'strong-wind-15ms.png'});
-              console.log('WIND_PREVIEW',JSON.stringify({calm,strong}));
+              await page.waitForFunction(()=>document.body.dataset.entry==='main');
+              const assertScale=()=>page.waitForFunction(()=>{
+                const ocean=document.querySelector('#ocean');
+                const bounds=ocean.getBoundingClientRect();
+                const ratio=Math.min(devicePixelRatio||1,2);
+                const contexts=['#coastal-sky','#coastal-scene'].map(selector=>document.querySelector(selector));
+                if(!bounds.width||!bounds.height||!ocean.classList.contains('coastal-active'))return false;
+                return contexts.every(canvas=>{
+                  const matrix=canvas.getContext('2d').getTransform();
+                  return canvas.width===Math.round(bounds.width*ratio) &&
+                    canvas.height===Math.round(bounds.height*ratio) &&
+                    Math.abs(matrix.a*bounds.width/canvas.width-1)<.001 &&
+                    Math.abs(matrix.d*bounds.height/canvas.height-1)<.001;
+                });
+              },null,{timeout:6000});
+              const dimensions=[];
+              for(const [width,height] of [[393,852],[852,393],[393,852],[852,393],[393,852],[852,393],[393,852]]){
+                await page.setViewportSize({width,height});
+                await assertScale();
+                dimensions.push(await page.locator('#coastal-scene').evaluate(canvas=>[canvas.width,canvas.height]));
+              }
+              await page.addStyleTag({content:'#ocean {width:calc(100% - 13.4px)!important;height:calc(100% - 17.6px)!important}'});
+              await assertScale();
+              console.log('ROTATION_CHECK',JSON.stringify({dimensions,cssOnlyResize:true}));
             }finally{await browser.close();}
           })().catch(e=>{console.error(e.message);process.exitCode=1;});
           JS
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wind-wave-preview
-          path: |
-            calm-water-3ms.png
-            strong-wind-15ms.png

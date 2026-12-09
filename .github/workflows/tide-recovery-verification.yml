@@ -52,6 +52,10 @@ jobs:
               const dimensions=[];
               for(const [width,height] of [[393,852],[852,393],[393,852],[852,393],[393,852],[852,393],[393,852]]){
                 await page.setViewportSize({width,height});
+                await page.waitForFunction(({width,height})=>{
+                  const r=document.querySelector('#ocean').getBoundingClientRect();
+                  return Math.abs(r.width-width)<1 && (r.width>r.height)===(width>height);
+                },{width,height},{timeout:6000});
                 await assertScale();
                 dimensions.push(await page.locator('#coastal-scene').evaluate(canvas=>[canvas.width,canvas.height]));
               }

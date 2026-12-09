@@ -33,21 +33,21 @@ jobs:
                 localStorage.setItem('fontPicked','1');
                 localStorage.setItem('coachSeen','1');
                 window.crestStrokes=0;
-                const stroke=CanvasRenderingContext2D.prototype.stroke;
-                CanvasRenderingContext2D.prototype.stroke=function(...args){
-                  if(this.canvas.id==='coastal-scene' && Math.abs(this.lineWidth-2.05)<.001)
+                const gradient=CanvasRenderingContext2D.prototype.createLinearGradient;
+                CanvasRenderingContext2D.prototype.createLinearGradient=function(...args){
+                  if(this.canvas.id==='coastal-scene' && args[1]===0 && args[3]===0 && Math.abs(Math.abs(args[2]-args[0])-43)<.001)
                     window.crestStrokes++;
-                  return stroke.apply(this,args);
+                  return gradient.apply(this,args);
                 };
               });
               await page.goto(site,{waitUntil:'domcontentloaded'});
               await page.waitForFunction(()=>document.body.dataset.entry==='main'&&document.querySelector('#hdr-wx').classList.contains('show'));
-              await page.evaluate(()=>{currentWindSpeed=3;currentWindDirection=270;window.crestStrokes=0;});
+              await page.evaluate(()=>{currentWindSpeed=3;currentWindDirection=270;window.crestStrokes=0;document.querySelector('#hdr-wx .hw-line2').textContent='서풍 3 m/s · 예시';});
               await page.waitForTimeout(900);
               const calm=await page.evaluate(()=>window.crestStrokes);
               if(calm!==0)throw Error('Breaking crests appeared in calm water');
               await page.screenshot({path:'calm-water-3ms.png'});
-              await page.evaluate(()=>{currentWindSpeed=15;currentWindDirection=270;window.crestStrokes=0;});
+              await page.evaluate(()=>{currentWindSpeed=15;currentWindDirection=270;window.crestStrokes=0;document.querySelector('#hdr-wx .hw-line2').textContent='서풍 15 m/s · 예시';});
               await page.waitForFunction(()=>window.crestStrokes>=3,null,{timeout:8000});
               const strong=await page.evaluate(()=>window.crestStrokes);
               await page.screenshot({path:'strong-wind-15ms.png'});

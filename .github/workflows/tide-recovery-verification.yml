@@ -38,12 +38,13 @@ jobs:
           (async()=>{
             const browser=await chromium.launch({headless:true});
             try{
-              const page=await browser.newPage({viewport:{width:430,height:932}});
+              const page=await browser.newPage({viewport:{width:430,height:932},timezoneId:'Asia/Seoul'});
               const status=page.locator('#splash-status');
               await page.goto('https://gujwatourjeju-collab.github.io/seatime/',{waitUntil:'domcontentloaded',timeout:20000});
-              await page.getByRole('button',{name:'관측소 선택',exact:true}).click({timeout:12000});
+              const stationButton=page.locator('#startup-station:visible, #coastal-station:visible').first();
+              await stationButton.click({timeout:18000});
               await page.getByRole('searchbox',{name:'관측소 검색'}).fill('김녕');
-              await page.getByRole('button',{name:'김녕 제주',exact:true}).click();
+              await page.locator('#search-grid .station-item').filter({hasText:'김녕'}).first().click({timeout:10000});
               await page.locator('#level-big').waitFor({state:'visible',timeout:25000}).catch(()=>{});
               const v=await page.evaluate(()=>({entry:document.body.dataset.entry,station:document.getElementById('coastal-station')?.textContent?.trim(),level:document.getElementById('level-big')?.textContent?.trim(),notice:document.getElementById('splash-status')?.textContent?.trim()}));
               console.log('TIDE_UI',JSON.stringify(v));

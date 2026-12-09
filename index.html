@@ -207,7 +207,9 @@ body:not(.zen-mode) #app #tide-panel{
   --ad-h:0px;
 }
 
-html,body{height:100dvh;overflow:hidden;background:var(--sky);color:#fff;font-family:'Pretendard Variable','Pretendard','Noto Sans KR',sans-serif}
+html{background-color:var(--page-sea,var(--page-sky,#060f1e))}
+body{background-color:var(--page-sea,var(--page-sky,#060f1e))}
+html,body{height:100dvh;overflow:hidden;color:#fff;font-family:'Pretendard Variable','Pretendard','Noto Sans KR',sans-serif}
 
 /* ══════════════════════════════════
    SPLASH — 고급 잠수함 컨셉
@@ -3069,8 +3071,7 @@ function syncSkyChrome(color){
   const meta=document.getElementById('theme-color-meta');
   if(meta?.content===color)return;
   if(meta)meta.content=color;
-  document.body.style.backgroundColor=color;
-  document.documentElement.style.backgroundColor=color;
+  document.documentElement.style.setProperty('--page-sky',color);
 }
 function updateStars(tod,wcat){
   let stars=document.getElementById('night-stars');
@@ -7233,7 +7234,10 @@ function paint(now) {
   const waterColor=ctx.createLinearGradient(0,horizon,0,height);
   waterColor.addColorStop(0,rgba(mix(dim(palette.tint,theme.dim),theme.light,.12),1));
   waterColor.addColorStop(.26,rgba(dim(palette.tint,theme.dim*.89),1));
-  waterColor.addColorStop(1,rgba(dim(palette.deep,theme.dim),1));
+  const waterBottom=rgba(dim(palette.deep,theme.dim),1);
+  waterColor.addColorStop(1,waterBottom);
+  const pageStyle=document.documentElement.style;
+  if(pageStyle.getPropertyValue('--page-sea')!==waterBottom)pageStyle.setProperty('--page-sea',waterBottom);
   ctx.fillStyle=waterColor;ctx.fillRect(0,0,width,height);
   if (theme.sunlight) {
     const depth = height-horizon;

@@ -16,12 +16,12 @@ jobs:
           node <<'JS'
           const { webkit, devices } = require('playwright');
           const { setTimeout: wait } = require('node:timers/promises');
-          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=edges';
+          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=lower-gauge';
           (async () => {
             let deployed = false;
             for (let attempt=0; attempt<25; attempt++) {
               const html = await fetch(site, {cache:'no-store'}).then(r=>r.text());
-              if (html.includes('--sea-chrome')) { deployed=true; break; }
+              if (html.includes('GAUGE_TOP=.40,GAUGE_BOTTOM=.82')) { deployed=true; break; }
               await wait(4000);
             }
             if (!deployed) throw Error('New layout was not deployed');
@@ -58,7 +58,13 @@ jobs:
                 const ocean=document.getElementById('coastal-scene');
                 const water=[...ocean.getContext('2d').getImageData(20,ocean.height-1,1,1).data].slice(0,3);
                 const backingRgb=(backing.match(/\d+/g)||[]).map(Number);
-                return {pixels,expected,backing,sheet,meta,water,backingRgb};
+                const rail=document.querySelector('#gauge-track').getBoundingClientRect();
+                const scene=document.querySelector('#ocean').getBoundingClientRect();
+                const marker=document.querySelector('#gauge-dot').getBoundingClientRect();
+                const surface=document.querySelector('#horizon').getBoundingClientRect();
+                return {pixels,expected,backing,sheet,meta,water,backingRgb,
+                  top:(rail.top-scene.top)/scene.height, bottom:(rail.bottom-scene.top)/scene.height,
+                  offset:Math.abs(marker.top+marker.height/2-surface.top)};
               });
               const simple=await measure();
               await page.locator('#tide-view-toggle').tap();
@@ -66,6 +72,8 @@ jobs:
               const detail=await measure();
               console.log('STATUS_SKY',JSON.stringify({simple,detail}));
               for(const result of [simple,detail]){
+                if(Math.abs(result.top-.40)>.005||Math.abs(result.bottom-.82)>.005||result.offset>1)
+                  throw Error('Gauge and surface geometry diverged');
                 if(result.sheet!=='none') throw Error('Unsafe overlay at the top edge');
                 if(result.water.some((c,i)=>Math.abs(c-result.backingRgb[i])>4)) throw Error('Bottom backing differs from deep water');
                 if(result.pixels.some(pixel=>pixel.some((channel,i)=>Math.abs(channel-result.expected[i])>4)))

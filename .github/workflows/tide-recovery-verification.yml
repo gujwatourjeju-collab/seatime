@@ -21,7 +21,7 @@ jobs:
             let deployed = false;
             for (let attempt=0; attempt<25; attempt++) {
               const html = await fetch(site, {cache:'no-store'}).then(r=>r.text());
-              if (html.includes('#sheet.open{box-shadow:0 -18px 65px #071b326e}')) { deployed=true; break; }
+              if (html.includes('Offscreen sheets must not cast shadows')) { deployed=true; break; }
               await wait(4000);
             }
             if (!deployed) throw Error('New layout was not deployed');

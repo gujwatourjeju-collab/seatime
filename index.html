@@ -206,7 +206,8 @@ body:not(.zen-mode) #app #tide-panel{
   --ad-h:0px;
 }
 
-html,body{height:100dvh;overflow:hidden;background:var(--sky-chrome,var(--sky));color:#fff;font-family:'Pretendard Variable','Pretendard','Noto Sans KR',sans-serif}
+html{background-color:var(--sea-chrome,#060f1e);background-image:linear-gradient(var(--sky-chrome,#060f1e) 18%,var(--sea-chrome,#060f1e) 82%)}
+html,body{height:100dvh;overflow:hidden;color:#fff;font-family:'Pretendard Variable','Pretendard','Noto Sans KR',sans-serif}
 
 /* ══════════════════════════════════
    SPLASH — 고급 잠수함 컨셉
@@ -7035,9 +7036,15 @@ function drawSky(tod,condition,lighting,opening=null){
  if(skySafeTop>0){
    sky.fillStyle=chromeColor;
    sky.fillRect(0,0,width,skySafeTop);
-   const blendEnd=skySafeTop+36;
+   const blendEnd=skySafeTop+Math.min(92,height*.14);
    const blend=sky.createLinearGradient(0,skySafeTop,0,blendEnd);
    blend.addColorStop(0,chromeColor);
+   blend.addColorStop(.25,chromeColor);
+   const chromeRgb=[1,3,5].map(offset=>parseInt(chromeColor.slice(offset,offset+2),16));
+   if(chromeRgb.every(Number.isFinite)){
+     blend.addColorStop(.55,rgba(chromeRgb,.64));
+     blend.addColorStop(.80,rgba(chromeRgb,.18));
+   }
    blend.addColorStop(1,'transparent');
    sky.fillStyle=blend;
    sky.fillRect(0,skySafeTop,width,blendEnd-skySafeTop);
@@ -7228,7 +7235,10 @@ function paint(now) {
   const waterColor=ctx.createLinearGradient(0,horizon,0,height);
   waterColor.addColorStop(0,rgba(mix(dim(palette.tint,theme.dim),theme.light,.12),1));
   waterColor.addColorStop(.26,rgba(dim(palette.tint,theme.dim*.89),1));
-  waterColor.addColorStop(1,rgba(dim(palette.deep,theme.dim),1));
+  const deepWater=rgba(dim(palette.deep,theme.dim),1);
+  waterColor.addColorStop(1,deepWater);
+  const pageStyle=document.documentElement.style;
+  if(pageStyle.getPropertyValue('--sea-chrome')!==deepWater)pageStyle.setProperty('--sea-chrome',deepWater);
   ctx.fillStyle=waterColor;ctx.fillRect(0,0,width,height);
   if (theme.sunlight) {
     const depth = height-horizon;

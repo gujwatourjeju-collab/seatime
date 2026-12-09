@@ -16,12 +16,12 @@ jobs:
           node <<'JS'
           const { webkit, devices } = require('playwright');
           const { setTimeout: wait } = require('node:timers/promises');
-          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=sea-edge';
+          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=station-shadow';
           (async () => {
             let deployed = false;
             for (let attempt=0; attempt<25; attempt++) {
               const html = await fetch(site, {cache:'no-store'}).then(r=>r.text());
-              if (html.includes('#ocean.coastal-active::after')) { deployed=true; break; }
+              if (html.includes('#sheet.open{box-shadow:0 -18px 65px #071b326e}')) { deployed=true; break; }
               await wait(4000);
             }
             if (!deployed) throw Error('New layout was not deployed');
@@ -40,31 +40,20 @@ jobs:
               await page.waitForFunction(()=>document.body.dataset.entry==='main');
               await page.evaluate(()=>document.fonts.ready);
               const { PNG } = require('pngjs');
-              for (const mode of ['simple','detail']) {
-                const png=PNG.sync.read(await page.screenshot({scale:'css'}));
-                const geometry=await page.evaluate(()=>{
-                  const ocean=document.querySelector('#ocean').getBoundingClientRect();
-                  const canvas=document.querySelector('#coastal-scene').getBoundingClientRect();
-                  const c=document.querySelector('#coastal-scene'), g=c.getContext('2d'), x=Math.round(c.width*.3);
-                  const canvasBottom=[...g.getImageData(x,c.height-2,1,1).data];
-                  return { canvasBottom, viewport:visualViewport.height, inner:innerHeight, ocean:ocean.bottom,
-                    canvas:canvas.bottom, positioning:getComputedStyle(document.querySelector('#ocean')).position, ad:getComputedStyle(document.querySelector('#ad-banner')).display,
-                    footer:getComputedStyle(document.querySelector('#footer')).display,
-                    backing:getComputedStyle(document.documentElement).backgroundColor };
-                });
-                const rows=[];
-                for(let i=1;i<=160;i+=4){
-                  const y=png.height-i, from=(y*png.width+Math.round(png.width*.3))*4;
-                  rows.push([i,...png.data.subarray(from,from+3)]);
-                }
-                console.log('BOTTOM_COMPOSITE',JSON.stringify({mode,geometry,png:[png.width,png.height],rows:rows.slice(0,10)}));
-                const expected=geometry.canvasBottom.slice(0,3);
-                if(rows[0].slice(1).some((value,i)=>Math.abs(value-expected[i])>3)) throw Error('Composited bottom does not match canvas');
-                if(geometry.positioning!=='absolute'||Math.abs(geometry.canvas-geometry.viewport)>1)
-                  throw Error('Scene does not cover the whole page viewport');
-
-                if(mode==='simple') await page.locator('#tide-view-toggle').tap();
-              }
+              const shadow=()=>page.locator('#sheet').evaluate(el=>getComputedStyle(el).boxShadow);
+              const closed=await shadow();
+              const png=PNG.sync.read(await page.screenshot({scale:'css'}));
+              const index=((png.height-2)*png.width+Math.floor(png.width/2))*4;
+              const bottom=[...png.data.subarray(index,index+3)];
+              const backing=await page.evaluate(()=>getComputedStyle(document.body).backgroundColor);
+              await page.evaluate(()=>openSheet());
+              const open=await shadow();
+              await page.evaluate(()=>closeSheet());
+              const reclosed=await shadow();
+              console.log('SHADOW_CHECK',JSON.stringify({closed,open,reclosed,bottom,backing}));
+              if(closed!=='none'||open==='none'||reclosed!=='none') throw Error('Station shadow state mismatch');
+              const expected=(backing.match(/\d+/g)||[]).map(Number);
+              if(bottom.some((value,i)=>Math.abs(value-expected[i])>3)) throw Error('Rendered bottom is darker than backing');
             } finally { await browser.close(); }
           })().catch(error=>{ console.error(error.message); process.exitCode=1; });
           JS

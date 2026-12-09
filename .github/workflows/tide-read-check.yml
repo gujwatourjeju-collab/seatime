@@ -1,0 +1,30 @@
+name: Tide read-only GET check
+on:
+  push:
+    branches: [codex/tide-connectivity-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify production GET results
+        run: |
+          node <<'JS'
+          const endpoint='https://raykkfvchlfsjtlkbpji.supabase.co/functions/v1/get-tide-data';
+          const origin='https://gujwatourjeju-collab.github.io';
+          const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
+          (async()=>{
+            await Promise.all(['DT_0004','DT_0001'].map(async obsCode=>{
+              const url=new URL(endpoint);
+              url.search=new URLSearchParams({obsCode,date:day,isToday:'1'});
+              const r=await fetch(url,{headers:{Origin:origin},signal:AbortSignal.timeout(16000)});
+              const d=await r.json();
+              const rows=d?.result?.data;
+              const today=rows?.filter(x=>!x.isYesterday&&!x.isNextDay).length;
+              console.log('read-check',obsCode,r.status,'today',today,'all',rows?.length,'cors',r.headers.get('access-control-allow-origin'));
+              if(r.status!==200||!today||r.headers.get('access-control-allow-origin')!=='*')process.exitCode=1;
+            }));
+          })().catch(e=>{console.log('read-check',e.message);process.exitCode=1;});
+          JS

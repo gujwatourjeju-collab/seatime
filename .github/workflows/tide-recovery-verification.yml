@@ -52,3 +52,4 @@ jobs:
             }finally{await browser.close();}
           })().catch(e=>{console.log('TIDE_UI',JSON.stringify({error:e.message.slice(0,200)}));process.exitCode=1;});
           JS
+# Run against production after the database accepted connections again.

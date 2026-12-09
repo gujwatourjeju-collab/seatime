@@ -213,6 +213,9 @@ html,body{height:100dvh;overflow:hidden;color:#fff;font-family:'Pretendard Varia
    SPLASH — 고급 잠수함 컨셉
 ══════════════════════════════════ */
 #ocean{position:fixed;inset:0;z-index:0;overflow:hidden}
+@media(display-mode:standalone){
+  #ocean,#coastal-gauge{min-height:100lvh}
+}
 #ocean-sky{
   position:absolute;inset:0;
   background:linear-gradient(180deg,#060f1e 0%,#0d2440 50%,#0a3556 100%);
@@ -3436,7 +3439,7 @@ function updateSkyObjects(wc,windSpd,cloudData){
 }
 
 /* ═══ 수위 & 게이지 ═══ */
-const GAUGE_TOP=.35,GAUGE_BOTTOM=.77;
+const GAUGE_TOP=.40,GAUGE_BOTTOM=.82;
 document.documentElement.style.setProperty('--coastal-gauge-top',GAUGE_TOP*100+'%');
 document.documentElement.style.setProperty('--coastal-gauge-bottom',(100-GAUGE_BOTTOM*100)+'%');
 let _lastPct=40,_isFalling=false;
@@ -3445,11 +3448,8 @@ function setOceanLevel(pct,isFalling,animate=true){
   pct=Math.max(0,Math.min(100,pct));
   const dirChanged=_isFalling!==!!isFalling;_lastPct=pct;_isFalling=isFalling;
   if(dirChanged){const bc=document.getElementById('bubbles');if(bc)bc.innerHTML='';}
-  const vh=window.innerHeight;
-  const tTop=vh*GAUGE_TOP,tBot=vh*GAUGE_BOTTOM,tH=tBot-tTop;
-  const dotY=tBot-(pct/100)*tH;
-  const waterPct=((vh-dotY)/vh)*100;
-  const horizonTop=100-waterPct;
+  const horizonTop=(GAUGE_BOTTOM-(pct/100)*(GAUGE_BOTTOM-GAUGE_TOP))*100;
+  const waterPct=100-horizonTop;
 
   const water=_elOceanWater||(_elOceanWater=$('ocean-water'));
   const horizon=_elHorizon||(_elHorizon=$('horizon'));
@@ -7236,6 +7236,7 @@ function paint(now) {
   waterColor.addColorStop(0,rgba(mix(dim(palette.tint,theme.dim),theme.light,.12),1));
   waterColor.addColorStop(.26,rgba(dim(palette.tint,theme.dim*.89),1));
   const deepWater=rgba(dim(palette.deep,theme.dim),1);
+  waterColor.addColorStop(.86,deepWater);
   waterColor.addColorStop(1,deepWater);
   const pageStyle=document.documentElement.style;
   if(pageStyle.getPropertyValue('--sea-chrome')!==deepWater)pageStyle.setProperty('--sea-chrome',deepWater);

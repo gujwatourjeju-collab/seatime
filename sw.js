@@ -1,4 +1,4 @@
-const CACHE = 'badangttae-v55';
+const CACHE = 'badangttae-v56';
 const API_CACHE = 'badangttae-api-v1';
 const ASSETS = [
   '/seatime/',

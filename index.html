@@ -3021,7 +3021,7 @@ const REGION_WATER={
 };
 
 let coastalCloudCover=null;
-let currentRegion='jeju',currentWeatherCode=0,currentWindSpeed=0,currentMoonrise=null,currentMoonset=null;
+let currentRegion='jeju',currentWeatherCode=0,currentWindSpeed=0,currentWindDirection=null,currentMoonrise=null,currentMoonset=null;
 let currentWeatherDetail=null;
 let currentTideContext={level:0,high:0,low:0,isFalling:false,highTime:'',lowTime:''};
 
@@ -4592,6 +4592,7 @@ async function loadWeather(lat,lng){
       if(ci>=0){cloudData={total:data.hourly.cloud_cover[ci]||0,low:data.hourly.cloud_cover_low?.[ci]||0,mid:data.hourly.cloud_cover_mid?.[ci]||0,high:data.hourly.cloud_cover_high?.[ci]||0};}
     }
     coastalCloudCover=selectedDateOffset===0&&Number.isFinite(cloudData?.total)?cloudData.total:null;
+    currentWindDirection=Number.isFinite(wDir)?wDir:null;
     currentWeatherCode=wCode;if(currentStation)applyTheme(getStation(currentStation)?.region,wCode,wSpeed);updateSkyObjects(wCode,wSpeed,cloudData);checkWeatherAlert(wCode,wSpeed);
     const dir=windDir(wDir);
     // 날씨 상세 저장
@@ -6894,27 +6895,54 @@ function drawSeaLife(region, theme, horizon) {
   }
   ctx.restore();
 }
-function drawWhitecaps(region, horizon, wave, strength) {
-  if(strength===0)return;
-  const groupCount=region==='east'?20:13;
-  for(let i=0;i<groupCount;i++){
-    const speed=12+noise(i+690)*16;
-    const spread=width+46;
-    const x=(noise(i+601)*spread+elapsed*speed)%spread-23;
-    const y=horizon+wave(x)+5+noise(i+658)*(height-horizon)*.38;
-    const size=9+noise(i+612)*24;
-    const life=.3+.7*Math.pow(.5+.5*Math.sin(elapsed*(.7+noise(i+641)) + i),2);
-    const foam=ctx.createLinearGradient(x,y,x+size,y);
-    foam.addColorStop(0,rgba([232,249,251],0));
-    foam.addColorStop(.35,rgba([232,249,251],strength*life*.55));
-    foam.addColorStop(1,rgba([232,249,251],0));
-    ctx.beginPath();ctx.moveTo(x,y+2.5);
-    ctx.quadraticCurveTo(x+size*.5,y-3,x+size,y);
-    ctx.strokeStyle=foam;ctx.lineWidth=1+noise(i+678)*.65;ctx.stroke();
-  }
+function windWaveDirection(degrees){
+  if(!Number.isFinite(degrees))return 1;
+  return Math.sin(degrees*Math.PI/180)>.08?-1:1;
 }
 
+function windSwell(x, phase, strength, span, markerX, direction){
+  const angle=x/span-phase;
+  const group=.72+.28*Math.sin(angle*.47+.8);
+  const shape=Math.sin(angle)+direction*.27*Math.sin(angle*2+.46);
+  const markerMask=markerX>=0? .36+.64*smoothstep(4,65,Math.abs(x-markerX)):1;
+  return strength*markerMask*(group*15*shape+1.7*Math.sin(angle*4.1));
+}
 
+function drawWindCrests(horizon,wave,strength,direction){
+  if(strength<.22)return;
+  const foamColor=[231,250,249];
+  const reach=12+strength*27;
+  ctx.save();
+  ctx.lineCap='round';
+  for(let x=8;x<width-7;x+=5){
+    const crest=sampleSurface(wave,x);
+    if(crest>-3-strength*3||crest>sampleSurface(wave,x-5)||crest>=sampleSurface(wave,x+5))continue;
+    const alpha=strength*smoothstep(4,16,-crest)*.70;
+    if(alpha<.025)continue;
+    const tip=x+direction*reach;
+    const foam=ctx.createLinearGradient(x-direction*4,0,tip,0);
+    foam.addColorStop(0,rgba(foamColor,0));
+    foam.addColorStop(.18,rgba(foamColor,alpha));
+    foam.addColorStop(1,rgba(foamColor,0));
+    ctx.strokeStyle=foam;
+    ctx.lineWidth=.85+strength*1.2;
+    ctx.beginPath();
+    for(let offset=-4;offset<=reach;offset+=3){
+      const px=x+direction*offset;
+      const py=horizon+sampleSurface(wave,px)+1+offset*.075;
+      if(offset===-4)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+    for(let n=0;n<4;n++){
+      const drift=(elapsed*(1.4+n*.24)+noise(n+580))%1;
+      const px=x+direction*(5+drift*reach);
+      const py=horizon+sampleSurface(wave,px)-1-drift*(2+n);
+      ctx.fillStyle=rgba(foamColor,alpha*Math.sin(drift*Math.PI)*.54);
+      ctx.beginPath();ctx.ellipse(px,py,.5+strength*.65,.45,0,0,Math.PI*2);ctx.fill();
+    }
+  }
+  ctx.restore();
+}
 
 const atmosphere={
   day:{sky:['#80aebf','#b9d6d5','#e9e9d0'],sun:[255,239,196],upper:[250,248,230],lower:[112,143,153]},
@@ -7167,7 +7195,7 @@ function drawBubbleBursts(bursts,horizon,wave,theme){
 }
 
 const SURFACE_STEP=4;
-let tidalPhase=0;
+let tidalPhase=0,windWavePhase=0;
 function sampleSurface(wave,x){
   const left=Math.floor(x/SURFACE_STEP)*SURFACE_STEP;
   return wave(left)+(wave(left+SURFACE_STEP)-wave(left))*(x-left)/SURFACE_STEP;
@@ -7221,11 +7249,15 @@ function paint(now) {
     Math.max(1,Math.min(height-1,legacyHorizon.getBoundingClientRect().top-ocean.getBoundingClientRect().top));
   tidalPhase+=dt*(_isFalling?-1:1);
   const phase=tidalPhase;
-  const force=key==='storm'?.8:0;
-  const wave = x => theme.wave * (1 + force*.52) *
-    (Math.sin(x*.037+phase*(1.2+force*.33))*2.55 + Math.sin(x*.077-phase*.87)*.9);
   const sceneBox=canvas.getBoundingClientRect();
   const markerX=sceneBox.width?(ruler.getBoundingClientRect().left-sceneBox.left)*width/sceneBox.width:-1;
+  const wind=welcome?0:Math.max(0,Number(currentWindSpeed)||0);
+  const strength=smoothstep(6.5,15,wind);
+  const direction=windWaveDirection(currentWindDirection);
+  const span=Math.max(24,Math.min(66,width*.082));
+  windWavePhase+=dt*direction*(17+Math.min(22,wind)*2.35)/span;
+  const wave=x=>theme.wave*(Math.sin(x*.037+phase*1.2)*2.55+Math.sin(x*.077-phase*.87)*.9)
+    +windSwell(x,windWavePhase,strength,span,markerX,direction);
   drawSky(tod,condition,lighting,welcome?{progress,horizon}:null);
   ctx.clearRect(0,0,width,height);
   // Fixed shore layers are revealed as the water drops.
@@ -7293,9 +7325,9 @@ function paint(now) {
   }
   const bubbleBursts=!welcome&&moving?drawTidalBubbles(horizon,wave,theme):[];
   if(!welcome&&selection.region!=='east')drawSeaLife(selection.region,theme,horizon);
-  drawWhitecaps(selection.region,horizon,wave,force);
   drawSurfaceHighlights(horizon,wave,theme,lighting);
   ctx.restore();
+  if(moving)drawWindCrests(horizon,wave,strength,direction);
   if(bubbleBursts.length)drawBubbleBursts(bubbleBursts,horizon,wave,theme);
   if(!welcome&&selection.region==='east'&&moving)drawJumpingFish(theme,horizon,wave);
   if(!welcome&&markerX>=0&&markerX<=width){

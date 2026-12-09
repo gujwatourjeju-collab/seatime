@@ -212,7 +212,8 @@ html,body{height:100dvh;overflow:hidden;color:#fff;font-family:'Pretendard Varia
 /* ══════════════════════════════════
    SPLASH — 고급 잠수함 컨셉
 ══════════════════════════════════ */
-#ocean{position:fixed;inset:0;z-index:0;overflow:hidden}
+/* Keep the scene in the page instead of a viewport-fixed edge layer. */
+#ocean{position:absolute;inset:0;z-index:0;overflow:hidden}
 @media(display-mode:standalone){
   #ocean,#coastal-gauge{min-height:100lvh}
 }

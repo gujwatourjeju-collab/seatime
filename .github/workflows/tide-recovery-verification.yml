@@ -1,0 +1,53 @@
+name: Verify tide recovery
+on:
+  push:
+    branches: [codex/tide-recovery-verification]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify real tide API response
+        run: |
+          node <<'JS'
+          const fs=require('node:fs');
+          const key=fs.readFileSync('index.html','utf8').match(/const SUPABASE_KEY\s*=\s*['"](sb_publishable_[\w-]+)['"]/)[1];
+          const api='https://raykkfvchlfsjtlkbpji.supabase.co/functions/v1/get-tide-data';
+          const date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
+          (async()=>{
+            try{
+              const r=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({obsCode:'DT_0004',date,isToday:true}),signal:AbortSignal.timeout(12000)});
+              const d=await r.json().catch(()=>null);
+              const rows=d?.result?.data;
+              const valid=Array.isArray(rows)&&rows.some(t=>!t.isYesterday&&!t.isNextDay&&Number.isFinite(Number(t.level))&&typeof t.time==='string');
+              console.log('TIDE_API',JSON.stringify({status:r.status,date,rows:Array.isArray(rows)?rows.length:0,valid}));
+              if(r.status!==200||!valid)process.exitCode=1;
+            }catch(e){console.log('TIDE_API',JSON.stringify({error:e.name}));process.exitCode=1;}
+          })();
+          JS
+      - name: Verify Gimnyeong on the public production page
+        if: always()
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              const page=await browser.newPage({viewport:{width:430,height:932}});
+              const status=page.locator('#splash-status');
+              await page.goto('https://gujwatourjeju-collab.github.io/seatime/',{waitUntil:'domcontentloaded',timeout:20000});
+              await page.getByRole('button',{name:'관측소 선택',exact:true}).click({timeout:12000});
+              await page.getByRole('searchbox',{name:'관측소 검색'}).fill('김녕');
+              await page.getByRole('button',{name:'김녕 제주',exact:true}).click();
+              await page.locator('#level-big').waitFor({state:'visible',timeout:25000}).catch(()=>{});
+              const v=await page.evaluate(()=>({entry:document.body.dataset.entry,station:document.getElementById('coastal-station')?.textContent?.trim(),level:document.getElementById('level-big')?.textContent?.trim(),notice:document.getElementById('splash-status')?.textContent?.trim()}));
+              console.log('TIDE_UI',JSON.stringify(v));
+              if(v.entry!=='main'||v.station!=='김녕'||!/^\d+(?:\.\d+)?$/.test(v.level||''))process.exitCode=1;
+            }finally{await browser.close();}
+          })().catch(e=>{console.log('TIDE_UI',JSON.stringify({error:e.message.slice(0,200)}));process.exitCode=1;});
+          JS

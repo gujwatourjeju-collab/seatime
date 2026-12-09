@@ -28,7 +28,6 @@
 #header #lunar{color:inherit;opacity:.82;text-shadow:var(--coastal-shadow);font-size:.61rem}
 body.zen-mode #header #lunar{display:none}
 #app:has(#coastal-station:not([hidden])) #hero{flex:0 0 auto!important;min-height:0;margin-top:0!important;padding:clamp(26px,7.5dvh,74px) 18px 0!important;justify-content:flex-start!important}
-body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{padding-top:clamp(14px,3.1dvh,28px)!important}
 #app #hero-inner{transform:none!important}
 #app #hero-glass,#app.zen-mode #hero-glass,body.zen-mode #app #hero-glass{
   transform:none!important;width:78%;padding:0;background:none!important;border:0!important;color:var(--coastal-ink)}
@@ -151,7 +150,6 @@ body.zen-mode #app #tide-panel .coastal-actions{display:none}
 #refresh-btn{background:#0a2b4260;border:1px solid #e1faff58;box-shadow:none;color:#e6f7f8}
 #refresh-btn svg{stroke:currentColor}
 @media(max-width:600px){
- body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{padding-left:6%!important;padding-right:21%!important}
  body:not(.zen-mode) #app #hero-glass{width:100%!important}
  body:not(.zen-mode) #app #tide-panel{padding-left:6%;padding-right:21%}
  #app:not(.coastal-dark) .gauge-title{color:var(--coastal-ink)}
@@ -160,11 +158,12 @@ body.zen-mode #app #tide-panel .coastal-actions{display:none}
 #app #header{height:calc(env(safe-area-inset-top,0px) + 66px);box-sizing:border-box}
 #app #header .hdr-right{position:relative}
 #app #header #lunar{position:absolute;top:100%;right:0;white-space:nowrap}
-body #app:has(#coastal-station:not([hidden])) #hero,
-body:not(.zen-mode) #app:has(#coastal-station:not([hidden])) #hero{
+#app:has(#coastal-station:not([hidden])) #hero{
   padding:clamp(32px,7.1dvh,66px) 18px 0!important;
 }
 body #app #hero-glass,body:not(.zen-mode) #app #hero-glass{width:min(100%,290px)!important;margin-inline:auto}
+/* The legacy station row must not reserve space above the shared level readout. */
+#app #hero-glass>.hero-top-row:has(>#station-pill){display:none}
 body:not(.zen-mode) #app #hero-glass>.hero-top-row:first-child{
   position:absolute;top:-42px;left:50%;transform:translateX(-50%);margin:0!important
 }
@@ -184,9 +183,6 @@ body:not(.zen-mode) #app #tide-panel{
 <title>바당때</title>
 
 
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="바당때">
 <meta name="theme-color" content="#060f1e" id="theme-color-meta">
 
 

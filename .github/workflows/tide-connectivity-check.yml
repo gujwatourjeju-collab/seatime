@@ -1,0 +1,49 @@
+name: Tide connectivity check
+on:
+  push:
+    branches: [codex/tide-connectivity-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check production tide API and browser
+        shell: bash
+        run: |
+          npm install --no-save playwright
+          npx playwright install chromium
+          node <<'JS'
+          const fs = require('node:fs');
+          const { chromium } = require('playwright');
+          const key = fs.readFileSync('index.html', 'utf8').match(/const SUPABASE_KEY\s*=\s*['"](sb_publishable_[\w-]+)['"]/)[1];
+          const origin = 'https://gujwatourjeju-collab.github.io';
+          const api = 'https://raykkfvchlfsjtlkbpji.supabase.co/functions/v1/get-tide-data';
+          const date = new Intl.DateTimeFormat('en-CA', { timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit' }).format(new Date()).replaceAll('-','');
+          const body = { obsCode:'DT_0004',date,isToday:true };
+          (async()=>{
+            const pre = await fetch(api,{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'}});
+            console.log('preflight',pre.status,pre.headers.get('access-control-allow-origin'),pre.headers.get('access-control-allow-headers'));
+            const direct = await fetch(api,{method:'POST',headers:{Origin:origin,Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+            const d = await direct.json().catch(()=>null);
+            console.log('direct',direct.status,'events',d?.result?.data?.length??null);
+            const browser=await chromium.launch({headless:true});
+            try {
+              const page=await browser.newPage();
+              page.on('requestfailed',r=>{ if(r.url()===api)console.log('browser failure',r.failure()?.errorText); });
+              page.on('console',msg=>{if(/CORS policy|Access-Control-Allow/.test(msg.text()))console.log(msg.text().slice(0,400));});
+              await page.goto(origin+'/seatime/',{waitUntil:'domcontentloaded',timeout:25000});
+              const result=await page.evaluate(async ({api,key,body})=>{
+                try{
+                  const r=await fetch(api,{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+                  const d=await r.json().catch(()=>null);
+                  return {status:r.status,events:d?.result?.data?.length??null};
+                }catch(e){return {error:e.message};}
+              },{api,key,body});
+              console.log('browser',JSON.stringify(result));
+              if(result.status!==200||!result.events)process.exitCode=1;
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
+          JS

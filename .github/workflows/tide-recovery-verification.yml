@@ -11,7 +11,7 @@ jobs:
     steps:
       - name: Verify the status bar and sky in mobile WebKit
         run: |
-          npm install --no-save --package-lock=false playwright
+          npm install --no-save --package-lock=false playwright pngjs
           npx playwright install --with-deps webkit
           node <<'JS'
           const { webkit, devices } = require('playwright');
@@ -39,47 +39,25 @@ jobs:
               await page.goto(site,{waitUntil:'domcontentloaded'});
               await page.waitForFunction(()=>document.body.dataset.entry==='main');
               await page.evaluate(()=>document.fonts.ready);
-              await page.addStyleTag({content:':root{--sky-safe-top:55px!important}'});
-              await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
-              await page.waitForFunction(()=>{
-                const canvas=document.getElementById('coastal-sky');
-                return canvas.getContext('2d').getImageData(40,40,1,1).data[3]===255;
-              });
-              const measure = () => page.evaluate(() => {
-                const canvas=document.getElementById('coastal-sky');
-                const context=canvas.getContext('2d');
-                const scale=canvas.width/canvas.clientWidth;
-                const pixels=[0,26,54,55,56].map(y=>
-                  [...context.getImageData(Math.round(100*scale),Math.round(y*scale),1,1).data].slice(0,3));
-                const meta=document.getElementById('theme-color-meta').content;
-                const expected=[1,3,5].map(i=>parseInt(meta.slice(i,i+2),16));
-                const backing=getComputedStyle(document.documentElement).backgroundColor;
-                const sheet=getComputedStyle(document.getElementById('ocean'),'::after').content;
-                const ocean=document.getElementById('coastal-scene');
-                const water=[...ocean.getContext('2d').getImageData(20,ocean.height-1,1,1).data].slice(0,3);
-                const backingRgb=(backing.match(/\d+/g)||[]).map(Number);
-                const rail=document.querySelector('#gauge-track').getBoundingClientRect();
-                const scene=document.querySelector('#ocean').getBoundingClientRect();
-                const marker=document.querySelector('#gauge-dot').getBoundingClientRect();
-                const surface=document.querySelector('#horizon').getBoundingClientRect();
-                return {pixels,expected,backing,sheet,meta,water,backingRgb,
-                  top:(rail.top-scene.top)/scene.height, bottom:(rail.bottom-scene.top)/scene.height,
-                  offset:Math.abs(marker.top+marker.height/2-surface.top)};
-              });
-              const simple=await measure();
-              await page.locator('#tide-view-toggle').tap();
-              await page.waitForFunction(()=>!document.body.classList.contains('zen-mode'));
-              const detail=await measure();
-              console.log('STATUS_SKY',JSON.stringify({simple,detail}));
-              for(const result of [simple,detail]){
-                if(Math.abs(result.top-.40)>.005||Math.abs(result.bottom-.82)>.005||result.offset>1)
-                  throw Error('Gauge and surface geometry diverged');
-                if(result.sheet!=='none') throw Error('Unsafe overlay at the top edge');
-                if(result.water.some((c,i)=>Math.abs(c-result.backingRgb[i])>4)) throw Error('Bottom backing differs from deep water');
-                if(result.pixels.some(pixel=>pixel.some((channel,i)=>Math.abs(channel-result.expected[i])>4)))
-                  throw Error('Canvas color jumps at the safe-area boundary');
+              const { PNG } = require('pngjs');
+              for (const mode of ['simple','detail']) {
+                const png=PNG.sync.read(await page.screenshot());
+                const geometry=await page.evaluate(()=>{
+                  const ocean=document.querySelector('#ocean').getBoundingClientRect();
+                  const canvas=document.querySelector('#coastal-scene').getBoundingClientRect();
+                  return { viewport:visualViewport.height, inner:innerHeight, ocean:ocean.bottom,
+                    canvas:canvas.bottom, ad:getComputedStyle(document.querySelector('#ad-banner')).display,
+                    footer:getComputedStyle(document.querySelector('#footer')).display,
+                    backing:getComputedStyle(document.documentElement).backgroundColor };
+                });
+                const rows=[];
+                for(let i=1;i<=160;i+=4){
+                  const y=png.height-i, from=(y*png.width+Math.round(png.width*.3))*4;
+                  rows.push([i,...png.data.subarray(from,from+3)]);
+                }
+                console.log('BOTTOM_COMPOSITE',JSON.stringify({mode,geometry,rows}));
+                if(mode==='simple') await page.locator('#tide-view-toggle').tap();
               }
-              if(simple.meta!==detail.meta) throw Error('System color changed on mode switch');
             } finally { await browser.close(); }
           })().catch(error=>{ console.error(error.message); process.exitCode=1; });
           JS

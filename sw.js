@@ -1,9 +1,10 @@
-const CACHE = 'badangttae-v49';
+const CACHE = 'badangttae-v50';
 const API_CACHE = 'badangttae-api-v1';
 const ASSETS = [
   '/seatime/',
   '/seatime/index.html',
   '/seatime/manifest.json',
+  '/seatime/tide-backup.json',
   '/seatime/logo.png',
   '/seatime/icon-192.png',
   '/seatime/icon-512.png',

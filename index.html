@@ -4067,15 +4067,73 @@ async function selectStation(name){
 }
 
 /* API */
+let tideSnapshotRequest;
+function getPublicTideSnapshot(){
+  if(!tideSnapshotRequest){
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),4000);
+    tideSnapshotRequest=fetch('tide-backup.json',{signal:controller.signal})
+      .then(response=>{if(!response.ok)throw Error('Forecast backup unavailable');return response.json();})
+      .catch(()=>{tideSnapshotRequest=null;return null;})
+      .finally(()=>clearTimeout(timeout));
+  }
+  return tideSnapshotRequest;
+}
+
+function readSnapshotTides(snapshot,obsCode,date,isToday){
+  const day=String(date);
+  const today=snapshot?.days?.[day]?.[obsCode];
+  if(!Array.isArray(today)||!today.length)return [];
+  const format=(key,events)=>events.map(([time,level,type])=>({
+    time,level,type,date:key,isYesterday:key<day,isNextDay:key>day,backupForecast:true
+  }));
+  const events=format(day,today);
+  if(!isToday)return events;
+  const adjacent=offset=>{
+    const d=new Date(Date.UTC(+day.slice(0,4),+day.slice(4,6)-1,+day.slice(6,8)+offset));
+    return d.toISOString().slice(0,10).replaceAll('-','');
+  };
+  const prev=adjacent(-1),next=adjacent(1);
+  return [
+    ...format(prev,(snapshot.days[prev]?.[obsCode]||[]).slice(-2)),
+    ...events,
+    ...format(next,(snapshot.days[next]?.[obsCode]||[]).slice(0,2))
+  ];
+}
+
 async function getTideData(obsCode,date,isToday=false,extSignal){
+  if(extSignal?.aborted)throw new DOMException('Aborted','AbortError');
+  const ctrl=new AbortController();
+  const abort=()=>ctrl.abort();
+  extSignal?.addEventListener('abort',abort,{once:true});
+  const timeout=setTimeout(abort,8000);
+  let fallbackDelay;
   try{
-    const ctrl=new AbortController();
-    const tid=setTimeout(()=>ctrl.abort(),8000);
-    if(extSignal)extSignal.addEventListener('abort',()=>ctrl.abort());
-    const r=await fetch('https://raykkfvchlfsjtlkbpji.supabase.co/functions/v1/get-tide-data',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${SUPABASE_KEY}`},body:JSON.stringify({obsCode,date,isToday}),signal:ctrl.signal});
-    clearTimeout(tid);
-    const d=await r.json();if(!r.ok)return[];return d?.result?.data||[];
-  }catch(e){if(e.name==='AbortError')throw e;return[];}
+    const live=fetch('https://raykkfvchlfsjtlkbpji.supabase.co/functions/v1/get-tide-data',{
+      method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${SUPABASE_KEY}`},
+      body:JSON.stringify({obsCode,date,isToday}),signal:ctrl.signal
+    }).then(async response=>{
+      if(!response.ok)throw Error('Forecast API unavailable');
+      const rows=(await response.json())?.result?.data;
+      if(!Array.isArray(rows)||!rows.some(row=>!row.isYesterday&&!row.isNextDay))throw Error('No forecast for the requested date');
+      return rows;
+    });
+    const backup=Promise.all([getPublicTideSnapshot(),new Promise(resolve=>{fallbackDelay=setTimeout(resolve,1400);})]).then(([snapshot])=>{
+      if(extSignal?.aborted)throw new DOMException('Aborted','AbortError');
+      const rows=readSnapshotTides(snapshot,obsCode,date,isToday);
+      if(!rows.length)throw Error('No backup for the requested date');
+      return rows;
+    });
+    return await Promise.any([live,backup]);
+  }catch(e){
+    if(extSignal?.aborted)throw new DOMException('Aborted','AbortError');
+    return [];
+  }finally{
+    clearTimeout(timeout);
+    clearTimeout(fallbackDelay);
+    extSignal?.removeEventListener('abort',abort);
+    ctrl.abort();
+  }
 }
 
 function showMiniLoader(){const ml=document.getElementById('mini-loader');ml.style.background=getComputedStyle(document.getElementById('ocean')).background;ml.classList.add('show');}
@@ -4239,6 +4297,8 @@ function renderTide(data,name,isToday,isRealToday){
   // min/max (현재 시각 기준 가장 가까운 간조/만조)
   const nm2=new Date().getHours()*60+new Date().getMinutes();
   const todayTides=data.filter(d=>!d.isCurrent&&!d.isYesterday&&!d.isNextDay&&d.level!==undefined);
+  const levelLabel=document.querySelector('.level-group .level-label');
+  if(levelLabel)levelLabel.textContent=todayTides.some(t=>t.backupForecast)?'예측 수위 · 저장된 예보':'예측 수위';
   // 오늘: 현재 시각을 둘러싼 직전/직후 물때 (게이지 계산용, 자정 근처엔 어제/내일 포함)
   const allTidesForGauge=data.filter(d=>!d.isCurrent&&d.level!==undefined).sort((a,b)=>toMins(a)-toMins(b));
   const prevTG=[...allTidesForGauge].reverse().find(d=>toMins(d)<=nm2);

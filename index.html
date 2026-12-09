@@ -6195,7 +6195,7 @@ const ruler=document.getElementById('coastal-gauge');
 const hero=document.getElementById('hero-inner');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const selection={region:'jeju'};
-let width=0,height=0,last=0,elapsed=0,eastEnteredAt=0,moving=!reduced.matches;
+let width=0,height=0,last=0,elapsed=0,regionEnteredAt=0,moving=!reduced.matches;
 let cloudDrift=0,lastCloudFrame=0;
 function cloudSpeed(wind){return 3+Math.min(22,Math.max(0,Number(wind)||0))*1.65;}
 function schedule(active){setTimeout(()=>requestAnimationFrame(paint),active&&moving?32:220);}
@@ -6364,7 +6364,7 @@ function drawWestLife(theme) {
 }
 function drawJumpingFish(theme, horizon, wave) {
   // The fish clears the same animated surface it lands in.
-  const age=(elapsed-eastEnteredAt)%10;
+  const age=(elapsed-regionEnteredAt)%10;
   const jump=(age-1.4)/1.05;
   const splash=(age-2.45)/.60;
   const start=width*.34,end=width*.55;
@@ -6709,28 +6709,36 @@ function drawCoast(region, theme) {
 
   }
 }
+function swimAcross(phase, margin) {
+  const heading=Math.cos(phase);
+  return {
+    x:width*.5+Math.sin(phase)*(width*.5+margin),
+    facing:heading>=0?1:-1,
+    profile:.30+.70*Math.abs(heading)
+  };
+}
+
 function drawSeaLife(region, theme, horizon) {
   const waterDepth=height-horizon;
-  const ax=f=>width*f;
+  const age=elapsed-regionEnteredAt;
   const color=(rgb,opacity=1)=>rgba(dim(rgb,theme.dim),opacity);
   const scale=Math.max(.7,Math.min(1.22,width/390));
   ctx.save();
   if(region==='jeju'){
-    // A loose damselfish shoal crosses the open water in one direction.
-    const spacing=ax(.20);
-    const swim=elapsed*.31+.34;
-    const center=ax(.52)+Math.sin(swim)*ax(.27);
-    const heading=Math.cos(swim);
-    const facing=heading>=0?1:-1;
-    const turnWidth=.22+.78*Math.abs(heading);
+    // Keep the entire shoal clear of the edge before it turns.
+    const spacing=Math.min(106,width*.24);
+    const swim=age*.245-.68;
+    const route=swimAcross(swim,spacing*.5+34);
+    const depth=.48+Math.sin(swim+.55)*.16;
     for(let i=0;i<7;i++){
-      const sx=center+(noise(720+i)-.5)*spacing+Math.sin(elapsed*.79+i*.92)*4;
-      const sy=horizon+waterDepth*(.39+noise(750+i)*.30)+Math.sin(elapsed*1.13+i)*4;
+      const sx=route.x+(noise(720+i)-.5)*spacing+Math.sin(elapsed*.79+i*.92)*4;
+      if(sx<-24||sx>width+24)continue;
+      const sy=horizon+waterDepth*(depth+(noise(750+i)-.5)*.20)+Math.sin(elapsed*1.13+i)*4;
       const fin=Math.sin(elapsed*(5.7+noise(i+793)*2)+i)*3;
       ctx.save();ctx.translate(sx,sy);
       const fishSize=scale*(.60+noise(790+i)*.49);
       ctx.rotate(Math.sin(elapsed*1.13+i)*.12);
-      ctx.scale(facing*fishSize*turnWidth,fishSize);
+      ctx.scale(route.facing*fishSize*route.profile,fishSize);
       contour([[-7,0],[-15,-4+fin*.45],[-12,0],[-15,4+fin*.45]],color([28,92,97],.77));
       const body=ctx.createLinearGradient(0,-5,0,4);
       body.addColorStop(0,color([50,96,97],.78));
@@ -6748,16 +6756,14 @@ function drawSeaLife(region, theme, horizon) {
     }
   }
   if(region==='west'){
-    const swim=elapsed*.30+.34;
-    const heading=Math.cos(swim);
-    const side=heading>=0?1:-1;
+    const swim=age*.20+2.74;
+    const route=swimAcross(swim,48);
     const pulse=1+Math.sin(elapsed*4.1)*.072;
-    const x=ax(.54+Math.sin(swim)*.26);
-    const y=horizon+waterDepth*.42+Math.sin(elapsed*.91)*4.5;
+    const y=horizon+waterDepth*(.44+.18*Math.sin(swim+.83))+Math.sin(elapsed*.91)*4.5;
     const size=scale*1.02*.60;
-    ctx.save();ctx.translate(x,y);
-    ctx.rotate(Math.sin(elapsed*.91)*.10);
-    ctx.scale(side*size*(.36+.64*Math.abs(heading))*pulse,size/pulse);
+    ctx.save();ctx.translate(route.x,y);
+    ctx.rotate(-Math.cos(swim+.83)*.14+Math.sin(elapsed*.91)*.07);
+    ctx.scale(route.facing*size*route.profile*pulse,size/pulse);
     const skin=ctx.createLinearGradient(0,-12,-2,10);
     skin.addColorStop(0,color([176,149,108],.93));
     skin.addColorStop(.48,color([119,117,97],.96));
@@ -6815,10 +6821,11 @@ function drawSeaLife(region, theme, horizon) {
     const ease=t=>(1-Math.cos(Math.PI*Math.max(0,Math.min(1,t))))*.5;
     const lift=beat<1.22?ease((beat-.32)/.90):1-ease((beat-1.40)/2.64);
     const tuck=beat<1.10?ease((beat-.18)/.62):1-ease((beat-1.16)/1.44);
-    const motion=elapsed*.24;
-    const x=ax(.42+Math.sin(motion)*.16);
-    const y=horizon+waterDepth*.66-lift*Math.min(34,waterDepth*.22);
-    ctx.translate(x,y);ctx.rotate(Math.cos(motion)*.19-.09);
+    // Ease horizontal travel through each mantle pulse while keeping the arms below the surface.
+    const motion=age*.165-.46+lift*.075;
+    const route=swimAcross(motion,54);
+    const y=horizon+waterDepth*(.64+.15*Math.sin(motion-1.1))-lift*Math.min(29,waterDepth*.16);
+    ctx.translate(route.x,y);ctx.rotate(-route.facing*.22+Math.cos(motion-1.1)*.08);
     ctx.scale(scale*1.12*.60,scale*1.12*.60);
     const arms=[
       [-1,6,20], [1,7,22], [-1,10,24], [1,11,25],
@@ -7179,7 +7186,7 @@ function paint(now) {
   ocean.classList.toggle('coastal-active',!!active);
   if(!active){schedule(false);return;}
   const region=!welcome&&palettes[station?.region]?station.region:'jeju';
-  if(region!==selection.region){selection.region=region;eastEnteredAt=elapsed;}
+  if(region!==selection.region){selection.region=region;regionEnteredAt=elapsed;}
   const progress=welcome?openingProgress(now):null;
   const tod=welcome?'day':getTimeOfDay(),condition=welcome?'mostlyclear':getWeatherCat(currentWeatherCode);
   const key=condition==='storm'?'storm':/rain|shower|drizzle/.test(condition)?'rain':tod==='night'||tod==='evening'?'night':condition==='cloudy'?'cloud':tod==='dusk'||tod==='dawn'?'dusk':'clear';

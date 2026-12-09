@@ -9,19 +9,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Verify mode layout in mobile WebKit
+      - name: Verify the status bar and sky in mobile WebKit
         run: |
           npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps webkit
           node <<'JS'
           const { webkit, devices } = require('playwright');
           const { setTimeout: wait } = require('node:timers/promises');
-          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=layout';
+          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=statusbar';
           (async () => {
             let deployed = false;
             for (let attempt=0; attempt<25; attempt++) {
               const html = await fetch(site, {cache:'no-store'}).then(r=>r.text());
-              if (html.includes('The legacy station row must not reserve space')) { deployed=true; break; }
+              if (html.includes('Match the native status bar and page backing')) { deployed=true; break; }
               await wait(4000);
             }
             if (!deployed) throw Error('New layout was not deployed');
@@ -39,31 +39,36 @@ jobs:
               await page.goto(site,{waitUntil:'domcontentloaded'});
               await page.waitForFunction(()=>document.body.dataset.entry==='main');
               await page.evaluate(()=>document.fonts.ready);
-              const measure = () => page.evaluate(() => {
-                const position = id => {
-                  const {x,y,width,height}=document.getElementById(id).getBoundingClientRect();
-                  return {x,y,width,height};
-                };
-                return {
-                  mode:document.body.classList.contains('zen-mode')?'simple':'detail',
-                  number:position('level-big'),unit:position('level-unit'),ocean:position('ocean'),
-                  statusBar:[...document.querySelectorAll('meta[name="apple-mobile-web-app-status-bar-style"]')].map(el=>el.content),
-                  skyColor:document.getElementById('theme-color-meta').content,
-                };
+              await page.addStyleTag({content:':root{--sky-safe-top:55px!important}'});
+              await page.evaluate(()=>window.dispatchEvent(new Event('resize')));
+              await page.waitForFunction(()=>{
+                const canvas=document.getElementById('coastal-sky');
+                return canvas.getContext('2d').getImageData(40,40,1,1).data[3]===255;
               });
-              const initial=await measure();
+              const measure = () => page.evaluate(() => {
+                const canvas=document.getElementById('coastal-sky');
+                const context=canvas.getContext('2d');
+                const scale=canvas.width/canvas.clientWidth;
+                const pixels=[0,26,54,55,56].map(y=>
+                  [...context.getImageData(Math.round(100*scale),Math.round(y*scale),1,1).data].slice(0,3));
+                const meta=document.getElementById('theme-color-meta').content;
+                const expected=[1,3,5].map(i=>parseInt(meta.slice(i,i+2),16));
+                const backing=getComputedStyle(document.documentElement).backgroundColor;
+                const sheet=getComputedStyle(document.getElementById('ocean'),'::after').content;
+                return {pixels,expected,backing,sheet,meta};
+              });
+              const simple=await measure();
               await page.locator('#tide-view-toggle').tap();
               await page.waitForFunction(()=>!document.body.classList.contains('zen-mode'));
               const detail=await measure();
-              console.log('MODE_LAYOUT',JSON.stringify({initial,detail}));
-              if(initial.mode!=='simple'||detail.mode!=='detail') throw Error('Mode transition failed');
-              for (const item of ['number','unit','ocean']) {
-                for (const key of ['x','y','width','height']) {
-                  if (Math.abs(initial[item][key]-detail[item][key])>.5) throw Error(item + ' moved: ' + key);
-                }
+              console.log('STATUS_SKY',JSON.stringify({simple,detail}));
+              for(const result of [simple,detail]){
+                if(result.sheet!=='none') throw Error('Unsafe overlay at the top edge');
+                if(result.backing!=='rgb('+result.expected.join(', ')+')') throw Error('Page backing differs from system tint');
+                if(result.pixels.some(pixel=>pixel.some((channel,i)=>Math.abs(channel-result.expected[i])>4)))
+                  throw Error('Canvas color jumps at the safe-area boundary');
               }
-              if(initial.statusBar.join()!=='black-translucent'||detail.statusBar.join()!=='black-translucent'||initial.skyColor!==detail.skyColor)
-                throw Error('Status bar configuration changed');
+              if(simple.meta!==detail.meta) throw Error('System color changed on mode switch');
             } finally { await browser.close(); }
           })().catch(error=>{ console.error(error.message); process.exitCode=1; });
           JS

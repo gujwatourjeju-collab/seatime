@@ -28,6 +28,26 @@ jobs:
             }catch(e){console.log('TIDE_API',JSON.stringify({error:e.name}));process.exitCode=1;}
           })();
           JS
+      - name: Verify same-origin fallback
+        if: always()
+        run: |
+          node <<'JS'
+          const origin='https://gujwatourjeju-collab.github.io/seatime/';
+          (async()=>{
+            for(let i=0;i<16;i++){
+              try{
+                const r=await fetch(origin+'tide-backup.json',{cache:'no-store',signal:AbortSignal.timeout(7000)});
+                if(r.ok){
+                  const data=await r.json(),rows=data.days?.['20261209']?.DT_0004;
+                  console.log('TIDE_BACKUP',JSON.stringify({status:r.status,rows:rows?.length??0}));
+                  if(rows?.length===4)return;
+                }
+              }catch(e){}
+              await new Promise(r=>setTimeout(r,4000));
+            }
+            throw Error('Backup forecast not reachable');
+          })().catch(e=>{console.log('TIDE_BACKUP',JSON.stringify({error:e.message}));process.exitCode=1;});
+          JS
       - name: Verify Gimnyeong on the public production page
         if: always()
         run: |

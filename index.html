@@ -7033,41 +7033,107 @@ function drawSky(tod,condition,lighting,opening=null){
 
 function tidalBubbleMotion(index,time,falling,waterDepth){
   const seed=4610+index*17;
-  const duration=5.2+noise(seed+2)*5.8;
+  const duration=5.4+noise(seed+2)*5.4;
   const cycle=time/duration+noise(seed+4);
   const fraction=cycle-Math.floor(cycle);
-  const origin=falling ? 5+noise(seed+5)*waterDepth*.17 : 24+noise(seed+5)*waterDepth*.68;
-  const distance=falling ? Math.min(113+noise(seed+9)*92,waterDepth*.72) : origin-1;
-  const travel=falling ? fraction : Math.min(1,fraction/.91);
+  const riseEnd=.944;
+  const size=noise(seed+7);
+  const radius=.66+size*size*3.05;
+  const origin=waterDepth*(falling ? .018+noise(seed+5)*.18 : .21+noise(seed+5)*.64);
+  const travel=Math.min(1,fraction/riseEnd);
+  const distance=falling?waterDepth*(.16+noise(seed+9)*.26):origin;
+  const drift=Math.sin(time*(.94+size*.56)+seed)*(1.3+radius*.76);
+  const sway=Math.sin(time*2.6+seed*.7)*radius*.34;
   return {
-    depth:origin+(falling?1:-1)*distance*travel,
-    opacity:smoothstep(0,.14,fraction)*(falling?1-smoothstep(.58,1,fraction):1-smoothstep(.86,.91,fraction)),
-    pop:!falling&&fraction>=.91?(fraction-.91)/.09:null,
-    x:noise(seed+Math.floor(cycle)*31),radius:1.15+noise(seed+7)*2.45
+    depth:falling?origin+fraction*distance:origin-distance*travel+radius*(1-travel*.85),
+    opacity:smoothstep(0,.12,fraction)*(falling?1-smoothstep(.64,1,fraction):1-smoothstep(riseEnd-.024,riseEnd,fraction)),
+    pop:!falling&&fraction>=riseEnd?(fraction-riseEnd)/(1-riseEnd):null,
+    x:noise(seed+Math.floor(cycle)*31),
+    drift:drift+sway,
+    radius:radius*(falling?1-.18*fraction:.87+.25*travel),
+    stretch:1+Math.sin(time*2.8+seed)*(.04+size*.11),
+    tilt:Math.cos(time*1.38+seed)*.24
   };
 }
+
+function drawBubble(x,y,radius,stretch,tilt,light,dark,alpha){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(tilt);
+  ctx.scale(radius*stretch,radius*(2-stretch));
+  const film=ctx.createRadialGradient(-.18,-.30,.04,0,0,1);
+  film.addColorStop(0,rgba(light,0));
+  film.addColorStop(.64,rgba(light,alpha*.025));
+  film.addColorStop(.85,rgba(dark,alpha*.42));
+  film.addColorStop(1,rgba(light,alpha*.18));
+  ctx.beginPath();
+  ctx.arc(0,0,1,0,Math.PI*2);
+  ctx.fillStyle=film;
+  ctx.fill();
+
+  // The curved highlight and weaker opposite reflection leave the center transparent.
+  ctx.lineCap='round';
+  ctx.lineWidth=.18;
+  ctx.beginPath();
+  ctx.ellipse(-.02,0,.79,.80,0,-2.82,-1.44);
+  ctx.strokeStyle=rgba(light,alpha*.82);
+  ctx.stroke();
+  if(radius>1.35){
+    ctx.beginPath();
+    ctx.ellipse(0,.02,.79,.80,0,.32,1.42);
+    ctx.strokeStyle=rgba(light,alpha*.28);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawTidalBubbles(horizon,wave,theme){
   const falling=!!_isFalling,waterDepth=height-horizon;
-  const pale=mix([196,235,237],theme.light,.32);
-  const count=Math.min(13,Math.max(6,Math.round(width/50)));
-  ctx.save();
+  const light=mix([210,241,239],theme.light,.37);
+  const dark=dim(mix([12,54,66],theme.light,.09),.78);
+  const count=Math.min(19,Math.max(8,Math.round(width/39)));
+  const bursts=[];
   for(let index=0;index<count;index++){
-    const particle=tidalBubbleMotion(index,elapsed,falling,waterDepth);
-    const x=9+particle.x*(width-18)+Math.sin(elapsed*1.14+index*2)*3.2;
-    const surface=horizon+wave(x);
-    const y=surface+particle.depth;
-    const radius=particle.radius;
-    const alpha=particle.opacity*(.37+theme.dim*.12)*(1-.55*particle.depth/Math.max(1,waterDepth));
-    if(particle.pop!==null){
-      const p=particle.pop;
-      ctx.beginPath();ctx.ellipse(x,surface+1.65,1+radius*(.82+p*1.35),.52+p*.85,0,0,Math.PI*2);
-      ctx.strokeStyle=rgba(pale,.43*(1-p));ctx.lineWidth=.72;ctx.stroke();
-    }else if(y+radius<height){
-      ctx.beginPath();ctx.ellipse(x,y,radius*.86,radius,0,0,Math.PI*2);
-      ctx.fillStyle=rgba(pale,alpha*.13);ctx.fill();
-      ctx.strokeStyle=rgba(pale,alpha*.58);ctx.lineWidth=.65;ctx.stroke();
-      ctx.beginPath();ctx.arc(x-radius*.24,y-radius*.31,.55,0,Math.PI*2);
-      ctx.fillStyle=rgba(pale,alpha);ctx.fill();
+    const p=tidalBubbleMotion(index,elapsed,falling,waterDepth);
+    const x=12+p.x*Math.max(0,width-24)+p.drift;
+    const surface=horizon+sampleSurface(wave,x);
+    const y=surface+p.depth;
+    const exposure=.26+theme.dim*.43+theme.sunlight*.13;
+    if(p.pop!==null){
+      if(p.radius>=1.55)bursts.push({x,p:p.pop,radius:p.radius});
+      continue;
+    }
+    if(p.opacity<=0||y+p.radius>=height)continue;
+    const alpha=p.opacity*exposure*(1-.56*p.depth/Math.max(1,waterDepth));
+    drawBubble(x,y,p.radius,p.stretch,p.tilt,light,dark,alpha);
+    if(index%3===0&&p.radius>1.6&&y+12<height){
+      const offset=5+Math.sin(elapsed*1.9+index)*2;
+      drawBubble(x+offset,y+(falling?-6:6),p.radius*.38,1,0,light,dark,alpha*.62);
+    }
+  }
+  return bursts;
+}
+
+function drawBubbleBursts(bursts,horizon,wave,theme){
+  const light=mix([210,241,239],theme.light,.37);
+  ctx.save();
+  ctx.lineCap='round';
+  for(const {x,p,radius} of bursts){
+    const y=horizon+sampleSurface(wave,x);
+    const spread=radius*(.70+p*2.16);
+    const alpha=(1-p)**2*(.23+theme.dim*.22);
+    ctx.beginPath();
+    ctx.ellipse(x,y+.8,spread,.56+p*.95,0,.02,Math.PI*.87);
+    ctx.lineWidth=.68;
+    ctx.strokeStyle=rgba(light,alpha);
+    ctx.stroke();
+    for(const side of [-1,1]){
+      const dx=side*radius*(.43+p*1.35);
+      const lift=radius*1.28*4*p*(1-p);
+      ctx.beginPath();
+      ctx.ellipse(x+dx,y-lift-.20,Math.max(.17,.39*(1-p)),Math.max(.2,.61*(1-p)),side*.35,0,Math.PI*2);
+      ctx.fillStyle=rgba(light,alpha*.85);
+      ctx.fill();
     }
   }
   ctx.restore();
@@ -7195,11 +7261,12 @@ function paint(now) {
       x+length*.55,y+1.9+Math.cos(phase+i)*1.8,x+length,y-.6);
     ctx.lineWidth=.58+depth*.90;ctx.strokeStyle=glint;ctx.stroke();
   }
-  if(!welcome&&moving)drawTidalBubbles(horizon,wave,theme);
+  const bubbleBursts=!welcome&&moving?drawTidalBubbles(horizon,wave,theme):[];
   if(!welcome&&selection.region!=='east')drawSeaLife(selection.region,theme,horizon);
   drawWhitecaps(selection.region,horizon,wave,force);
   drawSurfaceHighlights(horizon,wave,theme,lighting);
   ctx.restore();
+  if(bubbleBursts.length)drawBubbleBursts(bubbleBursts,horizon,wave,theme);
   if(!welcome&&selection.region==='east'&&moving)drawJumpingFish(theme,horizon,wave);
   if(!welcome&&markerX>=0&&markerX<=width){
     const y=horizon+sampleSurface(wave,markerX);

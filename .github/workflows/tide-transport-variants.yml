@@ -1,0 +1,36 @@
+name: Tide transport variants
+on:
+  push:
+    branches: [codex/tide-connectivity-check]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check request headers and response
+        run: |
+          node <<'JS'
+          const fs=require('node:fs');
+          const key=fs.readFileSync('index.html','utf8').match(/const SUPABASE_KEY\s*=\s*['"](sb_publishable_[\w-]+)['"]/)[1];
+          const endpoint='https://raykkfvchlfsjtlkbpji.supabase.co/functions/v1/get-tide-data';
+          const origin='https://gujwatourjeju-collab.github.io';
+          const date=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).replaceAll('-','');
+          const payload=JSON.stringify({obsCode:'DT_0004',date,isToday:true});
+          const signal=()=>AbortSignal.timeout(12000);
+          (async()=>{
+            await Promise.all([
+              ['preflight', async()=> {
+                const r=await fetch(endpoint,{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'},signal:signal()});
+                console.log('probe preflight',r.status,r.headers.get('access-control-allow-origin'),r.headers.get('access-control-allow-headers'),(await r.text()).length);
+              }],
+              ...Object.entries({bearer:{Authorization:'Bearer '+key},apikey:{apikey:key},public:{}}).map(([name,headers])=>[name,async()=>{
+                const r=await fetch(endpoint,{method:'POST',headers:{Origin:origin,'Content-Type':'application/json',...headers},body:payload,signal:signal()});
+                const d=await r.json().catch(()=>null);
+                console.log('probe',name,r.status,'events',d?.result?.data?.length??null);
+              }])
+            ].map(async ([name,fn])=>{try{await fn()}catch(e){console.log('probe',name,e.name,e.cause?.code||e.message);}}));
+          })();
+          JS

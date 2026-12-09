@@ -16,12 +16,12 @@ jobs:
           node <<'JS'
           const { webkit, devices } = require('playwright');
           const { setTimeout: wait } = require('node:timers/promises');
-          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=lower-gauge';
+          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=page-sea';
           (async () => {
             let deployed = false;
             for (let attempt=0; attempt<25; attempt++) {
               const html = await fetch(site, {cache:'no-store'}).then(r=>r.text());
-              if (html.includes('GAUGE_TOP=.40,GAUGE_BOTTOM=.82')) { deployed=true; break; }
+              if (html.includes('Keep the scene in the page instead of a viewport-fixed edge layer')) { deployed=true; break; }
               await wait(4000);
             }
             if (!deployed) throw Error('New layout was not deployed');
@@ -46,7 +46,7 @@ jobs:
                   const ocean=document.querySelector('#ocean').getBoundingClientRect();
                   const canvas=document.querySelector('#coastal-scene').getBoundingClientRect();
                   return { viewport:visualViewport.height, inner:innerHeight, ocean:ocean.bottom,
-                    canvas:canvas.bottom, ad:getComputedStyle(document.querySelector('#ad-banner')).display,
+                    canvas:canvas.bottom, positioning:getComputedStyle(document.querySelector('#ocean')).position, ad:getComputedStyle(document.querySelector('#ad-banner')).display,
                     footer:getComputedStyle(document.querySelector('#footer')).display,
                     backing:getComputedStyle(document.documentElement).backgroundColor };
                 });
@@ -55,7 +55,13 @@ jobs:
                   const y=png.height-i, from=(y*png.width+Math.round(png.width*.3))*4;
                   rows.push([i,...png.data.subarray(from,from+3)]);
                 }
-                console.log('BOTTOM_COMPOSITE',JSON.stringify({mode,geometry,rows}));
+                console.log('BOTTOM_COMPOSITE',JSON.stringify({mode,geometry,rows:rows.filter((_,i)=>i%5===0)}));
+                if(geometry.positioning!=='absolute'||Math.abs(geometry.canvas-geometry.viewport)>1)
+                  throw Error('Scene does not cover the whole page viewport');
+                for(let i=1;i<rows.length;i++){
+                  const delta=Math.max(...rows[i].slice(1).map((c,j)=>Math.abs(c-rows[i-1][j+1])));
+                  if(delta>7) throw Error('Unexpected color discontinuity near the bottom');
+                }
                 if(mode==='simple') await page.locator('#tide-view-toggle').tap();
               }
             } finally { await browser.close(); }

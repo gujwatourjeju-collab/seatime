@@ -16,12 +16,12 @@ jobs:
           node <<'JS'
           const { webkit, devices } = require('playwright');
           const { setTimeout: wait } = require('node:timers/promises');
-          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=page-sea';
+          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=sea-edge';
           (async () => {
             let deployed = false;
             for (let attempt=0; attempt<25; attempt++) {
               const html = await fetch(site, {cache:'no-store'}).then(r=>r.text());
-              if (html.includes('Keep the scene in the page instead of a viewport-fixed edge layer')) { deployed=true; break; }
+              if (html.includes('#ocean.coastal-active::after')) { deployed=true; break; }
               await wait(4000);
             }
             if (!deployed) throw Error('New layout was not deployed');
@@ -58,6 +58,8 @@ jobs:
                   rows.push([i,...png.data.subarray(from,from+3)]);
                 }
                 console.log('BOTTOM_COMPOSITE',JSON.stringify({mode,geometry,png:[png.width,png.height],rows:rows.slice(0,10)}));
+                const expected=geometry.canvasBottom.slice(0,3);
+                if(rows[0].slice(1).some((value,i)=>Math.abs(value-expected[i])>3)) throw Error('Composited bottom does not match canvas');
                 if(geometry.positioning!=='absolute'||Math.abs(geometry.canvas-geometry.viewport)>1)
                   throw Error('Scene does not cover the whole page viewport');
 

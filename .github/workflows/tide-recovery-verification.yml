@@ -33,6 +33,7 @@ jobs:
               await page.addInitScript(()=>{
                 localStorage.setItem('lastStation','김녕');
                 localStorage.setItem('coachSeen','1');
+                localStorage.setItem('fontPicked','1');
                 localStorage.setItem('zenMode','true');
               });
               await page.goto(site,{waitUntil:'domcontentloaded'});

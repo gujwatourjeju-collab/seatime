@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Check deployed tide animation
+      - name: Check deployed underwater swimming
         run: |
           npm install --no-save --package-lock=false playwright
           npx playwright install chromium
@@ -20,8 +20,8 @@ jobs:
           (async () => {
             let current = false;
             for (let attempt = 0; attempt < 25; attempt++) {
-              const html = await fetch(site + '?verify=bubbles', { cache: 'no-store' }).then(r => r.text());
-              if (html.includes('function drawBubbleBursts(')) { current = true; break; }
+              const html = await fetch(site + '?verify=swimming', { cache: 'no-store' }).then(r => r.text());
+              if (html.includes('function swimAcross(')) { current = true; break; }
               await wait(4000);
             }
             if (!current) throw Error('New scene is not deployed');
@@ -33,36 +33,30 @@ jobs:
               await page.addInitScript(() => {
                 localStorage.setItem('lastStation', '김녕');
                 localStorage.setItem('coachSeen', '1');
-                window.bubbleFrames = { film: 0, pop: 0 };
+                window.shoal = { left: false, right: false, inside: false };
                 const proto = CanvasRenderingContext2D.prototype;
-                const gradient = proto.createRadialGradient;
-                const ellipse = proto.ellipse;
-                proto.createRadialGradient = function (...args) {
-                  if (this.canvas.id === 'coastal-scene' && args[0] === -.18 && args[2] === .04)
-                    window.bubbleFrames.film++;
+                const translate = proto.translate;
+                const gradient = proto.createLinearGradient;
+                proto.translate = function (x, y) {
+                  if (this.canvas.id === 'coastal-scene') this.swimX = x;
+                  return translate.call(this, x, y);
+                };
+                proto.createLinearGradient = function (...args) {
+                  if (this.canvas.id === 'coastal-scene' &&
+                      args[0] === 0 && args[1] === -5 && args[2] === 0 && args[3] === 4) {
+                    const x = this.swimX;
+                    if (x < 0) window.shoal.left = true;
+                    if (x > this.canvas.clientWidth) window.shoal.right = true;
+                    if (x > 30 && x < this.canvas.clientWidth - 30) window.shoal.inside = true;
+                  }
                   return gradient.apply(this, args);
                 };
-                proto.ellipse = function (...args) {
-                  if (this.canvas.id === 'coastal-scene' && args[5] === .02 && args[6] === Math.PI * .87)
-                    window.bubbleFrames.pop++;
-                  return ellipse.apply(this, args);
-                };
               });
-              await page.goto(site + '?verify=bubbles', { waitUntil: 'domcontentloaded' });
+              await page.goto(site + '?verify=swimming', { waitUntil: 'domcontentloaded' });
               await page.waitForFunction(() => document.body.dataset.entry === 'main');
-              await page.evaluate(() => { _isFalling = false; window.bubbleFrames = { film: 0, pop: 0 }; });
-              await page.waitForFunction(() => window.bubbleFrames.film > 20 && window.bubbleFrames.pop > 0,
-                null, { timeout: 16000 });
-              const rising = await page.evaluate(() => {
-                const result = window.bubbleFrames;
-                _isFalling = true;
-                window.bubbleFrames = { film: 0, pop: 0 };
-                return result;
-              });
-              await page.waitForFunction(() => window.bubbleFrames.film > 20);
-              const falling = await page.evaluate(() => window.bubbleFrames);
-              if (falling.pop !== 0) throw Error('Unexpected surface pops during ebb');
-              console.log('BUBBLE_RENDER', JSON.stringify({ rising, falling }));
+              await page.waitForFunction(() => window.shoal.inside && window.shoal.left && window.shoal.right,
+                null, { timeout: 42000 });
+              console.log('SWIM_RENDER', JSON.stringify(await page.evaluate(() => window.shoal)));
             } finally {
               await browser.close();
             }

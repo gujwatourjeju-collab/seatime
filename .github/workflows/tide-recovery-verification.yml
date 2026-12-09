@@ -9,59 +9,60 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Check deployed underwater swimming
+      - name: Verify mode layout in mobile WebKit
         run: |
           npm install --no-save --package-lock=false playwright
-          npx playwright install chromium
+          npx playwright install --with-deps webkit
           node <<'JS'
-          const { chromium } = require('playwright');
+          const { webkit, devices } = require('playwright');
           const { setTimeout: wait } = require('node:timers/promises');
-          const site = 'https://gujwatourjeju-collab.github.io/seatime/';
+          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=layout';
           (async () => {
-            let current = false;
-            for (let attempt = 0; attempt < 25; attempt++) {
-              const html = await fetch(site + '?verify=swimming', { cache: 'no-store' }).then(r => r.text());
-              if (html.includes('function swimAcross(')) { current = true; break; }
+            let deployed = false;
+            for (let attempt=0; attempt<25; attempt++) {
+              const html = await fetch(site, {cache:'no-store'}).then(r=>r.text());
+              if (html.includes('The legacy station row must not reserve space')) { deployed=true; break; }
               await wait(4000);
             }
-            if (!current) throw Error('New scene is not deployed');
-            const browser = await chromium.launch();
+            if (!deployed) throw Error('New layout was not deployed');
+            const browser = await webkit.launch();
             try {
               const page = await browser.newPage({
-                viewport: { width: 430, height: 932 }, timezoneId: 'Asia/Seoul', reducedMotion: 'no-preference',
+                ...devices['iPhone 15'], timezoneId:'Asia/Seoul', reducedMotion:'reduce',
               });
-              await page.addInitScript(() => {
-                localStorage.setItem('lastStation', '김녕');
-                localStorage.setItem('coachSeen', '1');
-                window.shoal = { left: false, right: false, inside: false };
-                const proto = CanvasRenderingContext2D.prototype;
-                const translate = proto.translate;
-                const gradient = proto.createLinearGradient;
-                proto.translate = function (x, y) {
-                  if (this.canvas.id === 'coastal-scene') this.swimX = x;
-                  return translate.call(this, x, y);
+              await page.addInitScript(()=>{
+                localStorage.setItem('lastStation','김녕');
+                localStorage.setItem('coachSeen','1');
+                localStorage.setItem('zenMode','true');
+              });
+              await page.goto(site,{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>document.body.dataset.entry==='main');
+              await page.evaluate(()=>document.fonts.ready);
+              const measure = () => page.evaluate(() => {
+                const position = id => {
+                  const {x,y,width,height}=document.getElementById(id).getBoundingClientRect();
+                  return {x,y,width,height};
                 };
-                proto.createLinearGradient = function (...args) {
-                  if (this.canvas.id === 'coastal-scene' &&
-                      args[0] === 0 && args[1] === -5 && args[2] === 0 && args[3] === 4) {
-                    const x = this.swimX;
-                    if (x < 0) window.shoal.left = true;
-                    if (x > this.canvas.clientWidth) window.shoal.right = true;
-                    if (x > 30 && x < this.canvas.clientWidth - 30) window.shoal.inside = true;
-                  }
-                  return gradient.apply(this, args);
+                return {
+                  mode:document.body.classList.contains('zen-mode')?'simple':'detail',
+                  number:position('level-big'),unit:position('level-unit'),ocean:position('ocean'),
+                  statusBar:[...document.querySelectorAll('meta[name="apple-mobile-web-app-status-bar-style"]')].map(el=>el.content),
+                  skyColor:document.getElementById('theme-color-meta').content,
                 };
               });
-              await page.goto(site + '?verify=swimming', { waitUntil: 'domcontentloaded' });
-              await page.waitForFunction(() => document.body.dataset.entry === 'main');
-              await page.waitForFunction(() => window.shoal.inside && window.shoal.left && window.shoal.right,
-                null, { timeout: 42000 });
-              console.log('SWIM_RENDER', JSON.stringify(await page.evaluate(() => window.shoal)));
-            } finally {
-              await browser.close();
-            }
-          })().catch(error => {
-            console.error(error.message);
-            process.exitCode = 1;
-          });
+              const initial=await measure();
+              await page.locator('#tide-view-toggle').tap();
+              await page.waitForFunction(()=>!document.body.classList.contains('zen-mode'));
+              const detail=await measure();
+              console.log('MODE_LAYOUT',JSON.stringify({initial,detail}));
+              if(initial.mode!=='simple'||detail.mode!=='detail') throw Error('Mode transition failed');
+              for (const item of ['number','unit','ocean']) {
+                for (const key of ['x','y','width','height']) {
+                  if (Math.abs(initial[item][key]-detail[item][key])>.5) throw Error(item + ' moved: ' + key);
+                }
+              }
+              if(initial.statusBar.join()!=='black-translucent'||detail.statusBar.join()!=='black-translucent'||initial.skyColor!==detail.skyColor)
+                throw Error('Status bar configuration changed');
+            } finally { await browser.close(); }
+          })().catch(error=>{ console.error(error.message); process.exitCode=1; });
           JS

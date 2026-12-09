@@ -16,12 +16,12 @@ jobs:
           node <<'JS'
           const { webkit, devices } = require('playwright');
           const { setTimeout: wait } = require('node:timers/promises');
-          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=statusbar';
+          const site = 'https://gujwatourjeju-collab.github.io/seatime/?verify=edges';
           (async () => {
             let deployed = false;
             for (let attempt=0; attempt<25; attempt++) {
               const html = await fetch(site, {cache:'no-store'}).then(r=>r.text());
-              if (html.includes('Match the native status bar and page backing')) { deployed=true; break; }
+              if (html.includes('--sea-chrome')) { deployed=true; break; }
               await wait(4000);
             }
             if (!deployed) throw Error('New layout was not deployed');
@@ -55,7 +55,10 @@ jobs:
                 const expected=[1,3,5].map(i=>parseInt(meta.slice(i,i+2),16));
                 const backing=getComputedStyle(document.documentElement).backgroundColor;
                 const sheet=getComputedStyle(document.getElementById('ocean'),'::after').content;
-                return {pixels,expected,backing,sheet,meta};
+                const ocean=document.getElementById('coastal-scene');
+                const water=[...ocean.getContext('2d').getImageData(20,ocean.height-1,1,1).data].slice(0,3);
+                const backingRgb=(backing.match(/\d+/g)||[]).map(Number);
+                return {pixels,expected,backing,sheet,meta,water,backingRgb};
               });
               const simple=await measure();
               await page.locator('#tide-view-toggle').tap();
@@ -64,7 +67,7 @@ jobs:
               console.log('STATUS_SKY',JSON.stringify({simple,detail}));
               for(const result of [simple,detail]){
                 if(result.sheet!=='none') throw Error('Unsafe overlay at the top edge');
-                if(result.backing!=='rgb('+result.expected.join(', ')+')') throw Error('Page backing differs from system tint');
+                if(result.water.some((c,i)=>Math.abs(c-result.backingRgb[i])>4)) throw Error('Bottom backing differs from deep water');
                 if(result.pixels.some(pixel=>pixel.some((channel,i)=>Math.abs(channel-result.expected[i])>4)))
                   throw Error('Canvas color jumps at the safe-area boundary');
               }

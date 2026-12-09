@@ -1696,7 +1696,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
   overflow:auto;overscroll-behavior:contain;border-radius:27px 27px 0 0;
   border:1px solid #b0dbdc35;border-bottom:0;
   background:radial-gradient(ellipse at 12% 2%,#24505a 0%,transparent 68%),#102d3b;
-  box-shadow:0 -18px 65px #071b326e;padding-bottom:max(13px,env(safe-area-inset-bottom));
+  padding-bottom:max(13px,env(safe-area-inset-bottom));
   scrollbar-width:thin;scrollbar-color:#477078 transparent;
 }
 .station-sheet-header{display:flex;justify-content:space-between;align-items:center;margin:0 var(--sheet-gutter);padding:17px 0 13px}
@@ -1735,6 +1735,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 #sheet .region-caption{display:grid;gap:4px;white-space:nowrap}
 #sheet .region-label{font-size:16px;font-weight:780;line-height:1;color:#f1fbfc}
 #sheet .region-count{font-size:11px;line-height:1;color:#bad6df;margin:0}
+#sheet.open{box-shadow:0 -18px 65px #071b326e}
 #sheet .region-scene{position:absolute;z-index:-1;bottom:0;right:-2px;width:58%;max-width:97px;opacity:.72;pointer-events:none}
 #sheet .region-chevron{position:absolute;right:10px;top:6px;color:var(--coast);font-size:17px}
 #sheet .station-grid{gap:7px}

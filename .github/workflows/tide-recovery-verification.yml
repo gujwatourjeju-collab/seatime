@@ -1,4 +1,4 @@
-name: Verify sky and sea edges
+name: Verify header stability during mode switches
 on:
   push:
     branches: [codex/tide-recovery-verification]
@@ -15,38 +15,53 @@ jobs:
           node <<'JS'
           const {webkit,devices}=require('playwright');
           const assert=require('node:assert/strict');
-          const url='https://gujwatourjeju-collab.github.io/seatime/?verify=viewport-edges';
+          const url='https://gujwatourjeju-collab.github.io/seatime/?verify=stable-header';
           (async()=>{
             let ready=false;
-            for(let i=0;i<26;i++){
+            for(let i=0;i<24;i++){
               const s=await fetch(url,{cache:'no-store'}).then(r=>r.text());
-              if(s.includes('Math.pow(1-depth,1.5)')&&!s.includes('black-translucent')){ready=true;break;}
+              if(s.includes('Keep shared header and readout visible')){ready=true;break;}
               await new Promise(r=>setTimeout(r,4000));
             }
             assert(ready);
             const browser=await webkit.launch();
             try{
-              const page=await browser.newPage({...devices['iPhone 15'],timezoneId:'Asia/Seoul',reducedMotion:'reduce'});
-              await page.addInitScript(()=>{
+              const p=await browser.newPage({...devices['iPhone 15'],timezoneId:'Asia/Seoul',reducedMotion:'reduce'});
+              await p.addInitScript(()=>{
                 localStorage.setItem('lastStation','성산포');
                 localStorage.setItem('fontPicked','1');
                 localStorage.setItem('coachSeen','1');
+                localStorage.setItem('zenMode','true');
               });
-              await page.goto(url,{waitUntil:'domcontentloaded'});
-              await page.waitForFunction(()=>document.body.dataset.entry==='main'&&document.documentElement.style.getPropertyValue('--page-sea'));
-              const v=await page.evaluate(()=>{
-                const root=getComputedStyle(document.documentElement);
-                const v=document.querySelector('#coastal-scene'),ctx=v.getContext('2d');
-                const colors=[2,12,22].map(offset=>[...ctx.getImageData(20,v.height-offset,1,1).data].slice(0,3));
-                return {legacy:!!document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]'),
-                  backing:root.backgroundColor,gradient:root.backgroundImage,
-                  tint:document.querySelector('meta[name="theme-color"]').content,colors};
+              await p.goto(url,{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>document.body.dataset.entry==='main'&&document.querySelector('#hdr-wx').classList.contains('show'));
+              const read=()=>p.evaluate(()=>{
+                const visible=id=>getComputedStyle(document.querySelector(id)).visibility;
+                const header=document.querySelector('#header'),r=header.getBoundingClientRect();
+                const c=document.querySelector('#coastal-sky'),ctx=c.getContext('2d');
+                return {simple:document.body.classList.contains('zen-mode'),app:visible('#app'),header:visible('#header'),
+                  tide:visible('#tide-panel'),current:visible('#ci-flip-wrap'),graph:getComputedStyle(document.querySelector('#ci-graph-overlay')).display,
+                  box:[r.x,r.y,r.width,r.height],tint:document.querySelector('meta[name="theme-color"]').content,
+                  pixels:[8,24,48].map(y=>[...ctx.getImageData(Math.round(c.width*.5),y,1,1).data])};
               });
-              const base=v.backing.match(/\d+/g).map(Number);
-              assert(!v.legacy&&v.gradient.includes('linear-gradient')&&v.tint.startsWith('rgba'));
-              assert(v.colors[0].every((x,i)=>Math.abs(x-base[i])<=3));
-              assert(v.colors[2][1]-v.colors[0][1]<12);
-              console.log('EDGE_CHECK',JSON.stringify(v));
+              const before=await read();
+              await p.locator('#tide-view-toggle').tap();
+              const detail=await read();
+              await p.locator('#tide-view-toggle').tap();
+              await p.waitForTimeout(350);
+              const after=await read();
+              assert(before.simple&&!detail.simple&&after.simple);
+              for(const state of [before,detail,after]){
+                assert.equal(state.app,'visible');
+                assert.equal(state.header,'visible');
+                assert.equal(state.graph,'none');
+                assert.deepEqual(state.box,before.box);
+              }
+              assert.equal(before.tide,'hidden');assert.equal(detail.tide,'visible');assert.equal(after.tide,'hidden');
+              assert.equal(before.current,'hidden');assert.equal(detail.current,'visible');assert.equal(after.current,'hidden');
+              assert.equal(before.tint,after.tint);
+              assert.deepEqual(before.pixels,after.pixels);
+              console.log('MODE_HEADER',JSON.stringify({before,detail,after}));
             }finally{await browser.close();}
-          })().catch(e=>{console.error(e);process.exitCode=1;});
+          })().catch(e=>{console.error(e.message);process.exitCode=1;});
           JS

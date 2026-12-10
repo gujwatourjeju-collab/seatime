@@ -148,6 +148,7 @@ body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
 #app #tide-panel .coastal-actions button{min-height:40px;margin:0;padding:0 2px;align-self:auto;
   color:var(--coastal-ink);text-shadow:var(--coastal-shadow);background:none;border:0;font-size:.72rem;font-weight:650}
 body.zen-mode #app #tide-panel .coastal-actions{display:none}
+body.zen-mode #app #tide-panel .tide-alarm-btn{display:none;transition:none}
 #app #footer{display:none}
 #app #tide-list{padding-bottom:0}
 #app #hero-glass #tide-badge{letter-spacing:0}
@@ -773,7 +774,7 @@ body.zen-mode #zen-next-tide{display:block}
   font-size:.45rem;background:rgba(255,255,255,.06);color:rgba(255,255,255,.28);
   padding:1px 5px;border-radius:4px;font-weight:700;margin-left:4px;vertical-align:middle;
 }
-.tide-alarm-btn{background:none;border:none;font-size:.75rem;cursor:pointer;padding:2px 4px;border-radius:6px;opacity:.35;transition:all .2s;vertical-align:middle;margin-left:4px}
+.tide-alarm-btn{background:none;border:none;font-size:.75rem;cursor:pointer;padding:2px 4px;border-radius:6px;opacity:.35;transition:opacity .2s,color .2s,transform .2s;vertical-align:middle;margin-left:4px}
 .tide-alarm-btn.active{opacity:1;color:#00e5c3}
 .tide-alarm-btn:active{transform:scale(.9)}
 

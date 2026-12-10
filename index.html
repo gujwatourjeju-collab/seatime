@@ -2,7 +2,6 @@
 <html lang="ko">
 <head>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="바당때">
 
 <link rel="manifest" href="manifest.json">
@@ -212,8 +211,11 @@ body:not(.zen-mode) #app #tide-panel{
   --ad-h:0px;
 }
 
-html{background-color:var(--page-sea,var(--page-sky,#060f1e))}
-body{background-color:var(--page-sea,var(--page-sky,#060f1e))}
+html{
+  background-color:var(--page-sea,var(--page-sky,#060f1e));
+  background-image:linear-gradient(var(--page-sky,#060f1e) 14%,var(--page-sea,var(--page-sky,#060f1e)) 92%);
+  background-attachment:fixed;
+}
 html,body{height:100dvh;overflow:hidden;color:#fff;font-family:'Pretendard Variable','Pretendard','Noto Sans KR',sans-serif}
 
 /* ══════════════════════════════════
@@ -7320,9 +7322,14 @@ function paint(now) {
   ctx.lineTo(width,height); ctx.lineTo(0,height); ctx.closePath(); ctx.clip();
   const waterColor=ctx.createLinearGradient(0,horizon,0,height);
   waterColor.addColorStop(0,rgba(mix(dim(palette.tint,theme.dim),theme.light,.12),1));
-  waterColor.addColorStop(.26,rgba(dim(palette.tint,theme.dim*.89),1));
-  const waterBottom=rgba(dim(palette.deep,theme.dim),1);
-  waterColor.addColorStop(1,waterBottom);
+  const waterMid=dim(palette.tint,theme.dim*.89);
+  const waterDeep=dim(palette.deep,theme.dim);
+  waterColor.addColorStop(.26,rgba(waterMid,1));
+  for(const stop of [.55,.78,.92,1]){
+    const depth=(stop-.26)/.74;
+    waterColor.addColorStop(stop,rgba(mix(waterMid,waterDeep,1-Math.pow(1-depth,1.5)),1));
+  }
+  const waterBottom=rgba(waterDeep,1);
   const pageStyle=document.documentElement.style;
   if(pageStyle.getPropertyValue('--page-sea')!==waterBottom)pageStyle.setProperty('--page-sea',waterBottom);
   ctx.fillStyle=waterColor;ctx.fillRect(0,0,width,height);

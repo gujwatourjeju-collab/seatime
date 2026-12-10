@@ -132,7 +132,6 @@ body.zen-mode #coastal-gauge>#gauge-high-label{transform:translate(-50%,-145%)}
 body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
 #ocean.coastal-active~#coastal-gauge>#gauge-dot{visibility:hidden}
 
-:root{--sky-safe-top:env(safe-area-inset-top,0px)}
 #ad-banner[hidden]{display:none!important}
 #ocean.coastal-welcome~#coastal-gauge{visibility:hidden}
 #app:has(#coastal-station[hidden]) #hero{margin:0;justify-content:flex-start;padding-top:clamp(58px,18dvh,160px)}
@@ -6263,7 +6262,7 @@ const hero=document.getElementById('hero-inner');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const selection={region:'jeju'};
 let width=0,height=0,last=0,elapsed=0,regionEnteredAt=0,moving=!reduced.matches;
-let cloudDrift=0,lastCloudFrame=0,skySafeTop=0;
+let cloudDrift=0,lastCloudFrame=0;
 function cloudSpeed(wind){return 3+Math.min(22,Math.max(0,Number(wind)||0))*1.65;}
 function schedule(active){setTimeout(()=>requestAnimationFrame(paint),active&&moving?32:220);}
 const palettes = {
@@ -7091,7 +7090,7 @@ function drawSky(tod,condition,lighting,opening=null){
  const twilight=mode==='dawn'||mode==='dusk';
  const sunX=width*(.18+.66*progress);
  const solarArc=Math.sin(progress*Math.PI);
-  const sunY=intro?opening.horizon-(opening.horizon-height*.09)*Math.pow(solarArc,.69):skyBand*(.78-.53*solarArc);
+  const sunY=intro?opening.horizon-height*.32*4*progress*(1-progress):skyBand*(.78-.53*solarArc);
  const sunColor=intro?mix(mix(atmosphere.dawn.sun,atmosphere.day.sun,dawnBlend),atmosphere.dusk.sun,duskBlend):air.sun;
  if(sunColor&&daylight>0){
    const transmission=daylight*openness;
@@ -7128,25 +7127,10 @@ function drawSky(tod,condition,lighting,opening=null){
  sky.fillStyle=haze;sky.fillRect(0,hazeStart,width,height-hazeStart);
  const shade=(1-openness)*.19+(dark?0:(1-daylight)*.15);
  if(shade>0){sky.fillStyle=rgba(dark?[8,18,34]:[26,47,63],shade);sky.fillRect(0,0,width,height);}
- // Match the native status bar and page backing to the sky up to the safe-area edge.
- const chromeColor=skyTones[0];
- if(skySafeTop>0){
-   sky.fillStyle=chromeColor;
-   sky.fillRect(0,0,width,skySafeTop);
-   const blendEnd=skySafeTop+Math.min(92,height*.14);
-   const blend=sky.createLinearGradient(0,skySafeTop,0,blendEnd);
-   blend.addColorStop(0,chromeColor);
-   blend.addColorStop(.25,chromeColor);
-   const chromeRgb=[1,3,5].map(offset=>parseInt(chromeColor.slice(offset,offset+2),16));
-   if(chromeRgb.every(Number.isFinite)){
-     blend.addColorStop(.55,rgba(chromeRgb,.64));
-     blend.addColorStop(.80,rgba(chromeRgb,.18));
-   }
-   blend.addColorStop(1,'transparent');
-   sky.fillStyle=blend;
-   sky.fillRect(0,skySafeTop,width,blendEnd-skySafeTop);
- }
- syncSkyChrome(chromeColor);
+ // Use the painted sky tone for the browser chrome without repainting a strip.
+ const topRgb=intro?skyTones[0].match(/[\d.]+/g).slice(0,3).map(Number):
+   [1,3,5].map(offset=>parseInt(skyTones[0].slice(offset,offset+2),16));
+ syncSkyChrome(rgba(mix(topRgb,dark?[8,18,34]:[26,47,63],shade),1));
 }
 
 function tidalBubbleMotion(index,time,falling,waterDepth){
@@ -7411,7 +7395,6 @@ function syncSceneSize(box){
   if(width===box.width&&height===box.height&&canvas.width===pixelWidth&&canvas.height===pixelHeight)return true;
   width=box.width;
   height=box.height;
-  skySafeTop=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sky-safe-top'))||0;
   if(canvas.width!==pixelWidth)canvas.width=skyCanvas.width=pixelWidth;
   if(canvas.height!==pixelHeight)canvas.height=skyCanvas.height=pixelHeight;
   const scaleX=pixelWidth/width,scaleY=pixelHeight/height;

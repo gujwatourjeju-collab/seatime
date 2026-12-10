@@ -51,7 +51,6 @@ body #app #hero-glass #level-unit{color:inherit;opacity:1;font-size:1.06rem!impo
 #app .ci-label,#app .ci-desc,#app .coastal-record{color:var(--coastal-ink);font-weight:650;text-shadow:var(--coastal-shadow)}
 #app .coastal-record{order:5;margin-top:6px;padding-inline:2px}
 body:not(.zen-mode) #app #tide-panel{margin-top:12px!important;padding-inline:13%;max-height:36dvh}
-body.zen-mode #app #tide-panel{visibility:inherit}
 #app #panel-spacer{height:0}
 body:not(.zen-mode) #app #tide-panel .tide-row{width:100%;padding:8px 0;margin:0;gap:7px;grid-template-columns:12px 1fr 7.6ch auto;min-height:36px;backdrop-filter:none}
 body:not(.zen-mode) #app #tide-panel .tr-body{display:contents}
@@ -1287,12 +1286,11 @@ opacity:0;pointer-events:none;transition:opacity .3s;backdrop-filter:blur(4px);-
 
 
 /* ═══ 관상 모드 ═══ */
-body.zen-mode #app{visibility:hidden;pointer-events:none;transition:none!important}
-body.zen-mode #app .level-group{visibility:visible;pointer-events:auto}
-body.zen-mode #app #header{visibility:visible;pointer-events:auto}
-body.zen-mode #app #header>*{visibility:visible}
-body.zen-mode #app #hero-glass>.hero-top-row{visibility:visible;pointer-events:auto}
-body.zen-mode #app #header #wx-alert{visibility:visible}
+/* Keep shared header and readout visible in both tide modes. */
+body.zen-mode #app :is(#controls,#weather,#ci-flip-wrap,#tide-panel){
+  visibility:hidden;
+  pointer-events:none;
+}
 body.zen-mode #app #hero-glass{background:transparent!important;border-color:transparent!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;transform:translateY(130px)}
 body.zen-mode #gauge-rail{opacity:.7;pointer-events:none;transition:none!important}
 body.zen-mode #gauge-dot{opacity:.7!important;pointer-events:none;transition:none!important}
@@ -1319,7 +1317,7 @@ body.zen-mode #level-big{font-size:4.2rem!important;font-weight:200!important;le
 body.zen-mode #level-unit{font-size:1.2rem!important;font-weight:300!important;opacity:.4}
 
 /* 트랜지션 */
-#app,#gauge-rail,#gauge-dot,#gauge-high-label,#gauge-low-label,
+#gauge-rail,#gauge-dot,#gauge-high-label,#gauge-low-label,
 .text-toggle-btn{
   transition:opacity var(--zen-t,.3s) ease,visibility var(--zen-t,.3s) ease;
 }
@@ -5550,7 +5548,7 @@ function toggleZenMode(){
   zenMode=!zenMode;
   localStorage.setItem('zenMode',zenMode);
   if(navigator.vibrate)navigator.vibrate(zenMode?[10,30,10]:15);
-  if(zenMode)closeTideGraph();
+  if(zenMode&&document.getElementById('ci-graph-overlay').classList.contains('open'))closeTideGraph();
   document.body.style.setProperty('--zen-t','0s');
   document.body.classList.toggle('zen-mode',zenMode);
   updateZenSwitch();

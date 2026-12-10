@@ -1,4 +1,4 @@
-name: Verify alarm bells follow the tide mode
+name: Verify next tide countdown matches in both modes
 on:
   push:
     branches: [codex/tide-recovery-verification]
@@ -15,12 +15,12 @@ jobs:
           node <<'JS'
           const {webkit,devices}=require('playwright');
           const assert=require('node:assert/strict');
-          const url='https://gujwatourjeju-collab.github.io/seatime/?verify=alarm-bells';
+          const url='https://gujwatourjeju-collab.github.io/seatime/?verify=countdown';
           (async()=>{
             let ready=false;
             for(let i=0;i<24;i++){
               const s=await fetch(url,{cache:'no-store'}).then(r=>r.text());
-              if(s.includes('body.zen-mode #app #tide-panel .tide-alarm-btn{display:none;transition:none}')){ready=true;break;}
+              if(s.includes('font-size:.77rem;font-weight:650;line-height:1.7;letter-spacing:0')){ready=true;break;}
               await new Promise(r=>setTimeout(r,4000));
             }
             assert(ready);
@@ -35,26 +35,23 @@ jobs:
               });
               await p.goto(url,{waitUntil:'domcontentloaded'});
               await p.waitForFunction(()=>document.body.dataset.entry==='main'&&document.querySelector('#hdr-wx').classList.contains('show'));
-              const snapshot=()=>p.locator('#tide-panel .tide-alarm-btn').evaluateAll(items=>items.map(el=>{
-                const style=getComputedStyle(el);
-                return {display:style.display,visibility:style.visibility,duration:style.transitionDuration};
-              }));
+              const snapshot=()=>p.locator('#zen-next-tide').evaluate(el=>{
+                const style=getComputedStyle(el),r=el.getBoundingClientRect();
+                return {fontSize:style.fontSize,fontWeight:style.fontWeight,letterSpacing:style.letterSpacing,
+                  lineHeight:style.lineHeight,box:[r.x,r.y,r.width,r.height],text:el.textContent};
+              });
+              await p.locator('#zen-next-tide').waitFor({state:'visible'});
+              const simple=await snapshot();
+              assert(simple.box[2]>0&&simple.text.includes('남음'));
               await p.locator('#tide-view-toggle').tap();
               await p.waitForFunction(()=>!document.body.classList.contains('zen-mode'));
               const detail=await snapshot();
-              assert(detail.length>0&&detail.every(x=>x.display!=='none'&&x.visibility==='visible'));
-              const simple=await p.evaluate(()=>{
-                document.querySelector('#tide-view-toggle').click();
-                return [...document.querySelectorAll('#tide-panel .tide-alarm-btn')].map(el=>{
-                  const style=getComputedStyle(el);
-                  return {display:style.display,visibility:style.visibility,duration:style.transitionDuration};
-                });
-              });
-              assert(simple.length===detail.length&&simple.every(x=>x.display==='none'&&x.duration==='0s'));
               await p.locator('#tide-view-toggle').tap();
-              const reopened=await snapshot();
-              assert.deepEqual(reopened,detail);
-              console.log('ALARM_MODE',JSON.stringify({detail,simple,reopened}));
+              await p.waitForFunction(()=>document.body.classList.contains('zen-mode'));
+              const returned=await snapshot();
+              console.log('COUNTDOWN_STYLE',JSON.stringify({simple,detail,returned}));
+              assert.deepEqual(simple,detail);
+              assert.deepEqual(simple,returned);
             }finally{await browser.close();}
           })().catch(e=>{console.error(e.message);process.exitCode=1;});
           JS

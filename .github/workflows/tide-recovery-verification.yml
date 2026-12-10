@@ -1,4 +1,4 @@
-name: Verify tide gauge scrubbing
+name: Verify sky and sea edges
 on:
   push:
     branches: [codex/tide-recovery-verification]
@@ -11,57 +11,42 @@ jobs:
     steps:
       - run: |
           npm install --no-save playwright
-          npx playwright install chromium
+          npx playwright install --with-deps webkit
           node <<'JS'
-          const {chromium}=require('playwright');
+          const {webkit,devices}=require('playwright');
           const assert=require('node:assert/strict');
-          const wait=ms=>new Promise(r=>setTimeout(r,ms));
-          const url='https://gujwatourjeju-collab.github.io/seatime/?verify=gauge-drag';
+          const url='https://gujwatourjeju-collab.github.io/seatime/?verify=viewport-edges';
           (async()=>{
             let ready=false;
-            for(let i=0;i<24;i++){
-              const html=await fetch(url).then(r=>r.text());
-              if(html.includes('function predictGaugePosition(')){ready=true;break;}
-              await wait(4000);
+            for(let i=0;i<26;i++){
+              const s=await fetch(url,{cache:'no-store'}).then(r=>r.text());
+              if(s.includes('Math.pow(1-depth,1.5)')&&!s.includes('black-translucent')){ready=true;break;}
+              await new Promise(r=>setTimeout(r,4000));
             }
-            assert(ready,'New code not yet deployed');
-            const browser=await chromium.launch();
+            assert(ready);
+            const browser=await webkit.launch();
             try{
-              const p=await browser.newPage({viewport:{width:430,height:932},hasTouch:true,isMobile:true,timezoneId:'Asia/Seoul'});
-              await p.addInitScript(()=>{
-                localStorage.setItem('lastStation','김녕');
-                localStorage.setItem('coachSeen','1');
+              const page=await browser.newPage({...devices['iPhone 15'],timezoneId:'Asia/Seoul',reducedMotion:'reduce'});
+              await page.addInitScript(()=>{
+                localStorage.setItem('lastStation','성산포');
                 localStorage.setItem('fontPicked','1');
-                localStorage.setItem('zenMode','true');
+                localStorage.setItem('coachSeen','1');
               });
-              await p.goto(url,{waitUntil:'domcontentloaded'});
-              await p.waitForFunction(()=>document.body.dataset.entry==='main'&&document.querySelector('#gauge-scrub')?.hasAttribute('data-ready'));
-              const read=()=>p.evaluate(()=>({level:document.querySelector('#level-big').textContent,
-                label:document.querySelector('#level-label-text').textContent,time:document.querySelector('#zen-next-tide').textContent,
-                surface:parseFloat(document.querySelector('#horizon').style.top)}));
-              const track=await p.locator('#gauge-scrub').boundingBox();
-              const x=Math.round(track.x+track.width/2), y=f=>Math.round(track.y+track.height*f);
-              const cdp=await p.context().newCDPSession(p);
-              const touch=(type,where)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:where===undefined?[]:[{x,y:y(where)}]});
-              const initial=await read();
-              await touch('touchStart',.5);
-              await touch('touchMove',.12);
-              await p.waitForTimeout(180);
-              const high=await read();
-              await touch('touchMove',.85);
-              await p.waitForTimeout(180);
-              const low=await read();
-              await touch('touchEnd');
-              const restored=await read();
-              console.log('GAUGE_VALUES',JSON.stringify({track,initial,high,low,restored}));
-              assert(high.label.includes('미리보기'));
-              assert(+high.level>+low.level);
-              assert(high.time!==low.time&&high.surface<low.surface);
-              assert.deepEqual(restored,initial);
-              await touch('touchStart',.35);
-              await touch('touchCancel');
-              assert.deepEqual(await read(),initial);
-              console.log('GAUGE_DRAG',JSON.stringify({initial,high,low,restored,cancelRestored:true}));
+              await page.goto(url,{waitUntil:'domcontentloaded'});
+              await page.waitForFunction(()=>document.body.dataset.entry==='main'&&document.documentElement.style.getPropertyValue('--page-sea'));
+              const v=await page.evaluate(()=>{
+                const root=getComputedStyle(document.documentElement);
+                const v=document.querySelector('#coastal-scene'),ctx=v.getContext('2d');
+                const colors=[2,12,22].map(offset=>[...ctx.getImageData(20,v.height-offset,1,1).data].slice(0,3));
+                return {legacy:!!document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]'),
+                  backing:root.backgroundColor,gradient:root.backgroundImage,
+                  tint:document.querySelector('meta[name="theme-color"]').content,colors};
+              });
+              const base=v.backing.match(/\d+/g).map(Number);
+              assert(!v.legacy&&v.gradient.includes('linear-gradient')&&v.tint.startsWith('rgba'));
+              assert(v.colors[0].every((x,i)=>Math.abs(x-base[i])<=3));
+              assert(v.colors[2][1]-v.colors[0][1]<12);
+              console.log('EDGE_CHECK',JSON.stringify(v));
             }finally{await browser.close();}
           })().catch(e=>{console.error(e);process.exitCode=1;});
           JS

@@ -98,6 +98,12 @@ body.zen-mode #app #tide-view-toggle:focus-visible{outline:1px solid currentColo
 /* One fixed overlay anchors all ruler components on the same axis. */
 #coastal-gauge{position:fixed;top:0;bottom:0;right:22px;right:max(22px,env(safe-area-inset-right,0px));
   width:1px;z-index:23;pointer-events:none;color:#0a3047;font-family:system-ui,-apple-system,sans-serif}
+#gauge-scrub{
+  position:absolute;left:-17px;width:35px;z-index:1;
+  top:var(--coastal-gauge-top,40%);bottom:var(--coastal-gauge-bottom,18%);
+  pointer-events:none;touch-action:none;user-select:none;cursor:ns-resize;
+}
+body[data-entry="main"] #ocean.coastal-active:not(.coastal-welcome)~#coastal-gauge #gauge-scrub[data-ready]{pointer-events:auto}
 #coastal-gauge>#gauge-rail{position:absolute;inset:0 auto 0 0;width:1px;opacity:1!important}
 #coastal-gauge #gauge-track{top:var(--coastal-gauge-top,35%);bottom:var(--coastal-gauge-bottom,23%);width:1px;border-radius:1px;background:#effcffb3;box-shadow:0 0 2px #08314b49}
 #coastal-gauge #gauge-fill-bar{background:#b7f4e6b0}
@@ -1917,6 +1923,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 <div id="fish-school"></div>
 <!-- 게이지 -->
 <div id="coastal-gauge">
+<div id="gauge-scrub"></div>
 <div id="gauge-rail">
   <div id="gauge-track">
     <div id="gauge-fill-bar"></div>
@@ -3473,10 +3480,7 @@ function setOceanLevel(pct,isFalling,animate=true){
 
   if(!animate){
     [water,horizon,fill,dot].forEach(el=>el.style.transition='none');
-    void water.offsetWidth;apply();
-    setTimeout(()=>{
-      [water,horizon,fill,dot].forEach(el=>el.style.transition='');
-    },50);
+    apply();
     return;
   }
   const easing=isFalling?'cubic-bezier(.55,.05,.7,.4)':'cubic-bezier(.2,.6,.35,1)';
@@ -3489,9 +3493,62 @@ function setOceanLevel(pct,isFalling,animate=true){
 }
 
 
+const gaugeScrub=document.getElementById('gauge-scrub');
+let gaugeInterval=null,gaugeDrag=null;
+function predictGaugePosition(percent,previous,next){
+  const fraction=previous.level>next.level?1-percent/100:percent/100;
+  const phase=Math.acos(1-2*fraction)/Math.PI;
+  const start=toMins(previous),finish=toMins(next);
+  const minutes=Math.round(start+(finish-start)*phase);
+  const level=Math.round(Math.min(previous.level,next.level)+Math.abs(next.level-previous.level)*percent/100);
+  const day=minutes<0?'어제 ':minutes>=1440?'내일 ':'';
+  return {level,time:day+minsToTime(minutes)};
+}
+function moveGaugePreview(event){
+  if(!gaugeDrag||event.pointerId!==gaugeDrag.id)return;
+  const track=document.getElementById('gauge-track').getBoundingClientRect();
+  if(track.height<=0)return;
+  const pct=Math.max(0,Math.min(100,(track.bottom-event.clientY)/track.height*100));
+  const {previous,next}=gaugeDrag.interval;
+  const point=predictGaugePosition(pct,previous,next);
+  document.getElementById('level-big').textContent=unitM?(point.level/100).toFixed(2):point.level;
+  document.getElementById('level-label-text').textContent=
+    previous.backupForecast||next.backupForecast?'수위 미리보기 · 저장된 예보':'수위 미리보기';
+  document.getElementById('zen-next-tide').textContent=point.time+' 예상';
+  setOceanLevel(pct,previous.level>next.level,false);
+}
+function endGaugePreview(event){
+  if(!gaugeDrag||(event?.pointerId!=null&&event.pointerId!==gaugeDrag.id))return;
+  const {id,percent,falling,level,label,time}=gaugeDrag;
+  gaugeDrag=null;
+  if(gaugeScrub.hasPointerCapture(id))gaugeScrub.releasePointerCapture(id);
+  document.getElementById('level-big').textContent=level;
+  document.getElementById('level-label-text').textContent=label;
+  document.getElementById('zen-next-tide').textContent=time;
+  setOceanLevel(percent,falling,false);
+}
+gaugeScrub.addEventListener('pointerdown',event=>{
+  if(selectedDateOffset!==0||!gaugeInterval||gaugeDrag||!event.isPrimary||event.button!==0)return;
+  event.preventDefault();
+  gaugeDrag={
+    id:event.pointerId,interval:gaugeInterval,percent:_lastPct,falling:_isFalling,
+    level:document.getElementById('level-big').textContent,
+    label:document.getElementById('level-label-text').textContent,
+    time:document.getElementById('zen-next-tide').textContent
+  };
+  gaugeScrub.setPointerCapture(event.pointerId);
+  moveGaugePreview(event);
+});
+gaugeScrub.addEventListener('pointermove',moveGaugePreview);
+for(const event of ['pointerup','pointercancel','lostpointercapture'])gaugeScrub.addEventListener(event,endGaugePreview);
+window.addEventListener('blur',endGaugePreview);
+
 function updateGaugeLabels(data,current){
   const tides=data.filter(d=>!d.isCurrent),now=toMins(current);
   const next=tides.find(d=>toMins(d)>now),prev=[...tides].reverse().find(d=>toMins(d)<=now);
+  gaugeInterval=prev&&next&&prev.type!==next.type&&Number.isFinite(prev.level)&&Number.isFinite(next.level)&&prev.level!==next.level
+    ?{previous:prev,next}:null;
+  gaugeScrub.toggleAttribute('data-ready',!!gaugeInterval);
   const falling=next?.type==='low';
   let hi,lo;
   if(falling){hi=prev?.type==='high'?prev:tides.filter(d=>d.type==='high').sort((a,b)=>Math.abs(toMins(a)-now)-Math.abs(toMins(b)-now))[0];lo=next?.type==='low'?next:tides.find(d=>d.type==='low'&&toMins(d)>now);}
@@ -4034,6 +4091,9 @@ function selectRegion(region){
 }
 function pickStation(n){closeSheet();_stationByGps=false;selectStation(n);}
 async function selectStation(name){
+  endGaugePreview();
+  gaugeInterval=null;
+  gaugeScrub.removeAttribute('data-ready');
   const station=getStation(name);
   if(!station)return;
   const entering=document.body.dataset.entry!=='main';
@@ -4280,6 +4340,9 @@ function coastalIcon(name){
   return '<svg class="coastal-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
 }
 function renderTide(data,name,isToday,isRealToday){
+  endGaugePreview();
+  gaugeInterval=null;
+  gaugeScrub.removeAttribute('data-ready');
   if(isRealToday===undefined)isRealToday=isToday;
   data.sort((a,b)=>toMins(a)-toMins(b));
   updateStationPill();

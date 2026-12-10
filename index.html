@@ -4413,9 +4413,7 @@ function renderTide(data,name,isToday,isRealToday){
     // 오늘 전환 시 복원
     const lu2=document.getElementById('level-unit');if(lu2){lu2.style.display='';lu2.textContent=unitM?'m':'cm';}
     document.getElementById('sky-objects').style.opacity='1';
-    const moonEl2=document.getElementById('sky-moon');
-    if(moonEl2){moonEl2.style.cssText='position:absolute;z-index:5;pointer-events:none;transition:opacity 2s ease,top .5s ease,right .5s ease;opacity:0;';moonEl2.innerHTML='';}
-    // 달 다시 그리기 (선택된 날짜 기준)
+    // 선택된 날짜의 달 상태를 갱신한다.
     {const _tod=getTimeOfDay(),_wcat=getWeatherCat(currentWeatherCode),_ld=getLunarDay(getOffsetDate(selectedDateOffset));updateMoon(_tod,_wcat,_ld);}
   }else{
     // 미래 날짜 — hero-inner를 직접 위로, 데이터 영역 밀착

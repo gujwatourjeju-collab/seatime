@@ -1,4 +1,4 @@
-name: Verify header stability during mode switches
+name: Verify alarm bells follow the tide mode
 on:
   push:
     branches: [codex/tide-recovery-verification]
@@ -15,12 +15,12 @@ jobs:
           node <<'JS'
           const {webkit,devices}=require('playwright');
           const assert=require('node:assert/strict');
-          const url='https://gujwatourjeju-collab.github.io/seatime/?verify=stable-header';
+          const url='https://gujwatourjeju-collab.github.io/seatime/?verify=alarm-bells';
           (async()=>{
             let ready=false;
             for(let i=0;i<24;i++){
               const s=await fetch(url,{cache:'no-store'}).then(r=>r.text());
-              if(s.includes('Keep shared header and readout visible')){ready=true;break;}
+              if(s.includes('body.zen-mode #app #tide-panel .tide-alarm-btn{display:none;transition:none}')){ready=true;break;}
               await new Promise(r=>setTimeout(r,4000));
             }
             assert(ready);
@@ -35,33 +35,26 @@ jobs:
               });
               await p.goto(url,{waitUntil:'domcontentloaded'});
               await p.waitForFunction(()=>document.body.dataset.entry==='main'&&document.querySelector('#hdr-wx').classList.contains('show'));
-              const read=()=>p.evaluate(()=>{
-                const visible=id=>getComputedStyle(document.querySelector(id)).visibility;
-                const header=document.querySelector('#header'),r=header.getBoundingClientRect();
-                const c=document.querySelector('#coastal-sky'),ctx=c.getContext('2d');
-                return {simple:document.body.classList.contains('zen-mode'),app:visible('#app'),header:visible('#header'),
-                  tide:visible('#tide-panel'),current:visible('#ci-flip-wrap'),graph:getComputedStyle(document.querySelector('#ci-graph-overlay')).display,
-                  box:[r.x,r.y,r.width,r.height],tint:document.querySelector('meta[name="theme-color"]').content,
-                  pixels:[8,24,48].map(y=>[...ctx.getImageData(Math.round(c.width*.5),y,1,1).data])};
+              const snapshot=()=>p.locator('#tide-panel .tide-alarm-btn').evaluateAll(items=>items.map(el=>{
+                const style=getComputedStyle(el);
+                return {display:style.display,visibility:style.visibility,duration:style.transitionDuration};
+              }));
+              await p.locator('#tide-view-toggle').tap();
+              await p.waitForFunction(()=>!document.body.classList.contains('zen-mode'));
+              const detail=await snapshot();
+              assert(detail.length>0&&detail.every(x=>x.display!=='none'&&x.visibility==='visible'));
+              const simple=await p.evaluate(()=>{
+                document.querySelector('#tide-view-toggle').click();
+                return [...document.querySelectorAll('#tide-panel .tide-alarm-btn')].map(el=>{
+                  const style=getComputedStyle(el);
+                  return {display:style.display,visibility:style.visibility,duration:style.transitionDuration};
+                });
               });
-              const before=await read();
+              assert(simple.length===detail.length&&simple.every(x=>x.display==='none'&&x.duration==='0s'));
               await p.locator('#tide-view-toggle').tap();
-              const detail=await read();
-              await p.locator('#tide-view-toggle').tap();
-              await p.waitForTimeout(350);
-              const after=await read();
-              assert(before.simple&&!detail.simple&&after.simple);
-              for(const state of [before,detail,after]){
-                assert.equal(state.app,'visible');
-                assert.equal(state.header,'visible');
-                assert.equal(state.graph,'none');
-                assert.deepEqual(state.box,before.box);
-              }
-              assert.equal(before.tide,'hidden');assert.equal(detail.tide,'visible');assert.equal(after.tide,'hidden');
-              assert.equal(before.current,'hidden');assert.equal(detail.current,'visible');assert.equal(after.current,'hidden');
-              assert.equal(before.tint,after.tint);
-              assert.deepEqual(before.pixels,after.pixels);
-              console.log('MODE_HEADER',JSON.stringify({before,detail,after}));
+              const reopened=await snapshot();
+              assert.deepEqual(reopened,detail);
+              console.log('ALARM_MODE',JSON.stringify({detail,simple,reopened}));
             }finally{await browser.close();}
           })().catch(e=>{console.error(e.message);process.exitCode=1;});
           JS

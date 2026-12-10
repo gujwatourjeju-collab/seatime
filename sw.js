@@ -1,4 +1,4 @@
-const CACHE = 'badangttae-v74';
+const CACHE = 'badangttae-v75';
 const API_CACHE = 'badangttae-api-v1';
 const ASSETS = [
   '/seatime/',
@@ -8,6 +8,7 @@ const ASSETS = [
   '/seatime/logo.png',
   '/seatime/icon-192.png',
   '/seatime/icon-512.png',
+  '/seatime/icon-maskable.png',
 ];
 
 // API 도메인 목록 (네트워크 우선, 실패 시 캐시)

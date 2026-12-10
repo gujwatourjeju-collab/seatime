@@ -13,7 +13,7 @@
   "enableNotifications": false,
   "startUrl": "/seatime/",
   "iconUrl": "https://gujwatourjeju-collab.github.io/seatime/icon-512.png",
-  "maskableIconUrl": "https://gujwatourjeju-collab.github.io/seatime/icon-512.png",
+  "maskableIconUrl": "https://gujwatourjeju-collab.github.io/seatime/icon-maskable.png",
   "shortcuts": [],
   "signing": {
     "keyStore": "keystore.jks",

@@ -46,11 +46,14 @@ jobs:
               const initial=await read();
               await touch('touchStart',.5);
               await touch('touchMove',.12);
+              await p.waitForTimeout(180);
               const high=await read();
               await touch('touchMove',.85);
+              await p.waitForTimeout(180);
               const low=await read();
               await touch('touchEnd');
               const restored=await read();
+              console.log('GAUGE_VALUES',JSON.stringify({track,initial,high,low,restored}));
               assert(high.label.includes('미리보기'));
               assert(+high.level>+low.level);
               assert(high.time!==low.time&&high.surface<low.surface);

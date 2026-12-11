@@ -455,7 +455,8 @@ function paintFishSprite(c,index,length,phase,flex){
   for(let i=0;i<strips;i++){
     const p=i/strips,q=(i+1)/strips;
     const from=Math.floor(sw*p),to=Math.min(sw,Math.ceil(sw*q)+1);
-    const drift=Math.sin(phase+p*7)*flex*(1-p)**2;
+    const t=(p+q)*.5;
+    const drift=(Math.sin(phase+t*7.7)+.16*Math.sin(phase*.61+t*11))*flex*(1-t)**2;
     c.drawImage(fishArt,sx+from,sy,to-from,sh,-length/2+from*length/sw,-tall/2+drift,(to-from)*length/sw,tall);
   }
   return true;
@@ -505,16 +506,20 @@ function swimHairtail(horizon,depth){
   const groupX=run%span-180;
   const regionX=[0,-29,19,-56],regionY=[.68,.76,.70,.81];
   for(let i=count-1;i>=0;i--){
-    const pulse=time*(.44+i*.103)+i*2.45;
-    const x=groupX+regionX[i]+Math.sin(pulse)*14+Math.sin(pulse*.39)*8;
-    const z=regionY[i]+Math.sin(pulse*.55)*.028;
+    const pulse=time*(.35+i*.087)+i*2.45;
+    const steer=pulse*.69+i*.73;
+    const x=groupX+regionX[i]+Math.sin(pulse)*11+Math.sin(steer*.57)*9;
+    const z=regionY[i]+Math.sin(steer)*.035+Math.sin(pulse*1.4)*.009;
     const y=horizon+depth*z;
     const scale=[.99,.85,.91,.73][i];
-    const length=Math.min(91,width*.226)*scale;
+    const length=Math.min(91,width*.226)*scale*.70;
     if(x<-length/2||x>width+length/2)continue;
-    c.save();c.translate(x,y);c.rotate(-.12+Math.cos(pulse)*.12+i*.035);
-    c.globalAlpha=.48+(1-z)*.33+Math.max(0,Math.sin(pulse*1.6))*.067;
-    paintFishSprite(c,0,length,time*(3.9+i*.23)+i*2.1,2.1+i*.2);
+    c.save();c.translate(x,y);
+    const tilt=Math.atan2(depth*.035*.69*(.35+i*.087)*Math.cos(steer),12);
+    c.rotate(Math.max(-.28,Math.min(.28,tilt))-.045);
+    c.globalAlpha=.36+(1-z)*.24+Math.max(0,Math.sin(pulse*1.6))*.042;
+    const flex=(1.18+i*.15)*(.77+.23*Math.sin(steer+.8));
+    paintFishSprite(c,0,length,time*(3.65+i*.27)+.6*Math.sin(pulse)+i*2.1,flex);
     c.restore();
   }
 }
@@ -538,27 +543,37 @@ function swimOctopus(horizon,depth,west){
   c.fillStyle='#443a3e';c.beginPath();c.arc(-4,-1,1.1,0,Math.PI*2);c.arc(4,-1,1.1,0,Math.PI*2);c.fill();
   c.restore();
 }
-function drawSouthOctopus(x,y,size,phase,heading,depthFade,index){
+function drawSouthOctopus(x,y,size,phase,heading,depthFade,index,driftX,driftY){
   const c=drawing;
   c.save();c.translate(x,y);c.rotate(heading);
   c.scale(size,size);c.globalAlpha=depthFade;
   // The arms emerge around the head, with curled tips staggered in depth.
   for(let arm=0;arm<8;arm++){
     const fan=(arm-3.5)/3.5;
-    const beat=phase*2.1+arm*.65;
-    const reach=23+4*Math.sin(beat)+3*random(arm+index*31);
-    const path=t=>[
-      fan*(4+reach*Math.sin(t*2.05))+(Math.sin(t*Math.PI*1.4)*4+Math.sin(beat+t*4)*4*t)*Math.sign(fan),
-      4+(1-Math.abs(fan)*.57)*reach*t+Math.sin(beat+t*4.6)*t*5-7*t**5
-    ];
+    const seed=arm+index*31;
+    const beat=phase*(1.82+random(seed+30)*.66)+random(seed+58)*6.28;
+    const reach=21+random(seed+2)*9;
+    const density=18;
+    const points=[];
+    let px=fan*5,py=3+random(seed+91)*2;
+    for(let k=0;k<=density;k++){
+      points.push([px,py]);
+      const t=k/density;
+      const pulse=Math.sin(beat-t*5.5);
+      const tipCurl=t*t*(Math.sin(beat*.69-t*6.2)*1.95+fan*.59);
+      const angle=Math.PI*.5-fan*(1.00+.57*t)+pulse*(.13+.72*t)+tipCurl;
+      const follow=t*t;
+      px+=(Math.cos(angle)*reach-driftX*17*follow)/density;
+      py+=(Math.sin(angle)*reach-driftY*11*follow)/density;
+    }
     const armLight=c.createLinearGradient(-29,12,-3,-7);
     armLight.addColorStop(0,'#644440');
     armLight.addColorStop(.53,index?'#a27761':'#a26655');
     armLight.addColorStop(1,index?'#bd967b':'#c89273');
-    for(let side=0;side<2;side++)for(let k=0;k<=12;k++){
-      const t=(side?12-k:k)/12,[px,py]=path(t);
+    for(let side=0;side<2;side++)for(let k=0;k<=density;k++){
+      const position=side?density-k:k,t=position/density,[px,py]=points[position];
       const d=(2.8*(1-t)**1.24+.22)*(side?-1:1);
-      const [nx,ny]=path(Math.min(1,t+.02)),[bx,by]=path(Math.max(0,t-.02));
+      const [nx,ny]=points[Math.min(density,position+1)],[bx,by]=points[Math.max(0,position-1)];
       const length=Math.hypot(nx-bx,ny-by)||1;
       const edgeX=px-(ny-by)*d/length,edgeY=py+(nx-bx)*d/length;
       if(side===0&&k===0){c.beginPath();c.moveTo(edgeX,edgeY);}
@@ -567,7 +582,7 @@ function drawSouthOctopus(x,y,size,phase,heading,depthFade,index){
     c.closePath();c.fillStyle=armLight;c.fill();
     if(arm%2===1||arm===6){
       for(let k=2;k<=7;k++){
-        const t=k/10,[px,py]=path(t);
+        const t=k/10,[px,py]=points[Math.round(t*density)];
         const r=1.06*(1-t)+.22;
         c.beginPath();c.ellipse(px,py+r*.54,r,r*.65,-.25,0,Math.PI*2);
         c.fillStyle='#d6af91';c.fill();
@@ -616,7 +631,9 @@ function swimSouthOctopuses(horizon,depth){
     const size=Math.min(1.13,Math.max(.82,width/660))*(i?.85:1);
     const y=horizon+depth*z;
     c.save();c.translate(x,y);
-    drawSouthOctopus(0,0,size,clock*2.1,v*.11+Math.cos(clock*.91+i)*.065,.43-z*.20,i);
+    const driftX=v*(.73+.17*Math.cos(clock*.31+i));
+    const driftY=.40*.91*Math.cos(clock*.91+i)+.085*1.57*Math.cos(clock*1.57);
+    drawSouthOctopus(0,0,size,clock*2.1,v*.11+driftY*.16,.43-z*.20,i,driftX,driftY);
     c.restore();
   }
 }

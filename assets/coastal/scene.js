@@ -9,6 +9,8 @@ let width=0,height=0,ratio=1,displayedWind=0,waterLevel=.55,time=0,waveTime=0,ma
 let opening=false, lightProgress=.5, lightStrength=1, waveDirection=1, bubbleBursts=[];
 const lightSelect={value:'day'};
 let shore='jeju';
+const westCroakerArt=new Image();
+westCroakerArt.src=new URL('west-croaker.webp',assetBase).href;
 const fishArt=new Image(), fishSprites=[];
 fishArt.onload=()=>{
   const scan=document.createElement('canvas');
@@ -537,25 +539,32 @@ function swimHairtail(horizon,depth){
     c.restore();
   }
 }
-function swimOctopus(horizon,depth,west){
-  if(depth<128)return;
-  const c=drawing,s=west?19:24;
-  const x=width*(west?.37:.24)+Math.sin(time*.28)*width*.076;
-  const y=horizon+depth*(west?.70:.73)+Math.cos(time*.77)*7;
-  c.save();c.translate(x,y);c.globalAlpha=west?.48:.59;
-  c.lineCap='round';
-  for(let i=0;i<8;i++){
-    const fan=(i-3.5)/3.5, curl=Math.sin(time*2.6+i*.9)*4;
-    c.beginPath();c.moveTo(fan*s*.32,2);
-    c.bezierCurveTo(fan*s*.65,7,fan*s*.86+curl,14+i%2*3,fan*s+curl,12+Math.cos(time*2+i)*3);
-    c.lineWidth=2.6;c.strokeStyle=i%2?'#a37762':'#876058';c.stroke();
-    c.lineWidth=.62;c.strokeStyle='#c18d72';c.stroke();
+function swimWestCroakers(horizon,depth){
+  if(depth<115||!westCroakerArt.complete||!westCroakerArt.naturalWidth)return;
+  const c=drawing,span=width+205;
+  const direction=Math.floor((time*15+width*.55)/span)%2===0?1:-1;
+  const travel=(time*15+width*.55)%span-105;
+  const lead=direction>0?travel:width-travel;
+  for(let i=0;i<3;i++){
+    const phase=time*(.53+i*.085)+i*2.1;
+    const x=lead+direction*(-i*24+Math.sin(phase)*10);
+    const z=.57+i*.074+Math.sin(phase*.77)*.026;
+    const length=Math.min(43,Math.max(26,width*.081))*(1-i*.11);
+    if(x<-length||x>width+length)continue;
+    const tall=length*westCroakerArt.naturalHeight/westCroakerArt.naturalWidth;
+    const half=length*.5;
+    const tilt=Math.atan2(Math.cos(phase*.77)*depth*.026*.77*(.53+i*.085),15)*.71;
+    c.save();c.translate(x,horizon+depth*z);c.scale(direction,1);c.rotate(tilt);
+    c.globalAlpha=.48-z*.25;
+    const bodyLength=westCroakerArt.naturalWidth,bodyHeight=westCroakerArt.naturalHeight;
+    for(let j=0;j<10;j++){
+      const at=Math.floor(j*bodyLength/10), edge=Math.floor((j+1)*bodyLength/10);
+      const t=(j+.5)/10;
+      const tailOffset=Math.sin(time*(5.2+i*.29)+i*.9+t*5)*2.0*(1-t)**2;
+      c.drawImage(westCroakerArt,at,0,edge-at,bodyHeight,-half+length*at/bodyLength,-tall/2+tailOffset,length*(edge-at)/bodyLength+.15,tall);
+    }
+    c.restore();
   }
-  const mantle=c.createLinearGradient(0,-14,0,5);
-  mantle.addColorStop(0,'#be9882');mantle.addColorStop(1,'#765451');
-  c.beginPath();c.ellipse(1,-5,s*.42,8+Math.sin(time*1.9)*.9,-.22,0,Math.PI*2);c.fillStyle=mantle;c.fill();
-  c.fillStyle='#443a3e';c.beginPath();c.arc(-4,-1,1.1,0,Math.PI*2);c.arc(4,-1,1.1,0,Math.PI*2);c.fill();
-  c.restore();
 }
 function drawSouthOctopus(x,y,size,phase,heading,depthFade,index,driftX,driftY){
   const c=drawing;
@@ -694,7 +703,7 @@ function underwater(horizon,depth){
   swimSchool(horizon,depth,west||shore==='south');
   if(shore==='jeju')swimHairtail(horizon,depth);
   if(shore==='south')swimSouthOctopuses(horizon,depth);
-  if(west){swimFlatfish(horizon,depth);swimOctopus(horizon,depth,true);}
+  if(west){swimFlatfish(horizon,depth);swimWestCroakers(horizon,depth);}
   if(shore==='east')swimSandfish(horizon,depth);
 
 }

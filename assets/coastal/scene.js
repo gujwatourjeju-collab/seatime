@@ -96,6 +96,22 @@ coastArt.onload=()=>{
 coastArt.src=new URL('shore-life.webp',assetBase).href;
 const random=(n)=>{const x=Math.sin(n*41.392+19.46)*43758.5453;return x-Math.floor(x)};
 const lerp=(a,b,t)=>a+(b-a)*t;
+function groundedTerrainBottom(){
+  // The lowest live tide is at 82% of the scene. Allow for the wave trough.
+  return Math.min(height,Math.max(height*.87,height*.82+24));
+}
+function drawGroundedShore(image,[sx,sy,sw,sh],x,y,dw,dh){
+  const extra=Math.max(0,groundedTerrainBottom()-y-dh);
+  if(extra===0){
+    land.drawImage(image,sx,sy,sw,sh,x,y,dw,dh);
+    return;
+  }
+  // Preserve the upper silhouette and extend only the lower rock or mud face.
+  const upper=Math.floor(sh*.69);
+  const upperHeight=dh*upper/sh;
+  land.drawImage(image,sx,sy,sw,upper,x,y,dw,upperHeight);
+  land.drawImage(image,sx,sy+upper-1,sw,sh-upper+1,x,y+upperHeight-dh/sh,dw,dh-upperHeight+extra+dh/sh);
+}
 function paintLand(){
   land.setTransform(ratio,0,0,ratio,0,0);
   land.clearRect(0,0,width,height);
@@ -103,13 +119,12 @@ function paintLand(){
   mudPixels=null;
   if(shore==='west'){
     if(terrainSprites[1]||sprites[0]){
-      const [sx,sy,sw,sh]=terrainSprites[1]||sprites[0];
       land.save();
       land.translate(width,0);land.scale(-1,1);
-      land.drawImage(terrainSprites[1]?terrainArt:coastArt,sx,sy,sw,sh,-width*.08,height*.585,width*1.16,height*.24);
+      drawGroundedShore(terrainSprites[1]?terrainArt:coastArt,terrainSprites[1]||sprites[0],-width*.08,height*.585,width*1.16,height*.24);
       land.restore();
       land.save();land.globalCompositeOperation='source-atop';
-      land.fillStyle='#4b44392b';land.fillRect(0,height*.585,width,height*.24);land.restore();
+      land.fillStyle='#4b44392b';land.fillRect(0,height*.585,width,height);land.restore();
       mudPixels=land.getImageData(0,0,terrain.width,terrain.height);
       if(width&&height)paintIntertidal(mudPixels);
     }
@@ -119,9 +134,8 @@ function paintLand(){
     const east=shore==='east';
     const sprite=extraShore[east?1:0];
     if(sprite){
-      const [sx,sy,sw,sh]=sprite;
-      if(east)land.drawImage(shoreAtlas,sx,sy,sw,sh,-width*.075,height*.445,width*.43,height*.33);
-      else land.drawImage(shoreAtlas,sx,sy,sw,sh,-width*.09,height*.557,width*.72,height*.25);
+      if(east)drawGroundedShore(shoreAtlas,sprite,-width*.075,height*.445,width*.43,height*.33);
+      else drawGroundedShore(shoreAtlas,sprite,-width*.09,height*.557,width*.72,height*.25);
       paintIntertidal(land.getImageData(0,0,terrain.width,terrain.height));
       return;
     }
@@ -134,11 +148,11 @@ function paintLand(){
     const rockHeight=Math.max(height*.34,rockWidth/aspect);
     const visibleWidth=rockHeight*aspect;
     const coastScale=shore==='east'?.83:shore==='south'?1.12:1;
-    land.drawImage(terrainSprites[0]?terrainArt:coastArt,sx,sy,sw,sh,-visibleWidth*.15,rockTop+(shore==='south'?height*.045:0),visibleWidth*coastScale,rockHeight*(shore==='south'?.77:1));
+    drawGroundedShore(terrainSprites[0]?terrainArt:coastArt,[sx,sy,sw,sh],-visibleWidth*.15,rockTop+(shore==='south'?height*.045:0),visibleWidth*coastScale,rockHeight*(shore==='south'?.77:1));
     land.save();
     land.globalCompositeOperation='source-atop';
     land.fillStyle='rgba(17,32,39,.10)';
-    land.fillRect(0,rockTop,width,rockHeight);
+    land.fillRect(0,rockTop,width,height);
     land.restore();
     if(!width||!height)return;
     const pixels=land.getImageData(0,0,terrain.width,terrain.height);

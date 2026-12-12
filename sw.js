@@ -1,4 +1,4 @@
-const CACHE = 'badangttae-v77';
+const CACHE = 'badangttae-v78';
 const API_CACHE = 'badangttae-api-v1';
 const ASSETS = [
   '/seatime/',
@@ -12,6 +12,10 @@ const ASSETS = [
   '/seatime/assets/coastal/fish.webp',
   '/seatime/assets/coastal/jeju-west.webp',
   '/seatime/assets/coastal/scene.js',
+  '/seatime/assets/coastal/gimnyeong.js',
+  '/seatime/assets/coastal/gim-water.webp',
+  '/seatime/assets/coastal/gim-basalt.webp',
+  '/seatime/assets/coastal/gim-stone.webp',
   '/seatime/assets/coastal/shore-life.webp',
   '/seatime/assets/coastal/south-east.webp',
   '/seatime/assets/coastal/west-croaker.webp',

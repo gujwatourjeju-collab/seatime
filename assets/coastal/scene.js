@@ -6,6 +6,7 @@ window.createApprovedMarineScene=function(drawing,motion,drawBubbles,paintBursts
 const terrain=document.createElement('canvas');
 const land=terrain.getContext('2d');
 let width=0,height=0,ratio=1,displayedWind=0,waterLevel=.55,time=0,waveTime=0,markerX=-1;
+let customSpot=null,fieldWater=null;
 let opening=false, lightProgress=.5, lightStrength=1, waveDirection=1, bubbleBursts=[];
 const lightSelect={value:'day'};
 let shore='jeju';
@@ -215,7 +216,7 @@ function drawWave(horizon){
     const marker=markerX;
     const edge=Math.min(1,waterLevel*14,(1-waterLevel)*14);
     const taper=marker<0?1:1-(1-edge)*Math.exp(-(((x-marker)/18)**2));
-    return horizon+taper*(amp*(Math.sin(phase)+displayedWind*.25*Math.sin(phase*2+.6))
+    return horizon+taper*(customSpot?.225:1)*(amp*(Math.sin(phase)+displayedWind*.25*Math.sin(phase*2+.6))
       +(1.1+displayedWind*2)*Math.sin(short));
   }
   function trace(offset=0){
@@ -223,7 +224,7 @@ function drawWave(horizon){
     for(let x=4;x<width;x+=4)drawing.lineTo(x,surface(x)+offset);
     drawing.lineTo(width,surface(width)+offset);
   }
-  if(!opening)drawShoreLife(surface);
+  if(!opening&&!customSpot)drawShoreLife(surface);
   drawing.save();
   drawing.beginPath();trace();drawing.lineTo(width,height);drawing.lineTo(0,height);drawing.closePath();drawing.clip();
   const depth=height-horizon;
@@ -235,6 +236,7 @@ function drawWave(horizon){
       [shallow,'#126c7b'],[.46,'#0d5268'],[.76,'#0a3d57'],[1,'#082b41']]);
   if(shore==='south')fillGradient(horizon-24,height,[[0,'#4baca490'],[shallow*.48,'#277f77d9'],[shallow,'#236762'],[1,'#102f3a']]);
   if(shore==='east')fillGradient(horizon-24,height,[[0,'#589dbf99'],[shallow*.48,'#316d94e0'],[shallow,'#23577a'],[1,'#101e42']]);
+  if(customSpot){drawing.save();drawing.globalCompositeOperation='destination-over';fillGradient(horizon-24,height,[[0,'#227983'],[.48,'#125a6e'],[1,'#082b41']]);drawing.fillRect(0,horizon-25,width,depth+25);drawing.restore();fillGradient(horizon-24,height,[[0,'#306784fa'],[.16,'#2c7591ea'],[.36,'#237788a6'],[.57,'#166e7798'],[.79,'#123b4fe4'],[1,'#0b2235']]);}
   drawing.fillRect(0,horizon-25,width,depth+25);
   const tone=air[lightSelect.value];
   drawing.save();drawing.globalAlpha=lightStrength;
@@ -263,7 +265,53 @@ function drawWave(horizon){
     drawing.bezierCurveTo(x+len*.26,y-6,x+len*.57,y+3,x+len,y-1.4);
     drawing.strokeStyle=light;drawing.lineWidth=.6+random(seed+4)*.8;drawing.stroke();
   }
-  if(!opening){
+  if(customSpot){
+    drawing.save();
+    const lightPool=(x,y,rx,ry,inside,outside)=>{
+      drawing.save();drawing.translate(x,y);drawing.scale(rx,ry);
+      const g=drawing.createRadialGradient(0,0,.02,0,0,1);
+      g.addColorStop(0,inside);g.addColorStop(1,outside);
+      drawing.fillStyle=g;drawing.fillRect(-1,-1,2,2);drawing.restore();
+    };
+    lightPool(width*.12,horizon+depth*.45,width*.64,depth*.20,'#83e2ad65','#83e2ad00');
+    lightPool(width*.76,horizon+depth*.52,width*.45,depth*.19,'#67c6a44e','#67c6a400');
+    lightPool(width*.52,horizon+depth*.72,width*.72,depth*.28,'#09263b66','#09263b00');
+    drawing.restore();
+    // Moving photo-derived microtexture is projected onto the native water plane.
+    // Nearshore is mostly transparent; the open water gains progressively more contrast.
+    if(fieldWater?.complete&&fieldWater.naturalWidth){
+      const depth=height-horizon,dir=waveDirection<0?-1:1,phase=T=>T*(.58+displayedWind*1.22);
+      const surfAlpha=(d)=>.20+.37*d+.23*displayedWind;
+      drawing.save();drawing.imageSmoothingEnabled=true;
+      const bands=[.005,.027,.065,.118,.195,.291,.418,.572,.747,.946,1.18];
+      for(let i=0;i<bands.length-1;i++){
+        const v=bands[i],gap=bands[i+1]-v,Y=horizon+depth*v,dy=depth*gap*1.66;
+        const dx=(width*.18+width*(.54+v*.12)*Math.pow(Math.max(.02,v),.46))*1.25;
+        const p=phase(waveTime)*dir;
+        const speed=(2+v*11),tilt=Math.sin(p*.61+i*1.06)*(1+v*4),pan=i*37+p*speed;
+        drawing.globalAlpha=surfAlpha(v)*(lightSelect.value==='night'?.50:lightSelect.value==='dusk'?.76:1);
+        let x=((pan%dx)+dx)%dx-dx;
+        let n=0;
+        for(;x<width+3;x+=dx*.91,n++){
+          const y=Y+tilt+Math.sin(n*1.73+i)*dy*.06;
+          drawing.drawImage(fieldWater,x,y,dx,dy);
+        }
+      }
+      drawing.restore();
+    }
+    // Broad, perspective-correct ocean bands; native coast waves supply time and wind.
+    for(let i=0;i<235;i++){
+      const v=Math.pow(random(i*33+19),1.38), phase=waveTime*(1.08+displayedWind*.42);
+      const x=((random(i*33+8)*(width+180)+Math.sin(phase*.55+i)*(.9+v*11)+phase*(2+v*5))%(width+180)+(width+180))%(width+180)-90;
+      const y=horizon+8+v*depth*.85+Math.sin(phase+i*1.28)*(1+8*v);
+      const len=4+(14+random(i*33+7)*72)*(.15+v*.85),a=(.042+random(i*33+4)*.17)*(.72+v*.28);
+      const q=drawing.createLinearGradient(x,y,x+len,y);
+      q.addColorStop(0,'#aaffed00');q.addColorStop(.44,'rgba(166,224,216,'+a+')');q.addColorStop(1,'#c8fff500');
+      const rise=.32+v*3;
+      drawing.beginPath();drawing.moveTo(x,y);drawing.bezierCurveTo(x+len*.26,y-rise,x+len*.42,y+rise*.63,x+len*.64,y-rise*.52);drawing.quadraticCurveTo(x+len*.81,y-rise*.62,x+len,y+rise*.27);drawing.strokeStyle=q;drawing.lineWidth=.39+v*1.62;drawing.stroke();
+      if(i%3===0){drawing.strokeStyle='rgba(5,24,40,'+a*.68+')';drawing.beginPath();drawing.moveTo(x+len*.15,y+1+rise);drawing.quadraticCurveTo(x+len*.40,y+.5,x+len*.85,y+1.5+rise);drawing.stroke();}
+    }
+  }else if(!opening){
     if(!motion.matches)bubbleBursts=drawBubbles(horizon,x=>surface(x)-horizon);
     underwater(horizon,depth);
   }
@@ -818,6 +866,8 @@ return {ready, render(frame){
     terrain.height=Math.max(1,Math.round(height));
     ratio=1;paintLand();
   }
+  customSpot=frame.customSpot??null;
+  if(customSpot&&!fieldWater){fieldWater=new Image();fieldWater.src=new URL("gim-water.webp",assetBase).href;}
   opening=frame.opening;time=frame.elapsed;
   waveDirection=frame.windDirection;
   waveTime+=frame.dt*waveDirection;
@@ -827,8 +877,13 @@ return {ready, render(frame){
   lightSelect.value=frame.light;
   bubbleBursts=[];
   drawing.clearRect(0,0,width,height);
-  drawing.drawImage(terrain,0,0,width,height);
+  if(customSpot)customSpot.renderLayer(drawing,width,height,time,false,displayedWind,frame.horizon,frame.spotLevel,frame.dt);
+  else drawing.drawImage(terrain,0,0,width,height);
   const markerY=drawWave(frame.horizon);
+  if(customSpot){
+    customSpot.contact(drawing,width,height,time,displayedWind,frame.horizon,waveDirection);
+    customSpot.renderLayer(drawing,width,height,time,true,displayedWind,frame.horizon);
+  }
   drawing.save();drawing.globalCompositeOperation='source-atop';
   drawing.fillStyle=air[frame.light].grade;drawing.fillRect(0,0,width,height);
   if(frame.weatherShade){drawing.fillStyle=frame.weatherShade;drawing.fillRect(0,0,width,height);}

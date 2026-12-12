@@ -4406,7 +4406,7 @@ function renderTide(data,name,isToday,isRealToday){
     updateGaugeLabels(data,cur);
     // 현재 조석 컨텍스트 저장
     currentTideContext={
-      level:cur.level,high:maxL,low:minL,isFalling,
+      level:cur.level,high:maxL,low:minL,isFalling,station:name,visualLow:dayMinL,
       highTime:nearHigh?nearHigh.time:'',lowTime:nearLow?nearLow.time:''
     };
     // 조류 인포 (오늘만)
@@ -6247,6 +6247,7 @@ syncAdBanner();
 </script>
 
 <script src="assets/coastal/scene.js"></script>
+<script src="assets/coastal/gimnyeong.js"></script>
 <script>
 (() => {
 'use strict';
@@ -6262,7 +6263,7 @@ const ruler=document.getElementById('coastal-gauge');
 const hero=document.getElementById('hero-inner');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const selection={region:'jeju'};
-let approvedScene=null,approvedSceneFailed=false, approvedTheme=null;
+let approvedScene=null,approvedSceneFailed=false, approvedTheme=null, gimnyeongScene=null;
 
 let width=0,height=0,last=0,elapsed=0,regionEnteredAt=0,moving=!reduced.matches;
 let cloudDrift=0,lastCloudFrame=0;
@@ -7083,7 +7084,7 @@ function drawSky(tod,condition,lighting,opening=null){
    const rgb=hex=>[1,3,5].map(offset=>parseInt(hex.slice(offset,offset+2),16));
    return rgba(mix(mix(rgb(atmosphere.dawn.sky[i]),rgb(atmosphere.day.sky[i]),dawnBlend),
      rgb(atmosphere.dusk.sky[i]),duskBlend),1);
- }):air.sky;
+ }):mode==='day'&&currentStation==='김녕'&&!intro?['#5e8fb3','#98c2d5','#cadcde']:air.sky;
   // Keep the cloud deck and solar disc above the highest tide, including wave crests.
   const skyBand=Math.max(height*.24,height*GAUGE_TOP-22);
  const skyColor=sky.createLinearGradient(0,0,0,skyDepth);
@@ -7322,9 +7323,18 @@ function paint(now) {
         const light=tod==='night'||tod==='evening'?'night':tod==='dawn'||tod==='dusk'?'dusk':'day';
         const snow=!welcome&&[71,73,75,77,85,86].includes(currentWeatherCode);
         const weatherShade=snow?'#697f983d':condition==='storm'?'#14213966':/rain|shower|drizzle/.test(condition)?'#233b5154':condition==='cloudy'?'#46617333':null;
+        // Use only the tide values already resolved by the live app; do not feed the scene back into forecasts.
+        const isGimnyeong=!welcome&&currentStation==='김녕'&&selectedDateOffset===0;
+        const sourceLevel=gaugeDrag?predictGaugePosition(_lastPct,gaugeDrag.interval.previous,gaugeDrag.interval.next).level:currentTideContext.level;
+        const hasGimnyeongTide=isGimnyeong&&currentTideContext.station==='김녕'&&Number.isFinite(sourceLevel);
+        if(hasGimnyeongTide&&!gimnyeongScene&&window.createGimnyeongCoast)gimnyeongScene=window.createGimnyeongCoast();
+        const spot=hasGimnyeongTide?gimnyeongScene:null;
+        // 220 cm is the reference photo's high-water look. The forecast low gives only a visual lower anchor.
+        const visualLow=Math.max(20,Math.min(110,Number.isFinite(currentTideContext.visualLow)?currentTideContext.visualLow:currentTideContext.low));
+        const spotLevel=-90+(sourceLevel-visualLow)*180/(220-visualLow);
         const markerY=approvedScene.render({
-          width,height,region,horizon,dt,elapsed,opening:welcome,light,weatherShade,snow,
-          wind:strength,windDirection:direction,
+          width,height,region,horizon:spot?height*.39:horizon,dt,elapsed,opening:welcome,light,weatherShade,snow,
+          customSpot:spot,spotLevel,wind:spot?.16+.78*smoothstep(1.5,13,wind):strength,windDirection:direction,
           lightProgress:lighting.progress,lightStrength:lighting.daylight*lighting.openness,
           waterLevel:Math.max(0,Math.min(1,(GAUGE_BOTTOM-horizon/height)/(GAUGE_BOTTOM-GAUGE_TOP))),
           markerX:welcome?-1:markerX
@@ -7334,9 +7344,11 @@ function paint(now) {
         const base=blend(bottom,light==='night'?'#0818326f':light==='dusk'?'#502b5530':null);
         document.documentElement.style.setProperty('--page-sea',rgba(blend(base,weatherShade),1));
         if(markerY!==null){
-          ctx.beginPath();ctx.arc(markerX,markerY,5,0,Math.PI*2);
+          ctx.beginPath();ctx.arc(markerX,spot?horizon:markerY,5,0,Math.PI*2);
           ctx.fillStyle='#a8e8db';ctx.fill();ctx.lineWidth=1;ctx.strokeStyle='#d9fff4';ctx.stroke();
         }
+        const visual=spot?'gimnyeong':region;
+        if(ocean.dataset.coastVisual!==visual)ocean.dataset.coastVisual=visual;
         schedule(true);return;
       }
     }catch(error){

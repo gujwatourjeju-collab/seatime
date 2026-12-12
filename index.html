@@ -6268,7 +6268,7 @@ const ruler=document.getElementById('coastal-gauge');
 const hero=document.getElementById('hero-inner');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const selection={region:'jeju'};
-let approvedScene=null,approvedSceneFailed=false, approvedTheme=null, gimnyeongScene=null;
+let approvedScene=null,approvedSceneFailed=false, approvedTheme=null, gimnyeongScene=null, gimnyeongWaterOffset=null;
 
 let width=0,height=0,last=0,elapsed=0,regionEnteredAt=0,moving=!reduced.matches;
 let cloudDrift=0,lastCloudFrame=0;
@@ -7337,9 +7337,15 @@ function paint(now) {
         // 220 cm is the reference photo's high-water look. The forecast low gives only a visual lower anchor.
         const visualLow=Math.max(20,Math.min(110,Number.isFinite(currentTideContext.visualLow)?currentTideContext.visualLow:currentTideContext.low));
         const spotLevel=-90+(sourceLevel-visualLow)*180/(220-visualLow);
+        // Subtle ebb/flood motion at the open-water boundary, independently of the fixed rock camera.
+        if(spot){
+          const offset=.056*(1-smoothstep(-90,90,spotLevel));
+          if(gimnyeongWaterOffset===null||!moving)gimnyeongWaterOffset=offset;
+          else gimnyeongWaterOffset+=(offset-gimnyeongWaterOffset)*(1-Math.exp(-dt*7));
+        }else gimnyeongWaterOffset=null;
         const markerY=approvedScene.render({
           width,height,region,horizon:spot?height*.39:horizon,dt,elapsed,opening:welcome,light,weatherShade,snow,
-          customSpot:spot,spotLevel,wind:spot?.16+.78*smoothstep(1.5,13,wind):strength,windDirection:direction,
+          customSpot:spot,spotLevel,spotWaterline:spot?height*(.39+gimnyeongWaterOffset):null,wind:spot?.16+.78*smoothstep(1.5,13,wind):strength,windDirection:direction,
           lightProgress:lighting.progress,lightStrength:lighting.daylight*lighting.openness,
           waterLevel:Math.max(0,Math.min(1,(GAUGE_BOTTOM-horizon/height)/(GAUGE_BOTTOM-GAUGE_TOP))),
           markerX:welcome?-1:markerX

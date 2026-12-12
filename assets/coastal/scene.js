@@ -879,7 +879,7 @@ return {ready, render(frame){
   drawing.clearRect(0,0,width,height);
   if(customSpot)customSpot.renderLayer(drawing,width,height,time,false,displayedWind,frame.horizon,frame.spotLevel,frame.dt);
   else drawing.drawImage(terrain,0,0,width,height);
-  const markerY=drawWave(frame.horizon);
+  const markerY=drawWave(frame.spotWaterline??frame.horizon);
   if(customSpot){
     customSpot.contact(drawing,width,height,time,displayedWind,frame.horizon,waveDirection);
     customSpot.renderLayer(drawing,width,height,time,true,displayedWind,frame.horizon);

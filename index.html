@@ -832,6 +832,11 @@ body.zen-mode #zen-next-tide{display:block}
   transition:all .2s;z-index:200;
   box-shadow:0 4px 20px rgba(0,0,0,.4);
 }
+@media (orientation:landscape) and (max-height:600px){
+  body[data-entry="main"]:has(#ocean[data-coast-visual="gimnyeong"]) #refresh-btn{
+    right:auto;left:calc(env(safe-area-inset-left,0px) + 16px);
+  }
+}
 #refresh-btn:active{transform:scale(.88)}
 #refresh-btn.spinning svg{animation:spin .7s linear}
 @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}

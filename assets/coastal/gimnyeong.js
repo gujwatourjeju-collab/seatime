@@ -29,6 +29,8 @@ for(let i=0;i<n;i++){const [a,b]=tile(i/n),[d,c]=tile((i+1)/n);const base=p=>[p[
 walk([[-3.12,1.70],[-3.24,.85],[-1.73,-.74],[.30,-.77]],.45,.59,22,.95,1.04);
 walk([[.28,-.76],[1.81,-1.78],[3.82,-2.17],[6.28,-.89]],.59,.65,23,1.04,1.13);
 walk([[6.265,-.898],[7.45,-.276],[8.62,-.39],[12.8,-.67]],.65,.72,28,1.13,1.31);
+// A stable camera may show farther along the path on wide displays.
+walk([[12.79,-.67],[17.7,-1.02],[26.8,-.86],[36.8,-1.05]],.72,.76,76,1.31,1.31);
 // The coast sits behind the curving causeway, leaving an open bay beside the two pools.
 for(let k=0;k<61;k++){const x=2.55+rnd()*5.4,y=-3.81+rnd()*1.27+x*.085;rock(x,y,.39+Math.max(0,(x-3.5)*.08),.19+rnd()*.32,.14+rnd()*.30,6,38+Math.floor(rnd()*25));}
 for(let k=0;k<83;k++){
@@ -127,6 +129,14 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
     }
     ctx.restore();
   }
+  function camera(w,h,horizon){
+    if(w<=h){
+      return {sx:w/1080,sy:Math.min(h*.46,w*.81)/550,ox:0,oy:horizon+Math.max(29,h*.073)};
+    }
+    // Scale both axes from one zoom in landscape. Expand the view instead of stretching the coast.
+    const sx=Math.min(w/1080,h*1.34/1080),sy=sx*1.52;
+    return {sx,sy,ox:w*.43-377*sx,oy:h*.677-245*sy};
+  }
   let smoothV=null;
   return {renderLayer(out,w,h,t,above,wind,horizon,spotLevel,dt){
     if(!above){
@@ -135,8 +145,7 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
       else smoothV+=(next-smoothV)*(1-Math.exp(-dt*13));
     }
     ctx=out;
-    const H=height(smoothV), sx=w/1080,sy=Math.min(h*.46,w*.81)/550;
-    const originY=horizon+Math.max(29,h*.073);
+    const H=height(smoothV),{sx,sy,ox,oy}=camera(w,h,horizon);
     let pattern=patterns.get(ctx);if(!pattern){pattern=ctx.createPattern(grain,'repeat');patterns.set(ctx,pattern);}
     let tiles=fieldTiles.get(ctx);
     if(!tiles&&fieldBasalt.complete&&fieldDressed.complete&&fieldBasalt.naturalWidth&&fieldDressed.naturalWidth){
@@ -146,13 +155,13 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
         tiles={rough,cut};fieldTiles.set(ctx,tiles);
       }
     }
-    ctx.save();ctx.translate(0,originY);ctx.scale(sx,sy);
+    ctx.save();ctx.translate(ox,oy);ctx.scale(sx,sy);
     for(const o of mesh){
       if(above?o.hi<H:o.lo>=H)continue;
       const src=(above?o.lo>=H:o.hi<H)?o.pts:clip(o.pts,H,above);
       if(src.length<3)continue;
       const p=src.map(pt=>P(...pt));
-      if(p.every(v=>v[0]<-4||v[0]>1084)&&p.every(v=>Math.sign(v[0]-540)===Math.sign(p[0][0]-540)))continue;
+      if(p.every(v=>ox+v[0]*sx<-8)||p.every(v=>ox+v[0]*sx>w+8))continue;
       const yy=p.map(v=>v[1]),top=Math.min(...yy),bottom=Math.max(...yy);
       if(bottom-top<.2)continue;
       if(above){const depth=o.pts.reduce((s,v)=>s+v[2],0)/o.pts.length;
@@ -173,12 +182,12 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
     if(above)drawAlgae(H,t);else floorLight(H,t,wind);
     ctx.restore();
   },contact(out,w,h,t,wind,horizon,dir){
-    const H=height(smoothV),sx=w/1080,sy=Math.min(h*.46,w*.81)/550,oy=horizon+Math.max(29,h*.073);
+    const H=height(smoothV),{sx,sy,ox,oy}=camera(w,h,horizon);
 
     const calm=Math.max(0,Math.min(1,wind));
     const direction=dir<0?-1:1;
     const azimuth=[.64*direction,-.77];
-    function screen(x,y,z){const [u,v]=P(x,y,z);return [u*sx,oy+v*sy];}
+    function screen(x,y,z){const [u,v]=P(x,y,z);return [ox+u*sx,oy+v*sy];}
     function ringStroke(a,b,lift,alpha,shadow){
       out.beginPath();out.moveTo(a[0],a[1]);
       out.quadraticCurveTo((a[0]+b[0])/2,(a[1]+b[1])/2-lift,b[0],b[1]);

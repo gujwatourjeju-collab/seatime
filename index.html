@@ -343,7 +343,7 @@ body:not([data-entry="main"]) #ocean :is(#ocean-water,#horizon,#sky-sun,#sky-moo
 .hdr-left svg{opacity:.85;transition:opacity .2s}
 .hdr-left:active svg{opacity:1}
 #hdr-wx{display:none;flex-direction:column;gap:2px;padding:0 4px;cursor:pointer;white-space:nowrap}
-#hdr-wx.show{display:flex}
+#hdr-wx:not(:empty){display:flex}
 #hdr-wx:active{opacity:.7;transition:opacity .1s}
 #hdr-wx .hw-line1{display:flex;align-items:center;gap:5px;font-size:.74rem;color:#fff;font-weight:500;text-shadow:0 1px 2px rgba(0,0,0,.4)}
 #hdr-wx .hw-line2{display:flex;align-items:center;gap:8px;font-size:.74rem;color:#fff;font-weight:500;text-shadow:0 1px 2px rgba(0,0,0,.4)}

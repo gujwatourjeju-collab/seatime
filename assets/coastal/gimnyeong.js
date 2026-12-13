@@ -24,10 +24,15 @@ surface([pt(a,d,lo),pt(b,d,lo),pt(b,d,z),pt(a,d,z)],gray(co-24),'#38443d',{kind:
 surface([pt(a,o,z),pt(b,o,z),pt(b,d,z),pt(a,d,z)],gray(co+(j<2?12:28)),j<2?null:'#59594e');}
 const lerp=(a,b,t)=>a+(b-a)*t;
 function bez(a,b,c,d,t){const s=1-t;return a.map((v,i)=>v*s*s*s+3*b[i]*t*s*s+3*c[i]*t*t*s+d[i]*t*t*t);}
-function walk(coords,w0,w1,n,z0,z1){function tile(t){const p=bez(...coords,t),q=bez(...coords,t+.001);const len=Math.hypot(q[0]-p[0],q[1]-p[1]),nx=-(q[1]-p[1])/len,ny=(q[0]-p[0])/len; const w=lerp(w0,w1,t)/2,z=lerp(z0,z1,t)+Math.sin(t*20)*.006;return [[p[0]+nx*w,p[1]+ny*w,z],[p[0]-nx*w,p[1]-ny*w,z]];}
+function walk(coords,w0,w1,n,z0,z1,profile=()=>0){function tile(t){const p=bez(...coords,t),q=bez(...coords,t+.001);const len=Math.hypot(q[0]-p[0],q[1]-p[1]),nx=-(q[1]-p[1])/len,ny=(q[0]-p[0])/len; const w=lerp(w0,w1,t)/2,z=lerp(z0,z1,t)+profile(t)+Math.sin(t*20)*.006;return [[p[0]+nx*w,p[1]+ny*w,z],[p[0]-nx*w,p[1]-ny*w,z]];}
 for(let i=0;i<n;i++){const [a,b]=tile(i/n),[d,c]=tile((i+1)/n);const base=p=>[p[0],p[1],-.13];surface([a,d,base(d),base(a)],gray(63+i%4*6),'#3e4840',{kind:'basin',nx:a[0]-b[0],ny:a[1]-b[1]});surface([b,c,base(c),base(b)],gray(58+i%4*6),'#3e4840',{kind:'basin',nx:b[0]-a[0],ny:b[1]-a[1]});surface([a,b,c,d],gray(121+i%5*4),'#626459');}}
 walk([[-3.12,1.70],[-3.24,.85],[-1.73,-.74],[.30,-.77]],.45,.59,22,.95,1.04);
-walk([[.28,-.76],[1.81,-1.78],[3.82,-2.17],[6.28,-.89]],.59,.65,23,1.04,1.13);
+// Local low point on the right-hand causeway. Visual relief only, not surveyed elevations.
+function eastSaddle(t){
+  const u=Math.min(1,Math.abs(t-.61)/.39);
+  return -.235*(1-u*u)**2;
+}
+walk([[.28,-.76],[1.81,-1.78],[3.82,-2.17],[6.28,-.89]],.59,.65,23,1.04,1.13,eastSaddle);
 walk([[6.265,-.898],[7.45,-.276],[8.62,-.39],[12.8,-.67]],.65,.72,28,1.13,1.31);
 // A stable camera may show farther along the path on wide displays.
 walk([[12.79,-.67],[17.7,-1.02],[26.8,-.86],[36.8,-1.05]],.72,.76,76,1.31,1.31);

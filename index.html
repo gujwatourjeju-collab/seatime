@@ -2669,7 +2669,7 @@ function renderCurrentInfo(tn){
 
   // 해루질 (서해·남해·제주시 지역만)
   const forageRow=document.getElementById('ci-forage-row');
-  const JEJU_CITY_STATIONS=['김녕','청굴물','제주','한림','추자도'];
+  const JEJU_CITY_STATIONS=['김녕','제주','한림','추자도'];
   const s=currentStation?getStation(currentStation):null;
   const showForage=s&&(s.region==='west'||s.region==='south'||(s.region==='jeju'&&JEJU_CITY_STATIONS.includes(currentStation)));
   if(showForage){
@@ -3574,7 +3574,6 @@ const STATIONS={
   '함덕':{type:'single',obs:'DT_0004',scale:1.07,timeCorr:-9,lat:33.543,lng:126.669,region:'jeju'},
   '표선':{type:'single',obs:'DT_0022',scale:1.15,timeCorr:0,tcH:-11,tcL:-14,lat:33.32,lng:126.83,region:'jeju'},
   '김녕':{type:'single',obs:'DT_0004',timeCorr:-19,scale:0.95,lat:33.558,lng:126.751,region:'jeju'},
-  '청굴물':{type:'single',obs:'DT_0004',timeCorr:-20,scale:0.95,lat:33.558,lng:126.769,region:'jeju'},
   '제주':{type:'single',obs:'DT_0004',lat:33.5275,lng:126.543,region:'jeju'},
   '성산포':{type:'single',obs:'DT_0022',lat:33.4747,lng:126.927,region:'jeju'},
   '서귀포':{type:'single',obs:'DT_0061',lat:33.2468,lng:126.561,region:'jeju'},
@@ -3806,7 +3805,7 @@ function renderCustomPointList(){
       h+=`<div class="cp-item" onclick="pickCustomPoint('${cp.name}')">
         <div class="cp-item-info">
           <div class="cp-item-name">📌 ${cp.name}</div>
-          <div class="cp-item-station">기준: ${cp.nearest_station} · ${haversine(cp.lat,cp.lng,STATIONS[cp.nearest_station]?.lat||0,STATIONS[cp.nearest_station]?.lng||0).toFixed(1)}km</div>
+          <div class="cp-item-station">기준: ${cp.nearest_station} · ${STATIONS[cp.nearest_station]?`${haversine(cp.lat,cp.lng,STATIONS[cp.nearest_station]?.lat||0,STATIONS[cp.nearest_station]?.lng||0).toFixed(1)}km`:"기존 기준점"}</div>
         </div>
         <span class="cp-item-del" onclick="event.stopPropagation();deleteCustomPoint('${cp.id}')">삭제</span>
       </div>`;
@@ -4977,7 +4976,8 @@ async function startNearbyEntry(){
   const nearby=await getStartupNearbyStation();
   if(startedAt!==openingStartedAt||currentStation||document.body.dataset.entry!=='loading')return;
 
-  const last=localStorage.getItem('lastStation');
+  const savedStation=localStorage.getItem('lastStation');
+  const last=savedStation==='청굴물'?'김녕':savedStation;
   if(!nearby&&last&&!getStation(last)){
     // A saved custom point may need its locally cached account data.
     try{
@@ -5881,6 +5881,7 @@ async function loadFavorites(){
     // 테이블 없으면 로컬스토리지 fallback
     try{favorites=JSON.parse(localStorage.getItem('fav_'+currentUser.id)||'[]');}catch(e2){favorites=[];}
   }
+  favorites=favorites.filter(name=>!HIDDEN_STATIONS.includes(name));
   updateFavStar();
   renderFavGrid();
 }

@@ -4609,52 +4609,64 @@ function showError(msg){document.getElementById('tide-list').innerHTML=`<div cla
 const WIND_DIRS=["북","북동","동","남동","남","남서","서","북서"];
 const WIND_DIR_ARROWS=["↓","↙","←","↖","↑","↗","→","↘"];
 function windDir(deg){return WIND_DIRS[Math.round(deg/45)%8]||"북";}
-function wxEmoji(v){return v===0?"☀️":v<=2?"🌤":v===3?"☁️":v<=48?"🌫":v<=55?"🌦":v<=65?"🌧":v<=75?"❄️":v<=82?"🌧":"⛈";}
-function wxName(v){return v===0?"맑음":v<=2?"대체로 맑음":v===3?"흐림":v<=48?"안개":v<=55?"이슬비":v<=65?"비":v<=75?"눈":v<=82?"소나기":"뇌우";}
+function wxEmoji(v,day=1){return v===0?(day?'☀️':'🌙'):v<=2?(day?'🌤':'☁️'):v===3?'☁️':v<=48?'🌫':v<=67?'🌧':v<=77||v===85||v===86?'❄️':v<=82?'🌧':'⛈';}
+function wxName(v){return v===0?'맑음':v<=2?'대체로 맑음':v===3?'흐림':v<=48?'안개':v<=57?'이슬비':v<=67?'비':v<=77||v===85||v===86?'눈':v<=82?'소나기':'뇌우';}
 function windLabel(v){return v<1.5?"잔잔":v<3.3?"약한":v<5.4?"산들":v<7.9?"건들":v<10.7?"흔들":"강풍";}
-let wxCache={};
-async function loadWeather(lat,lng){
+let wxSeq=0, wxController, wxSnapshot;
+const wxTTL=600000;
+function wxDate(offset=0){return new Date(Date.now()+32400000+offset*86400000).toISOString().slice(0,10);}
+function clearWx(label){
+  currentWeatherDetail=null;wxSnapshot=null;
+  window.__app.marineData=null;window.__app.currentWaveHeight=null;
+  $('hdr-wx').textContent=label;$('wx-text').textContent=label;$('wx-icon').style.display='none';
+  closeWeatherSheet();checkWeatherAlert(0,0);
+  coastalCloudCover=null;currentWindDirection=null;currentWeatherCode=0;
+  if(currentStation)applyTheme(getStation(currentStation)?.region,0,0);
+  updateSkyObjects(0,0);
+}
+async function wxRequest(url,signal){
+  for(let i=0;i<2&&!signal.aborted;i++){
+    const ctrl=new AbortController(),cancel=()=>ctrl.abort();
+    signal.addEventListener('abort',cancel);
+    const timer=setTimeout(cancel,7000);
+    try{
+      const res=await fetch(url,{cache:'no-store',signal:ctrl.signal});
+      if(res.ok)return await res.json();
+    }catch(e){if(signal.aborted)return null;}
+    finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);}
+  }
+  return null;
+}
+async function loadWeather(lat,lng,force=false){
+  const seq=++wxSeq, station=currentStation, offset=selectedDateOffset, target=wxDate(offset);
+  const key=station+'|'+lat+'|'+lng+'|'+target;
+  wxController?.abort();wxController=new AbortController();
+  const signal=wxController.signal;
+  if(wxSnapshot?.key!==key)clearWx('날씨 조회 중');
+  if(offset<0||offset>=7){clearWx(offset<0?'과거 날씨 조회 불가':'예보 기간 초과');return;}
   try{
-    const cacheKey=`${lat.toFixed(2)}_${lng.toFixed(2)}_${new Date().toDateString()}`;
-    let data=wxCache[cacheKey];
-    // Marine API — 캐시 여부와 무관하게 항상 호출
-    window.__app.currentWaveHeight=null;window.__app.marineData=null;
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=is_day,wind_speed_10m,wind_direction_10m,weather_code,temperature_2m,relative_humidity_2m,apparent_temperature&hourly=is_day,weather_code,temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&daily=weather_code,wind_speed_10m_max,wind_direction_10m_dominant,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max&wind_speed_unit=ms&timezone=Asia/Seoul`;
     const marineUrl=`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lng}&current=sea_surface_temperature&hourly=wave_height&timezone=Asia/Seoul`;
-    const marinePromise=(async()=>{for(let i=0;i<3;i++){try{const r=await fetch(marineUrl);if(r.ok)return await r.json();}catch(e){}if(i<2)await new Promise(r=>setTimeout(r,800*(i+1)));}return null;})();
-    if(!data){
-      const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=wind_speed_10m,wind_direction_10m,weather_code,temperature_2m,relative_humidity_2m,apparent_temperature&hourly=weather_code,temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&daily=weather_code,wind_speed_10m_max,wind_direction_10m_dominant,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max&wind_speed_unit=ms&timezone=Asia/Seoul`;
-      // 실패시 최대 2회 재시도
-      let res=null;
-      for(let attempt=0;attempt<3;attempt++){
-        try{
-          const r=await fetch(url);
-          if(r.ok){res=r;break;}
-        }catch(e){
-          if(attempt<2)await new Promise(r=>setTimeout(r,1200*(attempt+1)));
-        }
-      }
-      if(!res)throw new Error(navigator.onLine?'날씨 서버 응답 없음':'오프라인 상태입니다');
-      data=await res.json();
-      wxCache[cacheKey]=data;
-    }
-    const dailyDates=data.daily?.time||[];const max=dailyDates.length;
-    const wx=_elWxText||(_elWxText=$('wx-text')),wi=_elWxIcon||(_elWxIcon=$('wx-icon'));
-    if(selectedDateOffset<0||selectedDateOffset>=max){wi.style.display='none';wx.textContent=selectedDateOffset<0?'과거 날씨 조회 불가':'예보 기간 초과';currentWeatherCode=0;if(currentStation)applyTheme(getStation(currentStation)?.region,0);updateSkyObjects(0);$('weather').classList.add('show');return;}
+    const reuse=!force&&wxSnapshot?.key===key&&Date.now()-wxSnapshot.at<wxTTL;
+    const data=reuse?wxSnapshot.data:await wxRequest(url,signal);
+    if(seq!==wxSeq||station!==currentStation||offset!==selectedDateOffset)return;
+    if(target!==wxDate(offset))return loadWeather(lat,lng,true);
+    const c=data?.current,dailyDates=data?.daily?.time||[],di=dailyDates.indexOf(target);
+    const age=Date.now()-Date.parse(c?.time+'+09:00');
+    if(di<0||(!offset&&c?.time?.slice(0,10)!==target)||!data.hourly?.time||!c||!(age>=-60000&&age<1800000)||
+       ![c.temperature_2m,c.weather_code,c.wind_speed_10m,c.wind_direction_10m,
+         data.daily.temperature_2m_max[di],data.daily.temperature_2m_min[di]].every(Number.isFinite))
+      throw Error('날씨 데이터 시각 또는 값 오류');
+    const wx=$('wx-text'),wi=$('wx-icon');
     let wCode,wSpeed,wDir;
     if(selectedDateOffset===0){wCode=data.current.weather_code;wSpeed=data.current.wind_speed_10m;wDir=data.current.wind_direction_10m;}
     else{
-      const targetDateStr=dateToStr(getOffsetDate(selectedDateOffset));
-      const iso=`${targetDateStr.slice(0,4)}-${targetDateStr.slice(4,6)}-${targetDateStr.slice(6,8)}`;
-      let di=dailyDates.indexOf(iso);
-      if(di<0)di=selectedDateOffset;
-      if(di>=max){wi.style.display='none';wx.textContent='예보 기간 초과';currentWeatherCode=0;if(currentStation)applyTheme(getStation(currentStation)?.region,0);updateSkyObjects(0);document.getElementById('weather').classList.add('show');return;}
       wCode=data.daily.weather_code[di];wSpeed=data.daily.wind_speed_10m_max[di];wDir=data.daily.wind_direction_10m_dominant[di];
     }
     // 구름량 추출 (hourly 데이터에서 현재 시간)
     let cloudData=null;
     if(data.hourly&&data.hourly.cloud_cover){
-      const nowH=new Date().getHours();
-      const todayISO=(()=>{const d=getOffsetDate(selectedDateOffset);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}T${String(nowH).padStart(2,'0')}:00`})();
+      const todayISO=target+'T'+c.time.slice(11,13)+':00';
       const ci=data.hourly.time?data.hourly.time.indexOf(todayISO):-1;
       if(ci>=0){cloudData={total:data.hourly.cloud_cover[ci]||0,low:data.hourly.cloud_cover_low?.[ci]||0,mid:data.hourly.cloud_cover_mid?.[ci]||0,high:data.hourly.cloud_cover_high?.[ci]||0};}
     }
@@ -4664,10 +4676,10 @@ async function loadWeather(lat,lng){
     const dir=windDir(wDir);
     // 날씨 상세 저장
     {
-      const di2=selectedDateOffset===0?0:(()=>{const t=dateToStr(getOffsetDate(selectedDateOffset)),iso=`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;let i=dailyDates.indexOf(iso);return i<0?selectedDateOffset:i;})();
+      const di2=di;
       const d=data.daily;
       currentWeatherDetail={
-        icon:wxEmoji(wCode),name:wxName(wCode),wCode,
+        icon:wxEmoji(wCode,offset?1:c.is_day),name:wxName(wCode),wCode,
         temp:selectedDateOffset===0?Math.round(data.current.temperature_2m):null,
         feel:selectedDateOffset===0?Math.round(data.current.apparent_temperature):null,
         humid:selectedDateOffset===0?Math.round(data.current.relative_humidity_2m):null,
@@ -4678,53 +4690,45 @@ async function loadWeather(lat,lng){
         wind:`${dir}풍 ${windLabel(wSpeed)} ${(wSpeed??0).toFixed(1)}m/s`,dir,wSpeed,wDeg:wDir
       };
     }
-    wi.style.display='inline';wi.textContent=wxEmoji(wCode);
-    // Marine 데이터 대기 (날씨와 병렬로 이미 시작됨)
-    const md=await marinePromise;
-    if(md&&md.hourly&&md.hourly.wave_height&&md.hourly.time){
-      window.__app.marineData=md;
-      const nowH2=new Date().getHours();const today2=new Date();
-      const tStr2=`${today2.getFullYear()}-${String(today2.getMonth()+1).padStart(2,'0')}-${String(today2.getDate()).padStart(2,'0')}T${String(nowH2).padStart(2,'0')}:00`;
-      const mIdx=md.hourly.time.indexOf(tStr2);
-      if(mIdx>=0&&md.hourly.wave_height[mIdx]!=null)window.__app.currentWaveHeight=md.hourly.wave_height[mIdx];
+    wi.style.display='inline';wi.textContent=currentWeatherDetail.icon;
+    if(!reuse){
+      wxSnapshot={key,data,at:Date.now()};
+      window.__app.marineData=null;window.__app.currentWaveHeight=null;
     }
-    // 헤더 좌측 날씨 표시
-    {const ws=(wSpeed??0).toFixed(1);
-    const wv=window.__app.currentWaveHeight!=null?window.__app.currentWaveHeight.toFixed(1)+'m':'--';
+    {const ws=wSpeed.toFixed(1);
     const hwEl=document.getElementById('hdr-wx');
     const heroWxEl=document.getElementById('hero-wx');
-    const rot=(wDir+180)%360;
-    const svgA=`<svg style="width:14px;height:14px;flex-shrink:0;color:rgba(255,255,255,.5);transform:rotate(${rot}deg)" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.4L12 16l6.8 4.7.7-.4Z"/></svg>`;
-    const wxIcon=wxEmoji(wCode);
-    const wxTemp=selectedDateOffset===0?Math.round(data.current.temperature_2m)+'°':(()=>{const di2=(()=>{const t=dateToStr(getOffsetDate(selectedDateOffset)),iso=`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;let i=dailyDates.indexOf(iso);return i<0?selectedDateOffset:i;})();const hi=Math.round(data.daily.temperature_2m_max[di2]),lo=Math.round(data.daily.temperature_2m_min[di2]);return `${hi}°/${lo}°`;})();
-    const seaTemp=md&&md.current&&md.current.sea_surface_temperature!=null?` 💧${Math.round(md.current.sea_surface_temperature)}°`:'';
-    const _wxName=wxName(wCode);
-    if(hwEl){hwEl.innerHTML=`<div class="hw-line1">${coastalIcon(wCode>=95?'storm':wCode>=51?'rain':wCode>=2?'cloud':getTimeOfDay()==='night'?'moon':'sun')}<strong>${wxTemp}</strong><span>${_wxName}</span></div><div class="hw-line2">${dir}풍 ${ws} m/s</div>`;hwEl.classList.add('show');}
+    const d=currentWeatherDetail;
+    const wxTemp=offset?`${d.hi}°/${d.lo}°`:d.temp+'°';
+    hwEl.innerHTML=`<div class="hw-line1"><span aria-hidden="true">${d.icon}</span><strong>${wxTemp}</strong><span>${d.name}</span></div><div class="hw-line2">${dir}풍 ${ws} m/s</div>`;
+    wx.textContent=d.name+' '+wxTemp;
     if(heroWxEl){heroWxEl.style.display='none';}}
-    const tempStr=selectedDateOffset===0?` ${Math.round(data.current.temperature_2m)}°`:(()=>{const di2=(()=>{const t=dateToStr(getOffsetDate(selectedDateOffset)),iso=`${t.slice(0,4)}-${t.slice(4,6)}-${t.slice(6,8)}`;let i=dailyDates.indexOf(iso);return i<0?selectedDateOffset:i;})();const hi=Math.round(data.daily.temperature_2m_max[di2]),lo=Math.round(data.daily.temperature_2m_min[di2]);return ` ${hi}°/${lo}°`;})();
-    wx.textContent=`${wxName(wCode)}${tempStr}`;
-    document.getElementById('weather').classList.add('show');
-  }catch(e){
-    console.error('날씨 오류:',e);
-    showToast('날씨 정보를 불러오지 못했어요');
-    // 이전 캐시에서 아무거나 찾기
-    const anyCache=Object.values(wxCache)[0];
-    if(anyCache){
-      return;
-    }
-    const wx=_elWxText||(_elWxText=$('wx-text')),wi=_elWxIcon||(_elWxIcon=$('wx-icon'));
-    if(wx){wi.style.display='none';wx.innerHTML='<span style="cursor:pointer;text-decoration:underline" onclick="if(currentStation){const s=getStation(currentStation);loadWeather(s.lat,s.lng);}">날씨 로드 실패 — 다시 시도</span>';}
     $('weather').classList.add('show');
-    if(currentStation)applyTheme(getStation(currentStation)?.region,0,0);
-    // 날씨 실패해도 기본 맑음으로 태양 표시
-    currentWeatherCode=0;
-    updateSkyObjects(0,0);
+    if($('wx-sheet').classList.contains('open'))openWeatherSheet();
+    if(reuse&&window.__app.marineData)return;
+    const md=await wxRequest(marineUrl,signal);
+    if(seq!==wxSeq||currentStation!==station||offset!==selectedDateOffset||!md?.hourly?.wave_height)return;
+    window.__app.marineData=md;
+    const i=md.hourly.time.indexOf(c.time.slice(0,13)+':00');
+    window.__app.currentWaveHeight=offset?null:md.hourly.wave_height[i]??null;
+    if($('wx-sheet').classList.contains('open'))openWeatherSheet();
+  }catch(e){
+    if(seq!==wxSeq)return;
+    console.error('날씨 오류:',e);clearWx('날씨 재시도');
   }
 }
+function resumeWx(){
+  if(document.hidden||!currentStation||selectedDateOffset!==0)return;
+  if(!wxSnapshot||Date.now()-wxSnapshot.at>=wxTTL||wxSnapshot.data.current.time.slice(0,10)!==wxDate()){
+    const s=getStation(currentStation);loadWeather(s.lat,s.lng,true);
+  }
+}
+document.addEventListener('visibilitychange',resumeWx);
+window.addEventListener('pageshow',e=>{if(e.persisted)resumeWx();});
 
 /* 날씨 상세 팝업 */
 function openWeatherSheet(){
-  const d=currentWeatherDetail;if(!d)return;
+  const d=currentWeatherDetail;if(!d){if(currentStation&&$('hdr-wx').textContent==='날씨 재시도'){const s=getStation(currentStation);loadWeather(s.lat,s.lng,true);}return;}
   const uvLabel=v=>v>=11?'극도로 높음':v>=8?'매우 높음':v>=6?'높음':v>=3?'보통':'낮음';
   document.getElementById('wxs-icon').textContent=d.icon;
   document.getElementById('wxs-name').textContent=d.name;
@@ -4743,7 +4747,7 @@ function openWeatherSheet(){
   const _wdRot=((d.wDeg||0)+180)%360;
   const heroSvg=`<svg style="width:12px;height:12px;vertical-align:-2px;color:rgba(255,255,255,.6);transform:rotate(${_wdRot}deg)" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.4L12 16l6.8 4.7.7-.4Z"/></svg>`;
   const md2=window.__app.marineData;
-  const seaTempStr=md2&&md2.current&&md2.current.sea_surface_temperature!=null?` · 💧${Math.round(md2.current.sea_surface_temperature)}°`:'';
+  const seaTempStr=!selectedDateOffset&&md2&&md2.current&&md2.current.sea_surface_temperature!=null?` · 💧${Math.round(md2.current.sea_surface_temperature)}°`:'';
   document.getElementById('wxs-hero-wind').innerHTML=`<span class="wxhw-dir">${heroSvg} ${d.dir}</span> ${(d.wSpeed??0).toFixed(1)}m/s <span class="wxhw-wave">파고 ${waveVal}${seaTempStr}</span>`;
   // 3시간 단위 예보
   renderHourlyForecast();
@@ -4755,41 +4759,42 @@ function renderHourlyForecast(){
   const el=document.getElementById('wxs-hourly');
   const s=currentStation?getStation(currentStation):null;
   if(!s){el.innerHTML='';return;}
-  const cacheKey=`${s.lat.toFixed(2)}_${s.lng.toFixed(2)}_${new Date().toDateString()}`;
-  const data=wxCache[cacheKey];
+  const data=wxSnapshot?.data;
   if(!data||!data.hourly){el.innerHTML='<div style="font-size:.5rem;color:rgba(255,255,255,.2)">시간별 데이터 없음</div>';return;}
   const h=data.hourly;
   const marine=window.__app.marineData;
-  const nowH=new Date().getHours();
-  // 오늘 날짜에 해당하는 시간 인덱스 찾기
-  const targetDate=getOffsetDate(selectedDateOffset);
-  const tStr=`${targetDate.getFullYear()}-${String(targetDate.getMonth()+1).padStart(2,'0')}-${String(targetDate.getDate()).padStart(2,'0')}`;
+  const tStr=wxDate(selectedDateOffset);
+  const slots=Array.from({length:8},(_,i)=>({time:tStr+'T'+String(i*3).padStart(2,'0')+':00'}));
+  const c=data.current;
+  if(selectedDateOffset===0){
+    const slot=slots.find(x=>x.time===c.time);
+    if(slot)slot.now=true;
+    else slots.push({time:c.time,now:true});
+    slots.sort((a,b)=>a.time.localeCompare(b.time));
+  }
   let rows='';
-  for(let hr=0;hr<=24;hr+=3){
-    const timeKey=hr<24?`${tStr}T${String(hr).padStart(2,'0')}:00`:`${tStr}T23:00`;
+  for(const {time:timeKey,now:isNow} of slots){
     const idx=h.time.indexOf(timeKey);
-    if(idx<0)continue;
-    const realHr=hr<24?hr:24;
-    const isNow=selectedDateOffset===0&&nowH>=realHr&&nowH<realHr+3&&realHr<24;
-    const wCode=h.weather_code[idx];
-    const temp=Math.round(h.temperature_2m[idx]);
-    const ws=(h.wind_speed_10m[idx]??0).toFixed(1);
-    const wd=h.wind_direction_10m[idx]??0;
+    if(!isNow&&idx<0)continue;
+    const val=k=>isNow?c[k]:h[k]?.[idx];
+    if(!['weather_code','temperature_2m','wind_speed_10m','wind_direction_10m'].every(k=>Number.isFinite(val(k))))continue;
+    const wCode=val('weather_code'),temp=Math.round(val('temperature_2m'));
+    const ws=val('wind_speed_10m').toFixed(1),wd=val('wind_direction_10m');
     const dir=windDir(wd);
-    const precip=h.precipitation?.[idx];
+    const precip=isNow?null:h.precipitation?.[idx];
     const precipStr=precip>0?`${precip.toFixed(1)}mm`:'';
     // 파고
-    let waveStr='--';
-    if(marine&&marine.hourly&&marine.hourly.wave_height){
+    let waveStr=isNow&&window.__app.currentWaveHeight!=null?window.__app.currentWaveHeight.toFixed(2)+'m':'--';
+    if(!isNow&&marine&&marine.hourly&&marine.hourly.wave_height){
       const mIdx=marine.hourly.time?.indexOf(timeKey);
       if(mIdx>=0&&marine.hourly.wave_height[mIdx]!=null){
         waveStr=marine.hourly.wave_height[mIdx].toFixed(2)+'m';
       }
     }
-    const timeLabel=isNow?`<span class="now-tag">현재</span>${String(realHr).padStart(2,'0')}시`:`${String(realHr).padStart(2,'0')}시`;
+    const timeLabel=isNow?`<span class="now-tag">현재</span>${timeKey.slice(11,16)}`:timeKey.slice(11,13)+'시';
     rows+=`<div class="wx-hour-row${isNow?' is-now':''}">
       <div class="wx-hr-time">${timeLabel}</div>
-      <div class="wx-hr-icon">${wxEmoji(wCode)}</div>
+      <div class="wx-hr-icon">${wxEmoji(wCode,val('is_day'))}</div>
       <div class="wx-hr-name">${wxName(wCode)}${precipStr?' '+precipStr:''}</div>
       <div class="wx-hr-temp">${temp}°</div>
       <div class="wx-hr-windwave"><span class="wx-hr-ww-dir"><svg style="width:10px;height:10px;vertical-align:-1px;color:rgba(255,255,255,.5);transform:rotate(${(wd+180)%360}deg)" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.4L12 16l6.8 4.7.7-.4Z"/></svg> ${dir}</span><br>${ws}m/s<br><span class="wx-hr-ww-wave">${waveStr}</span></div>
@@ -4860,7 +4865,7 @@ function renderCal(){
 }
 
 let _refreshing=false;
-async function refresh(){if(_refreshing||!currentStation)return;_refreshing=true;try{const btn=document.getElementById('refresh-btn');btn.classList.add('spinning');setTimeout(()=>btn.classList.remove('spinning'),700);const s=getStation(currentStation);await Promise.all([loadTide(currentStation),loadWeather(s.lat,s.lng)]);}finally{_refreshing=false;}}
+async function refresh(){if(_refreshing||!currentStation)return;_refreshing=true;try{const btn=document.getElementById('refresh-btn');btn.classList.add('spinning');setTimeout(()=>btn.classList.remove('spinning'),700);const s=getStation(currentStation);await Promise.all([loadTide(currentStation),loadWeather(s.lat,s.lng,true)]);}finally{_refreshing=false;}}
 
 /* 스플래시 */
 const OPENING_DURATION=4800;

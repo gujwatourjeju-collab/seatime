@@ -1,4 +1,4 @@
-const CACHE = 'badangttae-v81';
+const CACHE = 'badangttae-v82';
 const API_CACHE = 'badangttae-api-v1';
 const ASSETS = [
   '/seatime/',
@@ -51,6 +51,7 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = e.request.url;
+  if (['api.open-meteo.com','marine-api.open-meteo.com'].includes(new URL(url).hostname)) return;
 
   // API 요청: 네트워크 우선, 실패 시 캐시 fallback
   if (isApiRequest(url)) {

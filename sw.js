@@ -1,6 +1,12 @@
-const CACHE = 'badangttae-v89';
+const CACHE = 'badangttae-v90';
 const API_CACHE = 'badangttae-api-v1';
 const ASSETS = [
+  '/seatime/assets/coastal/tideglass.js',
+  '/seatime/assets/coastal/gim/gim-basalt.webp',
+  '/seatime/assets/coastal/gim/gim-stone.webp',
+  '/seatime/assets/coastal/gim/lava.webp',
+  '/seatime/assets/coastal/gim/relief.png',
+  '/seatime/assets/coastal/gim/shore.webp',
   '/seatime/',
   '/seatime/index.html',
   '/seatime/manifest.json',

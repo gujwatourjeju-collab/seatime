@@ -1,0 +1,400 @@
+(()=>{'use strict';
+const baseURL=document.currentScript.src,c=layer(851,1848),sea=document.createElement('canvas'),{cos,sin,PI,abs,max,min}=Math;
+let weather,wind,level,t,water,rainy,clock=0;
+const clamp=x=>min(1,max(0,x)),rand=i=>{let q=sin(i*123.73+4)*43758.212;return q-Math.floor(q)};
+function waterSurface(canvas,photo){
+const gl=canvas.getContext('webgl',{alpha:false,antialias:false});if(!gl)return null;
+const program=gl.createProgram();
+function shader(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));gl.attachShader(program,sh)}
+shader(gl.VERTEX_SHADER,`attribute vec2 position;varying highp vec2 uv;void main(){uv=vec2(.5+.5*position.x,.5-.5*position.y);gl_Position=vec4(position,0.,1.);}`);
+shader(gl.FRAGMENT_SHADER,`precision highp float;
+varying highp vec2 uv;uniform sampler2D base;uniform float time,wind,level,bearing,waves,swellH,period,swellDir,seconds,lx,power,gold,night,rain,gray;
+vec2 swell(vec2 p,vec2 k,float freq,float phase,float a){
+float x=dot(p,k)*freq+phase*sqrt(freq);
+return a*k*(cos(x)+.31*cos(x*2.+.6));}
+void main(){
+float x=uv.x;vec2 q=vec2(x,.38+.44*uv.y);
+float line=.401+.02234*(.5-level)+.00042*sin(30.*x+time)+.00024*cos(52.*x-time*1.37);
+float z=max(0.,(q.y-line)/(.82-line));
+vec3 sky=texture2D(base,vec2(x,min(.399,q.y))).rgb;
+if(q.y<line){gl_FragColor=vec4(sky,1.);return;}
+vec2 p=vec2((x-.52)*7.,-5.)/(.28+z);
+float bay=1.-smoothstep(.85,1.05,length((q-vec2(.33,.578))/vec2(.25,.036)));
+float edge=smoothstep(.006,.12,z)*(1.-smoothstep(.91,.991,z));
+float amp=(.26+.97*wind)*(1.-.72*bay)*edge;
+float t=time;
+vec2 heading=vec2(sin(bearing),-cos(bearing));
+vec2 swellAxis=vec2(sin(swellDir),-cos(swellDir));
+vec2 windP=vec2(dot(p,heading),dot(p,vec2(-heading.y,heading.x)));
+p=windP;
+amp*=.78+.24*waves;
+vec2 slope=swell(p,vec2(.35,-.94),2.,t*1.31,.44)+swell(p,vec2(-.42,-.91),3.7,t*1.24,.34)+swell(p,vec2(.8,.6),6.,t*1.5,.24)+swell(p,vec2(.18,-.98),14.,t*1.2,.2)+swell(p,vec2(.55,-.83),33.,t,.17)+swell(p,vec2(-.6,-.8),51.,t*1.36,.12);
+slope+=heading*.54*wind*sin(4.*p.x+2.7*t)+swellAxis*.42*swellH*sin(dot(vec2(x,z*2.),swellAxis)*48./period+seconds*6.28318/period);
+vec3 original=texture2D(base,q).rgb;
+vec3 farSea=texture2D(base,vec2(x,.402+z*.42)).rgb;
+original=mix(farSea,original,smoothstep(.035,.13,z));
+// Flood the near ledges progressively, leaving the dry foreground intact.
+float shore=1.-smoothstep(.810,.816,q.y);
+float depth=level-.50-(q.y-.708)*2.25-.11*sin(x*14.)-.08*cos(x*24.)+.035*slope.y;
+float flood=smoothstep(.0,.28,depth)*smoothstep(.5,.96,level)*smoothstep(.635,.735,q.y)*shore;
+vec3 shallows=texture2D(base,vec2(x,.574+.106*(q.y-.64)/.18)).rgb;
+original=mix(original,shallows*vec3(.64,.78,.92),flood*.86);
+float rock=smoothstep(.68,.79,z)*(1.-smoothstep(.02,.13,original.b-original.r));
+float open=1.-rock*.96;
+vec3 normal=normalize(vec3(slope*amp,1.));
+vec3 view=normalize(vec3(.52-x,-1.,.12+.7*z));
+vec3 sun=normalize(vec3(.5,1.,.52));
+float spec=pow(max(dot(normal,normalize(view+sun)),0.),65.);
+float caustic=pow(max(0.,1.-abs(slope.y+.27*slope.x)),14.);
+vec3 col=original;
+col=mix(col,vec3(.025,.265,.345),max(0.,level-.5)*edge*.78);
+col+=vec3(.06,.13,.09)*max(0.,.5-level)*edge;
+col+=open*amp*(.093*slope.y+.036*slope.x);
+col+=vec3(.38,.68,.49)*caustic*amp*.35*open*smoothstep(.29,.66,z);
+col+=vec3(1.,.88,.62)*spec*open*edge*(.4+wind)*smoothstep(.36,.88,x);
+col+=vec3(.82,.94,1.)*smoothstep(.62,1.08,slope.y*amp)*edge*open*.6;
+col+=vec3(.024,.11,.13)*bay;
+float wet=rain*.29+gray*.09;
+col=mix(col,vec3(.11,.30,.34),open*wet);
+float stripe=exp(-abs(x-lx)*max(4.,20.-14.*z));
+float sparkle=smoothstep(.38,.96,slope.y*.43+.5);
+col*=1.-open*smoothstep(.55,.96,x)*(.35*gray+.68*night+.29*gold);
+col+=mix(mix(vec3(1.,.92,.67),vec3(1.,.38,.09),gold),vec3(.61,.82,1.),night)*stripe*power*(.22+sparkle)*(1.+night*1.7)*open*edge;
+col+=vec3(.7,.81,.85)*smoothstep(.68,1.31,slope.x)*smoothstep(.4,.89,wind)*open*edge;
+col=mix(col,col*vec3(.65,.72,.79)+vec3(.25*spec),rain*(1.-open));
+col=mix(original,col,shore);
+gl_FragColor=vec4(mix(sky,col,smoothstep(line,line+.001,q.y)),1.);
+}`);
+gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const a=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,photo);
+for(const i of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,i,gl.CLAMP_TO_EDGE);
+for(const i of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,i,gl.LINEAR);
+const loc=['time','wind','level','bearing','waves','swellH','period','swellDir','seconds','lx','power','gold','night','rain','gray'].map(k=>gl.getUniformLocation(program,k));
+return (...params)=>{params.forEach((v,i)=>gl.uniform1f(loc[i],v));gl.drawArrays(gl.TRIANGLES,0,3)}
+}
+const blocks=[];
+function wall(n,point,seed){
+ for(let i=0;i<n;i++){
+ let id=i+seed,a=point(i/n),b=point((i+1)/n),k=rand(id),l=rand(id+577),m=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
+ blocks.push({a,b,id,k,l,m,y,top:(a[2]+b[2])/2+k*3-1.5})
+ }}
+wall(86,u=>{let a=2*PI*u;return [281+216*cos(a)+5*sin(3*a),1084+62*sin(a)-6*cos(a),199+4*sin(a*3)+4*cos(a)]},47);
+wall(31,u=>[448+442*u,1028-25*Math.sin(PI*u)+22*u,186-38*Math.exp(-(((u-.53)/.205)**2))+6*u],548);
+// Original diagonal divider joins both rims of the pool.
+wall(32,u=>{
+ const a=1-u;
+ return [165*a**3+3*196*a*a*u+3*302*a*u*u+425*u**3,
+ 1139*a**3+3*1076*a*a*u+3*1040*a*u*u+1034*u**3,173+7*u+3*cos(u*PI*2)]
+},760);
+blocks.sort((a,b)=>a.y-b.y);
+const masonry=document.createElement('canvas');masonry.width=851;masonry.height=1848;
+const g=masonry.getContext('2d');let pattern,topPattern,previous=-1;
+function poly(points,color,texture,alpha){
+ g.beginPath();for(const p of points)g.lineTo(...p);g.closePath();g.fillStyle=color;g.fill();g.globalAlpha=alpha;g.fillStyle=texture;g.fill();g.globalAlpha=1;
+}
+const scaleZ=.51;
+function surfaceY(y,cm){return y+(134-cm)*scaleZ}
+// Fixed intertidal talus, drawn back to front with its parent wall.
+const toes=new Map();
+function footing(id,m,y,cm){
+ if(cm>=128)return;
+ let tile=toes.get(id);
+ if(!tile){
+ tile=document.createElement('canvas');tile.width=116;tile.height=90;
+ const h=tile.getContext('2d');let seed=id*491,r=()=>rand(++seed);
+ const mass=.52+.25*sin(id*.49)+.2*cos(id*1.32);
+ h.translate(58,60);
+ for(let i=0;i<8;i++){
+ const x=(r()-.5)*23,d=i<3?r()*7:r()*mass*29;
+ const w=(i<3?9+r()*12:3+r()*10)*(.55+mass)*.86;
+ const z=w*(.46+r()*.55),base=d*.47+4+r()*5;
+ h.save();h.translate(x,base);
+ h.fillStyle='#001a20ab';h.beginPath();h.ellipse(-2,-1,w*1.2,w*.32,0,0,PI*2);h.fill();
+ h.beginPath();
+ for(let j=0;j<10;j++){
+ const a=j*PI/5,q=.73+r()*.35;
+ h.lineTo(cos(a)*w*q,(-.52+sin(a)*q*.56)*z);
+ }
+ h.closePath();h.save();h.clip();
+ let grad=h.createLinearGradient(-w*.18,-z,w*.08,0);
+ const green=r()<.36+.18*sin(id*.4);
+ grad.addColorStop(0,green?'#969346':'#838078');grad.addColorStop(.32,green?'#535c26':'#424446');grad.addColorStop(.58,green?'#2b3521':'#262a2b');grad.addColorStop(1,'#09191b');
+ h.fillStyle=grad;h.fill();h.globalAlpha=.41;h.fillStyle=pattern;h.translate(-r()*220,-r()*220);h.fill();h.restore();
+ h.clip();
+ for(let n=0;n<w*3;n++){
+ let u=(r()-.5)*w*1.9,v=-z*(.3+r()*.65);
+ h.fillStyle=r()<.42?'#060e11a8':green?'#bed25988':'#e5dfbf66';
+ h.fillRect(u,v,.4+r()*1.8,.4+r());
+ }
+ h.restore();
+ }
+ toes.set(id,tile);
+ }
+ const cut=(cm-48)*scaleZ;
+ const height=70-cut;
+ g.save();g.globalAlpha=clamp((128-cm)/24);
+ g.drawImage(tile,0,0,116,height,m-58,y-60,116,height);
+ g.restore();
+}
+
+function stones(cm){
+ if(previous===cm)return;previous=cm;
+ g.clearRect(0,900,851,340);
+ for(const {a,b,id,k,l,m,y,top} of blocks){
+ const dz=(top-cm)*scaleZ,wet=clamp(1+dz/11);
+ if(wet<=0)continue;
+ const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
+ const half=14+3*k,px=nx*half,py=ny*half*.36;
+ const Y=surfaceY(y,cm)+max(0,-dz);
+ g.fillStyle='rgba(0,24,31,'+(.29*wet)+')';g.beginPath();g.ellipse(m-4,Y+4,abs(px)+17,abs(py)+6,0,0,PI*2);g.fill()
+ }
+ for(const {a,b,id,k,l,m,y,top} of blocks){
+ const dz=(top-cm)*scaleZ,wet=clamp(1+dz/11);if(!wet)continue;
+ const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
+ const half=14+3*k,px=nx*half,py=ny*half*.36;
+ // Immutable crown coordinates. Clip the vertical faces at the water plane.
+ const crown=(top-134)*scaleZ;
+ const p=(u,v)=>[a[0]+dx*u+px*v,a[1]+dy*u/3.5+py*v-crown+v*(k-.5)*1.7];
+ const pts=[p(.06,-1),p(.89,-1),p(1,-.78),p(1,.91),p(.87,1),p(.12,1),p(-.04,.71),p(-.04,-.75)];
+ const light=33+k*18+ny*3;
+ if(dz>0)for(let i=0;i<8;i++){
+ let A=pts[i],B=pts[(i+1)%8];if(A[0]<B[0])continue;
+ let shadow=g.createLinearGradient(0,A[1],0,A[1]+dz);
+ shadow.addColorStop(0,'hsl(28,8%,'+(17+l*14)+'%)');shadow.addColorStop(.68,'#282a29');shadow.addColorStop(1,'#333724');
+ poly([A,B,[B[0],B[1]+dz+1],[A[0],A[1]+dz+1]],shadow,pattern,.35);
+ }
+ g.save();g.globalAlpha=wet;
+ g.beginPath();for(const pt of pts)g.lineTo(...pt);g.closePath();
+ g.fillStyle='hsl(31,13%,'+light+'%)';g.fill();g.globalAlpha=.39*wet;g.fillStyle=topPattern;g.fill();g.globalAlpha=wet;
+ g.strokeStyle='#25211eac';g.lineWidth=1.15;g.stroke();
+ if(dz<0){g.globalAlpha=wet;g.fillStyle='rgba(8,98,107,'+(.48+.46*(1-wet))+')';g.fill()}
+ else{g.strokeStyle='#ffe0b489';g.beginPath();g.moveTo(...pts[0]);g.lineTo(...pts[1]);g.lineTo(...pts[2]);g.stroke()}
+ g.restore();
+ if(k>.46)footing(id+1000,m+px*Math.sign(py)*.85,y+abs(py)+30+6*l,cm-15);
+ footing(id,m+px*Math.sign(py),y+abs(py)+41,cm);
+ }
+}
+// Only the exposed, seaward faces shed foam. Project the outward normal
+// into the same compressed depth axis as the masonry.
+function surf(cm){
+ const power=min(1,wind/18);
+ for(const {a,b,m,y,id,top} of blocks){
+  const gap=top-cm;
+  if(gap<=0||id>=760)continue;
+  const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy);
+  const nx=dy/len,ny=-dx/len;
+  const facing=clamp(.18-.67*ny-.39*nx);
+  const pulse=clamp(.22+.49*sin(m*.024+y*.034-clock*1.7)+.29*cos(clock*2.7+y*.047));
+  const strength=(.09+power*1.08)*pulse*facing*clamp(gap/8);
+  if(strength<.022)continue;
+  const base=surfaceY(y,cm);
+  for(let i=0;i<5;i++){
+   const seed=id*17+i,age=(rand(seed)+clock*.33)%1;
+   const spread=17+age*(7+strength*27);
+   const drift=(rand(seed+38)-.5)*1.5-age*.6;
+   const x=m+dx*drift+nx*spread,py=base+dy*.29*drift+ny*.36*spread;
+   const size=(.20+rand(seed+5)*.48)*(.7+age);
+   c.strokeStyle='rgba(230,250,248,'+min(.65,strength*(1-age)*1.25)+')';
+   c.lineWidth=.55+1.35*strength*(1-age);
+   c.beginPath();c.moveTo(x-dx*size,py-dy*.29*size);
+   c.quadraticCurveTo(x+nx*5,py+ny*2+sin(seed+clock)*1.7,x+dx*size,py+dy*.29*size);c.stroke();
+  }
+ }
+}
+function life(L){
+ c.save();c.translate((t*5+570)%1000-70,749+(water?(86-level*172)*.24:0)+sin(t*3)*.7);
+ c.fillStyle='#f4efdd';c.fillRect(-5,-9,10,7);c.fillRect(-3,-16,1,10);c.fillStyle='#233c4b';c.fillRect(-4,-8,7,3);c.beginPath();c.moveTo(-15,-4);c.lineTo(16,-5);c.lineTo(11,1);c.lineTo(-11,1);c.fill();
+ for(let j=0;j<45;j++){c.fillStyle='rgba(255,255,255,'+rand(j)*.58+')';c.fillRect(-12-(j*4+t*14)%99,rand(j+22)*3,4,.7)}c.restore();
+ if(L.night>.5||rainy)return;for(let j=0;j<2;j++){let x=(t*13+165+j*31)%950-40,y=666-17*j+sin(t*.8+j)*8;
+ c.beginPath();c.moveTo(x-9,y-4*cos(t*3+j));c.quadraticCurveTo(x-3,y-4,x,y+1);c.quadraticCurveTo(x+3,y-4,x+8,y-4*cos(t*3+j));c.strokeStyle='#485866';c.lineWidth=1.25;c.stroke()}
+ for(let i=0;i<280;i++){
+ let x=L.x+(rand(i)+rand(i*9)-1)*205,y=748+(water?(86-level*172)*.24:0)+rand(i+88)*470;
+ let v=max(0,sin(t*(2+rand(i)*4)+i*7))**12;
+ c.fillStyle='rgba(255,241,209,'+v*.94*L.power+')';c.fillRect(x+sin(t+i)*4,y,1+v*5,v*2)}
+}
+function layer(w,h){const s=document.createElement('canvas');s.width=w;s.height=h;return s.getContext('2d')}
+let bank,skyPhoto,cloud,prevCm,heading='북동풍',dir=-.7;
+function initCoast(photo,lava,relief){
+ skyPhoto=photo;
+ const h=layer(851,490);
+ let seed=245,r=()=>rand(++seed);
+ h.drawImage(relief,0,0);
+ const heights=h.getImageData(0,0,851,490).data;
+ // Shore photo coordinates. Leave the existing outcrops visible through
+ // the exposed intertidal shelf, including their darker lower faces.
+ const summits=layer(851,490);
+ summits.translate(0,288);
+ summits.fillStyle='white';
+ summits.shadowColor='white';summits.shadowBlur=4;
+ for(const path of [
+ [8,148,12,133,29,116,54,111,75,113,93,119,113,130,122,130,138,143,106,157,58,161,20,154],
+ [152,151,164,142,184,139,198,150,181,157],
+ [151,98,166,82,193,74,217,75,239,84,228,93,188,100,162,104],
+ [260,19,294,-5,309,-2,321,-2,344,9,337,20,348,25,321,40,291,39,267,31],
+ [245,137,252,124,276,107,302,102,315,95,337,96,362,103,367,118,381,127,368,132,364,145,342,158,313,160,281,150,255,145],
+ [388,133,402,122,420,127,433,137,416,142],
+ [417,163,432,141,448,133,466,117,485,110,503,96,516,87,537,90,550,96,575,104,593,108,596,127,570,132,582,143,562,156,530,167,496,179,454,176],
+ [546,183,554,166,573,159,583,140,607,132,616,132,625,121,650,122,671,132,687,151,669,162,677,182,658,189,610,184,586,189],
+ [687,156,702,139,718,134,748,141,756,150,774,153,747,171,720,169],
+ [763,130,778,115,798,108,826,116,849,129,813,141],
+ [657,59,674,48,687,36,708,40,736,47,745,61,723,69,680,65]
+ ]){
+ summits.beginPath();
+ for(let j=0;j<path.length;j+=2)summits.lineTo(path[j],path[j+1]);
+ summits.closePath();summits.fill()
+ }
+ const crowns=summits.getImageData(0,0,851,490).data;
+ h.drawImage(lava,0,0);
+ const pixels=h.getImageData(0,0,851,490),rgb=pixels.data;
+ const glints=[];
+ for(let i=0;i<3000;i++){
+ const x=Math.floor(rand(i)*842),y=Math.floor(rand(i+4000)*488),j=(y*851+x)*4;
+ if(rgb[j+1]-rgb[j]>39&&rgb[j+2]>rgb[j+1])glints.push([x,y,j,i])
+ }
+ bank=cm=>{
+ if(cm>=130)return;
+ if(cm!==prevCm){
+ for(let i=3;i<rgb.length;i+=4){
+ const z=heights[i-3]*.5+20-cm;
+ rgb[i]=(255-crowns[i])*clamp((z+9)/10);
+ }
+ h.putImageData(pixels,0,0);prevCm=cm
+ }
+ c.drawImage(h.canvas,0,1020);
+ c.save();c.fillStyle='#cef9ff';
+ for(const [x,y,j,i] of glints){
+ const a=sin(t*(1.4+rand(i)*1.5)+i);
+ if(a<.8)continue;
+ c.globalAlpha=.5*a**12*rgb[j+3]/255;
+ c.fillRect(x+sin(t+i),1020+y,1+rand(i)*4,.9)
+ }
+ c.restore()
+ };
+ cloud=layer(560,190);
+ for(let i=0;i<110;i++){
+ let x=100+r()*360,y=112-(1-abs(x-280)/180)*r()*57,a=cloud.createRadialGradient(x,y,0,x,y,65);
+ a.addColorStop(0,'#f4f8ff39');a.addColorStop(1,'#c8d7e000');cloud.fillStyle=a;cloud.fillRect(x-65,y-65,130,130)
+ }
+}
+function atmosphere(L){
+ const {p,night,gold,gray,moon,x,y,orb}=L;
+ const snow=weather==='눈',rain=rainy,fog=weather==='안개';
+ let horizon=water?741+(86-level*172)*.24:741;
+ c.save();c.beginPath();c.rect(0,0,851,horizon);c.clip();
+ // Use the cloud field west of the baked-in sun.
+ c.drawImage(skyPhoto,0,0,673,741,0,0,851,horizon);
+ function wash(color,a,y=0,height=1848){c.globalAlpha=clamp(a);c.fillStyle=color;c.fillRect(0,y,851,height);c.globalAlpha=1}
+ let sky=c.createLinearGradient(0,0,0,760);sky.addColorStop(0,'#1766ae');sky.addColorStop(1,'#d8e6ea');
+ wash(sky,weather==='맑음'?.83:.09);
+ wash('#596a79',gray*.89);
+ let sunset=c.createLinearGradient(0,0,0,horizon);sunset.addColorStop(0,'#443e72');sunset.addColorStop(.76,'#fb9472');sunset.addColorStop(1,'#ffe399');
+ wash(sunset,gold*.81*(1-gray*.7));wash('#03122b',night*.96);
+ if(night>.3)for(let i=0;i<145;i++)washStar(i,night*(1-gray));
+ let radius=moon?19:23;
+ let halo=c.createRadialGradient(x,y,0,x,y,136);
+ halo.addColorStop(0,moon?'#d9edffbe':'#fffdef');halo.addColorStop(.26,moon?'#9ccaff33':'#ffe3a96a');halo.addColorStop(1,'#ffebce00');
+ c.globalAlpha=L.power;c.fillStyle=halo;c.fillRect(x-136,y-136,272,272);c.fillStyle=moon?'#deedfd':'#fffbe5';if(!moon){c.beginPath();c.arc(x,y,radius,0,PI*2);c.fill()}
+ else if(orb.alt>0){
+ c.globalAlpha=night*(1-gray)*clamp(orb.alt*16);
+ for(let j=-18;j<=18;j++){
+ const r=Math.sqrt(361-j*j),s=sin(orb.phase)>0?1:-1;
+ c.fillRect(x+s*r*cos(orb.phase),y+j,s*r*(1-cos(orb.phase)),1)
+ }
+ }
+ for(let i=0;i<13;i++){
+ let a=.53+rand(i)*.93;
+ c.globalAlpha=gray*(.33-night*.25);c.drawImage(cloud.canvas,((rand(i)*1900+t*wind*dir*a%1900+1900)%1900)-820,rand(i+5)*560,890*a,163*a)
+ }
+ c.restore();
+ wash('#e6804a',gold*.29*(1-gray),horizon-1);wash('#273d50',gray*.52,horizon-1);wash('#02142e',night*.72,horizon-1);
+ if(fog){let haze=c.createLinearGradient(0,0,0,1550);haze.addColorStop(0,'#abc1cb88');haze.addColorStop(.47,'#bfced6ff');haze.addColorStop(1,'#d2dadf00');wash(haze,.94-night*.5)}
+ if(weather==='뇌우'&&t>0&&t%9<.11)wash('#daeaff',.32);
+ if(rain||snow){
+ c.strokeStyle=snow?'#ffffffae':'#d5efff68';c.lineCap='round';
+ for(let i=0;i<(snow?175:295);i++){
+ let k=.45+rand(i)*.9,X=(rand(i+34)*960+t*wind*dir*23*k%960+960+sin(t+i)*13)%960-40,Y=(rand(i+18)*1900+t*(snow?95:1350)*k)%1900-40;
+ c.lineWidth=k*(snow?4:1.65);c.beginPath();c.moveTo(X,Y);c.lineTo(X+(snow?1:wind*dir*.54),Y+(snow?1:25*k));c.stroke()
+ }
+ }
+}
+function washStar(i,a){c.fillStyle='rgba(237,245,255,'+a*(.55+.35*sin(t+i))+')';c.fillRect(rand(i)*851,rand(i+25)*650,1.8,1.8)}
+// Low-precision geocentric lunar orbit with topocentric altitude correction.
+function lunar(ms){
+ const R=PI/180,D=ms/86400000-10957.5,L=(218.316+13.176396*D)*R,M=(134.963+13.064993*D)*R,F=(93.272+13.22935*D)*R;
+ const G=(357.529+.98560028*D)*R,S=(280.459+.98564736*D)*R+R*(1.915*sin(G)+.02*sin(2*G)),E=L-S;
+ const lon=L+R*(6.289*sin(M)+1.274*sin(2*E-M)+.658*sin(2*E)+.214*sin(2*M)-.186*sin(G)-.114*sin(2*F));
+ const lat=R*(5.128*sin(F)+.28*sin(M+F)+.277*sin(M-F)+.173*sin(2*E-F));
+ const tilt=23.439*R,phi=33.558*R;
+ const ra=Math.atan2(sin(lon)*cos(tilt)-Math.tan(lat)*sin(tilt),cos(lon));
+ const dec=Math.asin(sin(lat)*cos(tilt)+cos(lat)*sin(tilt)*sin(lon));
+ const ha=(280.46062+360.98564737*D+126.751)*R-ra;
+ const altitude=Math.asin(sin(phi)*sin(dec)+cos(phi)*cos(dec)*cos(ha));
+ const az=Math.atan2(sin(ha),cos(ha)*sin(phi)-Math.tan(dec)*cos(phi));
+ return {alt:altitude-.0166*cos(altitude),az,phase:lon-S,lit:(1-cos(lon-S)*cos(lat))/2};
+}
+function lightFrame(o){
+ const p=(o.hour-o.rise)/(o.set-o.rise),night=clamp((abs(p-.5)-.46)*10),gold=clamp(1-abs(abs(p-.5)-.49)*9);
+ const moon=p<0||p>1,orb=lunar(o.ms),x=moon?425+367*sin(orb.az):50+750*p;
+ const y=741-42-(moon?510*max(0,sin(orb.alt)):450*sin(PI*p));
+ const gray=max(o.cover*.8,weather==='맑음'?0:weather==='구름 조금'?.14:.93);
+ const power=(1-gray)*(moon?night*clamp(orb.alt*16)*orb.lit:1-night);
+ return {p,night,gold,moon,orb,x,y,gray,power};
+}
+function ripples(L){
+ if(!rainy)return;
+ c.save();c.lineWidth=1.15;
+ for(let j=0;j<125;j++){
+ const f=(t*2.1+rand(j))%1,x=rand(j+220)*851,y=787+rand(j+21)*482;
+ if(y>1180&&level<.35)continue;
+ c.strokeStyle='rgba(209,243,248,'+((1-f)*.45)+')';
+ c.beginPath();c.ellipse(x,y,1+f*10,.6+f*3,0,0,2*PI);c.stroke()
+ }
+ c.restore()
+}
+function shade(L,cm){
+ c.save();
+ c.shadowColor='rgba(0,17,23,'+L.power*.63+')';
+ c.shadowOffsetX=(425-L.x)*.075;c.shadowOffsetY=4+L.gold*9;c.shadowBlur=6;
+ c.drawImage(masonry,0,920,851,350,0,920,851,350);c.restore();
+}
+let ready=false,failed=false;
+function image(name){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=new URL('gim/'+name,baseURL).href})}
+function start(){
+ Promise.all(['shore.webp','gim-basalt.webp','gim-stone.webp','lava.webp','relief.png'].map(image)).then(([photo,stone,top,lava,relief])=>{
+ pattern=g.createPattern(stone,'repeat');topPattern=g.createPattern(top,'repeat');
+ initCoast(photo,lava,relief);
+ sea.width=851;sea.height=816;
+ try{water=waterSurface(sea,photo)}catch(err){console.warn(err)}
+ sea.addEventListener('webglcontextlost',()=>{water=null});
+ ready=true
+ }).catch(err=>{failed=true;console.warn('Gimnyeong assets unavailable',err)})
+}
+let started=false;
+window.prepareGimnyeong=()=>{if(!started){started=true;start()}};
+window.paintGimnyeong=function(ctx,o){
+ if(failed)return false;
+ if(!started){started=true;start()}
+ if(!ready)return false;
+ try{
+ const cm=Math.round(max(0,min(300,o.cm)));
+ level=clamp((cm-48)/172);t=o.elapsed;wind=o.wind;dir=-sin((o.direction??45)*PI/180);
+ const w=o.code;
+ weather=w>=95?'뇌우':w>=85||w>=71&&w<80?'눈':w>=51?'비':w>=45?'안개':w===3?'흐림':w?'구름 조금':'맑음';
+ rainy=w>=51&&weather!=='눈';
+ const L=lightFrame(o);
+ const A=o.marine||{},i=o.i,read=(key,def)=>Number.isFinite(A[key]?.[i])?A[key][i]:def;
+ const waves=min(5,read('wave_height',wind*.09)),swell=min(4,read('swell_wave_height',waves*.45));
+ clock+=o.dt*(.57+wind*.055+.13*waves);
+ c.drawImage(skyPhoto,0,0);
+ if(water){
+ water(clock,min(1,wind/18),level,(o.direction??45)*PI/180,waves,swell,max(2,read('swell_wave_period',8)),read('swell_wave_direction',o.direction??45)*PI/180,t,L.x/851,L.power,L.gold,L.night,rainy?1:0,L.gray);
+ c.drawImage(sea,0,702,851,813)
+ }
+ stones(cm);life(L);surf(cm);ripples(L);bank(cm);shade(L,cm);atmosphere(L);
+ ctx.drawImage(c.canvas,0,0,o.width,o.height);
+ return true
+ }catch(err){failed=true;console.warn('Using existing coast',err);return false}
+}
+})();

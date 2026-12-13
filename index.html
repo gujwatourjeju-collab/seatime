@@ -837,7 +837,7 @@ body.zen-mode #zen-next-tide{display:block}
   box-shadow:0 4px 20px rgba(0,0,0,.4);
 }
 @media (orientation:landscape) and (max-height:600px){
-  body[data-entry="main"]:has(#ocean[data-coast-visual="gimnyeong"]) #refresh-btn{
+  body[data-entry="main"]:has(#ocean:is([data-coast-visual="gimnyeong"],[data-coast-visual="tideglass"])) #refresh-btn{
     right:auto;left:calc(env(safe-area-inset-left,0px) + 16px);
   }
 }
@@ -1552,6 +1552,7 @@ body.zen-mode #level-unit{font-size:1.2rem!important;font-weight:300!important;o
 #step-custom-points{display:none}
 
 
+#ocean.coastal-active[data-coast-visual="tideglass"] :is(#sky-moon,#sky-objects,#coastal-sky,#night-stars){visibility:hidden}
 #coastal-scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 #ocean.coastal-active #coastal-scene{display:block}
 #ocean.coastal-active #ocean-water,#ocean.coastal-active #horizon{visibility:hidden}
@@ -4709,7 +4710,8 @@ async function loadWeather(lat,lng,force=false){
     $('weather').classList.add('show');
     if($('wx-sheet').classList.contains('open'))openWeatherSheet();
     if(reuse&&window.__app.marineData)return;
-    const md=await wxRequest(marineUrl,signal);
+    const detailed=station==='김녕'&&!offset;
+    const md=(detailed?await wxRequest(marineUrl.replace('hourly=wave_height','hourly=wave_height,swell_wave_height,swell_wave_period,swell_wave_direction'),signal):null)??await wxRequest(marineUrl,signal);
     if(seq!==wxSeq||currentStation!==station||offset!==selectedDateOffset||!md?.hourly?.wave_height)return;
     window.__app.marineData=md;
     const i=md.hourly.time.indexOf(c.time.slice(0,13)+':00');
@@ -6263,6 +6265,7 @@ syncAdBanner();
 
 <script src="assets/coastal/scene.js"></script>
 <script src="assets/coastal/gimnyeong.js"></script>
+<script src="assets/coastal/tideglass.js"></script>
 <script>
 (() => {
 'use strict';
@@ -7299,6 +7302,7 @@ function paint(now) {
   lastCloudFrame=now;
   const station=currentStation?getStation(currentStation):null;
   const welcome=document.body.dataset.entry!=='main';
+  if(currentStation==='김녕'&&selectedDateOffset===0)window.prepareGimnyeong?.();
   const active=welcome||station&&selectedDateOffset===0&&legacyWater.style.opacity==='1'&&hero.style.display!=='none';
   ocean.classList.toggle('coastal-welcome',welcome);
   ocean.classList.toggle('coastal-active',!!active);
@@ -7327,6 +7331,20 @@ function paint(now) {
   windWavePhase+=dt*direction*(17+Math.min(22,wind)*2.35)/span;
   const wave=x=>theme.wave*(Math.sin(x*.037+phase*1.2)*2.55+Math.sin(x*.077-phase*.87)*.9)
     +windSwell(x,windWavePhase,strength,span,markerX,direction);
+  if(!welcome&&currentStation==='김녕'&&selectedDateOffset===0&&currentTideContext.station==='김녕'&&window.paintGimnyeong){
+    const cm=gaugeDrag?predictGaugePosition(_lastPct,gaugeDrag.interval.previous,gaugeDrag.interval.next).level:currentTideContext.level;
+    const marine=window.__app.marineData?.hourly;
+    const ms=Date.now(),key=new Date(ms+32400000).toISOString().slice(0,13)+':00';
+    const i=marine?.time?.indexOf(key)??-1;
+    if(Number.isFinite(cm)&&window.paintGimnyeong(ctx,{cm,width,height,wind,dt,elapsed,ms,rise,set,hour,marine,i,
+      direction:currentWindDirection,code:currentWeatherCode,cover:(coastalCloudCover??0)/100})){
+      if(ocean.dataset.coastVisual!=='tideglass')ocean.dataset.coastVisual='tideglass';
+      ctx.beginPath();ctx.arc(markerX,horizon,5,0,Math.PI*2);ctx.fillStyle='#a8e8db';ctx.fill();
+      ctx.lineWidth=1;ctx.strokeStyle='#d9fff4';ctx.stroke();
+      return schedule(true);
+    }
+  }
+  if(ocean.dataset.coastVisual==='tideglass')delete ocean.dataset.coastVisual;
   drawSky(tod,condition,lighting,welcome?{progress,horizon,brandTop:document.querySelector("#splash .entry-brand").getBoundingClientRect().top-sceneBox.top}:null);
   if(tod==='night'||tod==='evening')ocean.style.setProperty('--coastal-star-bottom',Math.round(height-horizon+24)+'px');
   if(!approvedSceneFailed&&window.createApprovedMarineScene){

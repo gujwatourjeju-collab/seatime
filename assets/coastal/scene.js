@@ -853,6 +853,69 @@ function eastRockfishJump(surface,horizon){
   }
 }
 
+// Fixed Cheonggulmul foreground, independent of the waterline and tide preview.
+let deckCanvas,deckKey;
+function drawGimnyeongDeck(frame){
+  const wet=frame.weatherShade==='#233b5154'||frame.weatherShade==='#14213966';
+  const depth=height*.178;
+  const count=Math.max(1,Math.round(width/(height*.56)));
+  const key=width+'x'+height+':'+wet;
+  if(key!==deckKey){
+    deckCanvas=document.createElement('canvas');
+    paintDeck(deckCanvas.getContext('2d'),width/count,height,wet);
+    deckKey=key;
+  }
+  const span=width/count;
+  for(let n=0;n<count;n++){
+    drawing.save();
+    drawing.translate((n+n%2)*span,height-depth);
+    if(n%2)drawing.scale(-1,1);
+    drawing.drawImage(deckCanvas,0,0,span+.5,depth+.5);
+    drawing.restore();
+  }
+}
+function paintDeck(d,W,H,wet){
+ let seed=6281;const r=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+ const w=1200,h=1200*.17*H/W;d.canvas.width=w;d.canvas.height=h;
+ const y=x=>h*.055*Math.abs(x/600-1),floor=x=>y(x)+h*.414;
+ function poly(p,color){d.beginPath();p.forEach(([x,y])=>d.lineTo(x,y));d.closePath();d.fillStyle=color;d.fill()}
+ function grad(y,z,...colors){let g=d.createLinearGradient(0,y,0,z);colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
+ function band(a,b,color){poly([[0,y(0)+a],[600,a],[1200,y(1200)+a],[1200,y(1200)+b],[600,b],[0,y(0)+b]],color)}
+ band(8,h,'#141718');
+ const points=[];
+ for(let j=-1;j<6;j++)for(let i=-2;i<16;i++)points.push([(i+r()*.7)*91,(j+r()*.7)*h*.124]);
+ for(let [x,b] of points){
+ let p=[[x-140,b-120],[x+140,b-120],[x+140,b+120],[x-140,b+120]];
+ for(const [u,v] of points){
+ if(Math.abs(u-x)>220||Math.abs(v-b)>170||u===x&&v===b)continue;
+ let side=([a,k])=>(a-(x+u)/2)*(u-x)+(k-(b+v)/2)*(v-b)*1.6;
+ let out=[];p.forEach((a,i)=>{let z=p[(i+1)%p.length],s=side(a),t=side(z);if(s<=0)out.push(a);if((s>0)!=(t>0))out.push(a.map((n,l)=>n+(z[l]-n)*s/(s-t)))});p=out}
+ let Y=b+y(x),L=25+r()*19;
+ if(!p.length)continue;
+ p=p.flatMap((a,i)=>[.13,.52,.88].map(f=>a.map((v,k)=>v*(1-f)+p[(i+1)%p.length][k]*f+r()*3)));
+ let shape=(k,z)=>p.map(([a,b1])=>[x+(a-x)*k,Y+(b1-b)*k+z]);
+ const col=l=>'hsl(32 5% '+l+'%)';
+ poly(shape(.96,0),grad(Y-24,Y+19,col(L+19),col(L-19),'#151819'));
+ poly(shape(.83,-2),grad(Y-20,Y+22,col(L+4),col(L-10)));
+ }
+ d.save();d.beginPath();d.moveTo(0,y(0)+10);d.lineTo(600,10);d.lineTo(w,y(w)+10);d.lineTo(w,h);d.lineTo(0,h);d.clip();
+ 
+ for(let i=0;i<21000;i++){d.fillStyle=r()<.6?'#090c104f':'#fff9e639';d.fillRect(r()*w,r()*h*.5,r()*5,r()*4)}
+ d.restore();
+  band(-8,0,"#bd8855");band(0,24,grad(0,45,'#be8857','#603820'));band(0,10,'#b78050');band(10,12,'#e2b683');band(24,36,'#08080980');
+ for(let i=-5;i<18;i++){
+ const x=i*90-24,f=a=>a+(a-240)*.18+90;
+ let l=wet?26:36+r()*9;
+ let plank=a=>'hsl(24 18% '+a+'%)';
+ let shape=(a,b)=>[[a,floor(a)],[b,floor(b)],[f(b),h],[f(a),h]];
+ poly(shape(x,x+88),grad(h*.41,h,plank(l-14),plank(l+5),plank(l)));
+ poly(shape(x,x+2),'#ffe4be70');
+ for(let j=0;j<140;j++){let a=x+r()*88,s=r(),z=s+r()*.55;let at=t=>[a+(f(a)-a)*t,floor(a)+(h-floor(a))*t];d.beginPath();d.moveTo(...at(s));d.lineTo(...at(z));d.lineWidth=.3+r()*2;d.strokeStyle=r()<.5?'#26191032':'#ffefda2f';d.stroke()}
+ for(let a of [x+10,x+78]){d.fillStyle='#2e241cab';d.beginPath();d.arc(a+5,floor(a)+14,2.3,0,7);d.fill()}
+ }
+ band(h*.414,h*.56,grad(h*.43,h*.56,'#150f0a88','#18150e00'));
+ if(wet)band(0,h,grad(0,h,'#061c3033','#a4c7db33','#00152155'));
+}
 const ready=()=>fishSprites.slice(0,4).filter(Boolean).length===4
   && terrainSprites.slice(0,2).filter(Boolean).length===2
   && extraShore.slice(0,2).filter(Boolean).length===2 && Boolean(sprites[2]);
@@ -884,6 +947,7 @@ return {ready, canOpen:true, render(frame){
   if(customSpot){
     customSpot.contact(drawing,width,height,time,displayedWind,frame.horizon,waveDirection);
     customSpot.renderLayer(drawing,width,height,time,true,displayedWind,frame.horizon);
+    if(shore==='jeju'&&!opening)drawGimnyeongDeck(frame);
   }
   drawing.save();drawing.globalCompositeOperation='source-atop';
   drawing.fillStyle=air[frame.light].grade;drawing.fillRect(0,0,width,height);

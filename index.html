@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<link rel="preload" href="assets/coastal/jeju-west.webp" as="image" fetchpriority="high">
+<link rel="preload" href="assets/coastal/scene.js" as="script">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="바당때">
 
@@ -222,6 +224,8 @@ html,body{height:100dvh;overflow:hidden;color:#fff;font-family:'Pretendard Varia
 /* ══════════════════════════════════
    SPLASH — 고급 잠수함 컨셉
 ══════════════════════════════════ */
+body:not([data-entry="main"]) #ocean{background:linear-gradient(#739bb9,#d5dbd8 40%,#126c7b 41%,#082b41)}
+body:not([data-entry="main"]) #ocean :is(#ocean-water,#horizon,#sky-sun,#sky-moon,.sky-cloud,#ocean-sky){visibility:hidden}
 #ocean{position:fixed;inset:0;z-index:0;overflow:hidden}
 
 #ocean-sky{
@@ -7102,9 +7106,11 @@ function drawSky(tod,condition,lighting,opening=null){
  sky.fillStyle=skyColor;sky.fillRect(0,0,width,height);
  const {progress,sunVisible,daylight,openness,cover}=lighting;
  const twilight=mode==='dawn'||mode==='dusk';
- const sunX=width*(.18+.66*progress);
+ const sunX=width*(intro?1.1*progress-.05:.18+.66*progress);
  const solarArc=Math.sin(progress*Math.PI);
-  const sunY=intro?opening.horizon-height*.32*4*progress*(1-progress):skyBand*(.78-.53*solarArc);
+  // Keep the opening arc independent of the falling tide.
+  const crest=intro?Math.min(height*.295,opening.brandTop-Math.min(32,height*.04)):0;
+  const sunY=intro?crest+Math.min(height*.085,width*.2)*(2*progress-1)**2:skyBand*(.78-.53*solarArc);
  const sunColor=intro?mix(mix(atmosphere.dawn.sun,atmosphere.day.sun,dawnBlend),atmosphere.dusk.sun,duskBlend):air.sun;
  if(sunColor&&daylight>0){
    const transmission=daylight*openness;
@@ -7305,7 +7311,7 @@ function paint(now) {
   const hour=getCoastalClock().hour;
   const lighting=welcome?{
     progress,sunVisible:progress<1,daylight:.36+.64*Math.sin(progress*Math.PI),
-    openness:1-.9*smoothstep(.89,1,progress),cover:.22
+    openness:smoothstep(0,.10,progress)*(1-smoothstep(.90,1,progress)),cover:.22
   }:skyLighting(hour,rise,set,condition,coastalCloudCover);
   const theme={...weather[key],sunlight:weather[key].sunlight*lighting.daylight*lighting.openness},palette=palettes[region];
   const horizon=welcome?height*(GAUGE_TOP+(GAUGE_BOTTOM-GAUGE_TOP)*smoothstep(0,1,progress)):
@@ -7320,7 +7326,7 @@ function paint(now) {
   windWavePhase+=dt*direction*(17+Math.min(22,wind)*2.35)/span;
   const wave=x=>theme.wave*(Math.sin(x*.037+phase*1.2)*2.55+Math.sin(x*.077-phase*.87)*.9)
     +windSwell(x,windWavePhase,strength,span,markerX,direction);
-  drawSky(tod,condition,lighting,welcome?{progress,horizon}:null);
+  drawSky(tod,condition,lighting,welcome?{progress,horizon,brandTop:document.querySelector("#splash .entry-brand").getBoundingClientRect().top-sceneBox.top}:null);
   if(tod==='night'||tod==='evening')ocean.style.setProperty('--coastal-star-bottom',Math.round(height-horizon+24)+'px');
   if(!approvedSceneFailed&&window.createApprovedMarineScene){
     try{
@@ -7329,7 +7335,7 @@ function paint(now) {
         ctx,reduced,(line,crest)=>drawTidalBubbles(line,crest,approvedTheme),
         (bursts,line,crest)=>drawBubbleBursts(bursts,line,crest,approvedTheme)
       );
-      if(approvedScene.ready()){
+      if((welcome&&approvedScene.canOpen)||approvedScene.ready()){
         const light=tod==='night'||tod==='evening'?'night':tod==='dawn'||tod==='dusk'?'dusk':'day';
         const snow=!welcome&&[71,73,75,77,85,86].includes(currentWeatherCode);
         const weatherShade=snow?'#697f983d':condition==='storm'?'#14213966':/rain|shower|drizzle/.test(condition)?'#233b5154':condition==='cloudy'?'#46617333':null;
@@ -7473,7 +7479,7 @@ function syncSceneSize(box){
   return true;
 }
 reduced.addEventListener?.('change',()=>{moving=!reduced.matches;last=0;lastCloudFrame=0;});
-schedule(false);
+requestAnimationFrame(paint);
 })();
 </script>
 </body>

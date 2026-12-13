@@ -145,7 +145,7 @@ function paintLand(){
   }
   const rockWidth=Math.min(width*.57,height*.69);
   const rockTop=height*.47;
-  if(terrainSprites[0]||sprites[3]){
+  if(terrainSprites[0]||(!opening&&sprites[3])){
     const [sx,sy,sw,sh]=terrainSprites[0]||sprites[3];
     const aspect=sw/sh;
     const rockHeight=Math.max(height*.34,rockWidth/aspect);
@@ -240,7 +240,7 @@ function drawWave(horizon){
   drawing.fillRect(0,horizon-25,width,depth+25);
   const tone=air[lightSelect.value];
   drawing.save();drawing.globalAlpha=lightStrength;
-  glow(width*(.18+.66*lightProgress),horizon+12,width*.31,Math.max(32,depth*.35),tone.reflection,'rgba(0,0,0,0)');
+  glow(width*(opening?1.1*lightProgress-.05:.18+.66*lightProgress),horizon+12,width*.31,Math.max(32,depth*.35),tone.reflection,'rgba(0,0,0,0)');
   drawing.restore();
   drawing.save();
   drawing.globalAlpha=.23;
@@ -856,11 +856,12 @@ function eastRockfishJump(surface,horizon){
 const ready=()=>fishSprites.slice(0,4).filter(Boolean).length===4
   && terrainSprites.slice(0,2).filter(Boolean).length===2
   && extraShore.slice(0,2).filter(Boolean).length===2 && Boolean(sprites[2]);
-return {ready, render(frame){
+return {ready, canOpen:true, render(frame){
   const changed=width!==frame.width||height!==frame.height||shore!==frame.region;
   const enteringEast=shore!==frame.region&&frame.region==='east';
   width=frame.width;height=frame.height;shore=frame.region;
   if(enteringEast||shore==='east'&&!Number.isFinite(eastJumpAt))eastJumpAt=frame.elapsed;
+  opening=frame.opening;
   if(changed){
     terrain.width=Math.max(1,Math.round(width));
     terrain.height=Math.max(1,Math.round(height));
@@ -868,7 +869,7 @@ return {ready, render(frame){
   }
   customSpot=frame.customSpot??null;
   if(customSpot&&!fieldWater){fieldWater=new Image();fieldWater.src=new URL("gim-water.webp",assetBase).href;}
-  opening=frame.opening;time=frame.elapsed;
+  time=frame.elapsed;
   waveDirection=frame.windDirection;
   waveTime+=frame.dt*waveDirection;
   displayedWind=frame.wind;

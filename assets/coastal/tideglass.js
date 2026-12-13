@@ -2,19 +2,22 @@
 const baseURL=document.currentScript.src,c=layer(851,1848),sea=document.createElement('canvas'),{cos,sin,PI,abs,max,min}=Math;
 let weather,wind,level,t,water,rainy,clock=0;
 const clamp=x=>min(1,max(0,x)),rand=i=>{let q=sin(i*123.73+4)*43758.212;return q-Math.floor(q)};
+const sceneHeight=1848, seaTop=675, seaBottom=1515, photoHorizon=741;
+const horizonY=()=>photoHorizon+(0.5-level)*112;
 function waterSurface(canvas,photo){
 const gl=canvas.getContext('webgl',{alpha:false,antialias:false});if(!gl)return null;
 const program=gl.createProgram();
 function shader(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));gl.attachShader(program,sh)}
 shader(gl.VERTEX_SHADER,`attribute vec2 position;varying highp vec2 uv;void main(){uv=vec2(.5+.5*position.x,.5-.5*position.y);gl_Position=vec4(position,0.,1.);}`);
 shader(gl.FRAGMENT_SHADER,`precision highp float;
-varying highp vec2 uv;uniform sampler2D base;uniform float time,wind,level,bearing,waves,swellH,period,swellDir,seconds,lx,power,gold,night,rain,gray;
+varying highp vec2 uv;uniform sampler2D base;uniform float time,wind,level,horizon,bearing,waves,swellH,period,swellDir,seconds,lx,power,gold,night,rain,gray;
 vec2 swell(vec2 p,vec2 k,float freq,float phase,float a){
 float x=dot(p,k)*freq+phase*sqrt(freq);
 return a*k*(cos(x)+.31*cos(x*2.+.6));}
 void main(){
-float x=uv.x;vec2 q=vec2(x,.38+.44*uv.y);
-float line=.401+.02234*(.5-level)+.00042*sin(30.*x+time)+.00024*cos(52.*x-time*1.37);
+float x=uv.x;
+vec2 q=vec2(x,(${seaTop}.+(${seaBottom-seaTop}.)*uv.y)/${sceneHeight}.);
+float line=horizon+.00042*sin(30.*x+time)+.00024*cos(52.*x-time*1.37);
 float z=max(0.,(q.y-line)/(.82-line));
 vec3 sky=texture2D(base,vec2(x,min(.399,q.y))).rgb;
 if(q.y<line){gl_FragColor=vec4(sky,1.);return;}
@@ -30,9 +33,14 @@ p=windP;
 amp*=.78+.24*waves;
 vec2 slope=swell(p,vec2(.35,-.94),2.,t*1.31,.44)+swell(p,vec2(-.42,-.91),3.7,t*1.24,.34)+swell(p,vec2(.8,.6),6.,t*1.5,.24)+swell(p,vec2(.18,-.98),14.,t*1.2,.2)+swell(p,vec2(.55,-.83),33.,t,.17)+swell(p,vec2(-.6,-.8),51.,t*1.36,.12);
 slope+=heading*.54*wind*sin(4.*p.x+2.7*t)+swellAxis*.42*swellH*sin(dot(vec2(x,z*2.),swellAxis)*48./period+seconds*6.28318/period);
-vec3 original=texture2D(base,q).rgb;
-vec3 farSea=texture2D(base,vec2(x,.402+z*.42)).rgb;
-original=mix(farSea,original,smoothstep(.035,.13,z));
+// Stretch only the distant water to the tide line; the shore stays anchored.
+float join=.54;
+float srcY=.402+(q.y-horizon)*(join-.402)/(join-horizon);
+vec2 source=vec2(x,mix(srcY,q.y,smoothstep(.49,join,q.y)));
+float motion=wind*edge*(1.-.65*bay)*(1.-smoothstep(.57,.635,q.y));
+source+=vec2(slope.x*.0025,slope.y*.0035)*motion;
+source.y=max(.402,source.y);
+vec3 original=texture2D(base,source).rgb;
 // Flood the near ledges progressively, leaving the dry foreground intact.
 float shore=1.-smoothstep(.810,.816,q.y);
 float depth=level-.50-(q.y-.708)*2.25-.11*sin(x*14.)-.08*cos(x*24.)+.035*slope.y;
@@ -43,25 +51,28 @@ float rock=smoothstep(.68,.79,z)*(1.-smoothstep(.02,.13,original.b-original.r));
 float open=1.-rock*.96;
 vec3 normal=normalize(vec3(slope*amp,1.));
 vec3 view=normalize(vec3(.52-x,-1.,.12+.7*z));
-vec3 sun=normalize(vec3(.5,1.,.52));
+vec3 sun=normalize(vec3((lx-x)*2.,1.,.52));
 float spec=pow(max(dot(normal,normalize(view+sun)),0.),65.);
 float caustic=pow(max(0.,1.-abs(slope.y+.27*slope.x)),14.);
-vec3 col=original;
+float directLight=power*(1.-rain)*mix(.85,.22,night);
+float filmedLight=smoothstep(.39,.79,dot(original,vec3(.2126,.7152,.0722)));
+float lowLight=max(night,gray);
+vec3 col=mix(original,vec3(.15,.29,.34),filmedLight*lowLight*.82*open*shore);
 col=mix(col,vec3(.025,.265,.345),max(0.,level-.5)*edge*.78);
 col+=vec3(.06,.13,.09)*max(0.,.5-level)*edge;
-col+=open*amp*(.093*slope.y+.036*slope.x);
-col+=vec3(.38,.68,.49)*caustic*amp*.35*open*smoothstep(.29,.66,z);
-col+=vec3(1.,.88,.62)*spec*open*edge*(.4+wind)*smoothstep(.36,.88,x);
-col+=vec3(.82,.94,1.)*smoothstep(.62,1.08,slope.y*amp)*edge*open*.6;
+col+=vec3(.47,.76,.85)*open*amp*(.095*slope.y+.043*slope.x);
+float crest=sin(dot(windP,vec2(.94,.24))*5.-t*3.);
+col+=vec3(.38,.64,.74)*motion*.16*crest;
+col+=vec3(.38,.68,.49)*caustic*amp*.35*open*smoothstep(.29,.66,z)*directLight;
+col+=mix(vec3(1.,.88,.62),vec3(.65,.82,1.),night)*spec*open*edge*(.25+wind*.35)*directLight;
+col+=vec3(.52,.68,.72)*smoothstep(.78,1.32,slope.y*amp)*edge*open*smoothstep(.36,.83,wind)*.18;
 col+=vec3(.024,.11,.13)*bay;
 float wet=rain*.29+gray*.09;
 col=mix(col,vec3(.11,.30,.34),open*wet);
 float stripe=exp(-abs(x-lx)*max(4.,20.-14.*z));
 float sparkle=smoothstep(.38,.96,slope.y*.43+.5);
-col*=1.-open*smoothstep(.55,.96,x)*(.35*gray+.68*night+.29*gold);
-col+=mix(mix(vec3(1.,.92,.67),vec3(1.,.38,.09),gold),vec3(.61,.82,1.),night)*stripe*power*(.22+sparkle)*(1.+night*1.7)*open*edge;
-col+=vec3(.7,.81,.85)*smoothstep(.68,1.31,slope.x)*smoothstep(.4,.89,wind)*open*edge;
-col=mix(col,col*vec3(.65,.72,.79)+vec3(.25*spec),rain*(1.-open));
+col+=mix(mix(vec3(1.,.92,.67),vec3(1.,.38,.09),gold),vec3(.61,.82,1.),night)*stripe*directLight*(.10+sparkle*.42)*open*edge;
+col=mix(col,col*vec3(.78,.84,.89),rain*(1.-open));
 col=mix(original,col,shore);
 gl_FragColor=vec4(mix(sky,col,smoothstep(line,line+.001,q.y)),1.);
 }`);
@@ -71,7 +82,7 @@ const a=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(a);g
 gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,photo);
 for(const i of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,i,gl.CLAMP_TO_EDGE);
 for(const i of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,i,gl.LINEAR);
-const loc=['time','wind','level','bearing','waves','swellH','period','swellDir','seconds','lx','power','gold','night','rain','gray'].map(k=>gl.getUniformLocation(program,k));
+const loc=['time','wind','level','horizon','bearing','waves','swellH','period','swellDir','seconds','lx','power','gold','night','rain','gray'].map(k=>gl.getUniformLocation(program,k));
 return (...params)=>{params.forEach((v,i)=>gl.uniform1f(loc[i],v));gl.drawArrays(gl.TRIANGLES,0,3)}
 }
 const blocks=[];
@@ -204,15 +215,15 @@ function surf(cm){
  }
 }
 function life(L){
- c.save();c.translate((t*5+570)%1000-70,749+(water?(86-level*172)*.24:0)+sin(t*3)*.7);
+ c.save();c.translate((t*5+570)%1000-70,horizonY()+8+sin(t*3)*.7);
  c.fillStyle='#f4efdd';c.fillRect(-5,-9,10,7);c.fillRect(-3,-16,1,10);c.fillStyle='#233c4b';c.fillRect(-4,-8,7,3);c.beginPath();c.moveTo(-15,-4);c.lineTo(16,-5);c.lineTo(11,1);c.lineTo(-11,1);c.fill();
  for(let j=0;j<45;j++){c.fillStyle='rgba(255,255,255,'+rand(j)*.58+')';c.fillRect(-12-(j*4+t*14)%99,rand(j+22)*3,4,.7)}c.restore();
  if(L.night>.5||rainy)return;for(let j=0;j<2;j++){let x=(t*13+165+j*31)%950-40,y=666-17*j+sin(t*.8+j)*8;
  c.beginPath();c.moveTo(x-9,y-4*cos(t*3+j));c.quadraticCurveTo(x-3,y-4,x,y+1);c.quadraticCurveTo(x+3,y-4,x+8,y-4*cos(t*3+j));c.strokeStyle='#485866';c.lineWidth=1.25;c.stroke()}
  for(let i=0;i<280;i++){
- let x=L.x+(rand(i)+rand(i*9)-1)*205,y=748+(water?(86-level*172)*.24:0)+rand(i+88)*470;
+ let x=L.x+(rand(i)+rand(i*9)-1)*205,y=horizonY()+7+rand(i+88)*470;
  let v=max(0,sin(t*(2+rand(i)*4)+i*7))**12;
- c.fillStyle='rgba(255,241,209,'+v*.94*L.power+')';c.fillRect(x+sin(t+i)*4,y,1+v*5,v*2)}
+ c.fillStyle='rgba(255,241,209,'+v*.34*L.power+')';c.fillRect(x+sin(t+i)*4,y,1+v*5,v*2)}
 }
 function layer(w,h){const s=document.createElement('canvas');s.width=w;s.height=h;return s.getContext('2d')}
 let bank,skyPhoto,cloud,prevCm,heading='북동풍',dir=-.7;
@@ -253,7 +264,7 @@ function initCoast(photo,lava,relief){
  const x=Math.floor(rand(i)*842),y=Math.floor(rand(i+4000)*488),j=(y*851+x)*4;
  if(rgb[j+1]-rgb[j]>39&&rgb[j+2]>rgb[j+1])glints.push([x,y,j,i])
  }
- bank=cm=>{
+ bank=(cm,L)=>{
  if(cm>=130)return;
  if(cm!==prevCm){
  for(let i=3;i<rgb.length;i+=4){
@@ -267,7 +278,7 @@ function initCoast(photo,lava,relief){
  for(const [x,y,j,i] of glints){
  const a=sin(t*(1.4+rand(i)*1.5)+i);
  if(a<.8)continue;
- c.globalAlpha=.5*a**12*rgb[j+3]/255;
+ c.globalAlpha=.30*a**12*rgb[j+3]/255*L.power;
  c.fillRect(x+sin(t+i),1020+y,1+rand(i)*4,.9)
  }
  c.restore()
@@ -281,23 +292,23 @@ function initCoast(photo,lava,relief){
 function atmosphere(L){
  const {p,night,gold,gray,moon,x,y,orb}=L;
  const snow=weather==='눈',rain=rainy,fog=weather==='안개';
- let horizon=water?741+(86-level*172)*.24:741;
+ const horizon=horizonY();
  c.save();c.beginPath();c.rect(0,0,851,horizon);c.clip();
  // Use the cloud field west of the baked-in sun.
  c.drawImage(skyPhoto,0,0,673,741,0,0,851,horizon);
  function wash(color,a,y=0,height=1848){c.globalAlpha=clamp(a);c.fillStyle=color;c.fillRect(0,y,851,height);c.globalAlpha=1}
  let sky=c.createLinearGradient(0,0,0,760);sky.addColorStop(0,'#1766ae');sky.addColorStop(1,'#d8e6ea');
  wash(sky,weather==='맑음'?.83:.09);
- wash('#596a79',gray*.89);
+ wash('#596a79',gray*.65);
  let sunset=c.createLinearGradient(0,0,0,horizon);sunset.addColorStop(0,'#443e72');sunset.addColorStop(.76,'#fb9472');sunset.addColorStop(1,'#ffe399');
- wash(sunset,gold*.81*(1-gray*.7));wash('#03122b',night*.96);
+ wash(sunset,gold*.81*(1-gray*.7));wash('#162c43',night*.76);
  if(night>.3)for(let i=0;i<145;i++)washStar(i,night*(1-gray));
  let radius=moon?19:23;
  let halo=c.createRadialGradient(x,y,0,x,y,136);
  halo.addColorStop(0,moon?'#d9edffbe':'#fffdef');halo.addColorStop(.26,moon?'#9ccaff33':'#ffe3a96a');halo.addColorStop(1,'#ffebce00');
  c.globalAlpha=L.power;c.fillStyle=halo;c.fillRect(x-136,y-136,272,272);c.fillStyle=moon?'#deedfd':'#fffbe5';if(!moon){c.beginPath();c.arc(x,y,radius,0,PI*2);c.fill()}
  else if(orb.alt>0){
- c.globalAlpha=night*(1-gray)*clamp(orb.alt*16);
+ c.globalAlpha=night*(1-gray)**2*clamp(orb.alt*16);
  for(let j=-18;j<=18;j++){
  const r=Math.sqrt(361-j*j),s=sin(orb.phase)>0?1:-1;
  c.fillRect(x+s*r*cos(orb.phase),y+j,s*r*(1-cos(orb.phase)),1)
@@ -308,7 +319,7 @@ function atmosphere(L){
  c.globalAlpha=gray*(.33-night*.25);c.drawImage(cloud.canvas,((rand(i)*1900+t*wind*dir*a%1900+1900)%1900)-820,rand(i+5)*560,890*a,163*a)
  }
  c.restore();
- wash('#e6804a',gold*.29*(1-gray),horizon-1);wash('#273d50',gray*.52,horizon-1);wash('#02142e',night*.72,horizon-1);
+ wash('#e6804a',gold*.29*(1-gray),horizon-1);wash('#314758',gray*.30,horizon-1);wash('#142b43',night*.43,horizon-1);
  if(fog){let haze=c.createLinearGradient(0,0,0,1550);haze.addColorStop(0,'#abc1cb88');haze.addColorStop(.47,'#bfced6ff');haze.addColorStop(1,'#d2dadf00');wash(haze,.94-night*.5)}
  if(weather==='뇌우'&&t>0&&t%9<.11)wash('#daeaff',.32);
  if(rain||snow){
@@ -339,7 +350,7 @@ function lightFrame(o){
  const moon=p<0||p>1,orb=lunar(o.ms),x=moon?425+367*sin(orb.az):50+750*p;
  const y=741-42-(moon?510*max(0,sin(orb.alt)):450*sin(PI*p));
  const gray=max(o.cover*.8,weather==='맑음'?0:weather==='구름 조금'?.14:.93);
- const power=(1-gray)*(moon?night*clamp(orb.alt*16)*orb.lit:1-night);
+ const power=(1-gray)**2*(moon?night*clamp(orb.alt*16)*orb.lit:1-night);
  return {p,night,gold,moon,orb,x,y,gray,power};
 }
 function ripples(L){
@@ -365,7 +376,7 @@ function start(){
  Promise.all(['shore.webp','gim-basalt.webp','gim-stone.webp','lava.webp','relief.png'].map(image)).then(([photo,stone,top,lava,relief])=>{
  pattern=g.createPattern(stone,'repeat');topPattern=g.createPattern(top,'repeat');
  initCoast(photo,lava,relief);
- sea.width=851;sea.height=816;
+ sea.width=851;sea.height=seaBottom-seaTop;
  try{water=waterSurface(sea,photo)}catch(err){console.warn(err)}
  sea.addEventListener('webglcontextlost',()=>{water=null});
  ready=true
@@ -389,10 +400,13 @@ window.paintGimnyeong=function(ctx,o){
  clock+=o.dt*(.57+wind*.055+.13*waves);
  c.drawImage(skyPhoto,0,0);
  if(water){
- water(clock,min(1,wind/18),level,(o.direction??45)*PI/180,waves,swell,max(2,read('swell_wave_period',8)),read('swell_wave_direction',o.direction??45)*PI/180,t,L.x/851,L.power,L.gold,L.night,rainy?1:0,L.gray);
- c.drawImage(sea,0,702,851,813)
+ water(clock,min(1,wind/18),level,horizonY()/sceneHeight,(o.direction??45)*PI/180,waves,swell,max(2,read('swell_wave_period',8)),read('swell_wave_direction',o.direction??45)*PI/180,t,L.x/851,L.power,L.gold,L.night,rainy?1:0,L.gray);
+ c.drawImage(sea,0,seaTop)
+ }else{
+  const horizon=horizonY(),join=998;
+  c.drawImage(skyPhoto,0,photoHorizon,851,join-photoHorizon,0,horizon,851,join-horizon);
  }
- stones(cm);life(L);surf(cm);ripples(L);bank(cm);shade(L,cm);atmosphere(L);
+ stones(cm);life(L);surf(cm);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

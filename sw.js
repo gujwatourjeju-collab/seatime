@@ -1,4 +1,4 @@
-const CACHE = 'badangttae-v92';
+const CACHE = 'badangttae-v93';
 const API_CACHE = 'badangttae-api-v1';
 const ASSETS = [
   '/seatime/assets/coastal/tideglass.js',

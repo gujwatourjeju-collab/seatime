@@ -7089,12 +7089,34 @@ function skyLighting(hour,rise,set,condition,cloudCover){
  const openness=Math.max(.08,1-cover*.70-rainLoss);
  return {progress,sunVisible,daylight,openness,cover};
 }
-function drawSky(tod,condition,lighting,opening=null){
- const intro=opening!==null;
+function coastalSkyMode(tod,condition){
  const storm=condition==='storm',wet=storm||/rain|shower|drizzle/.test(condition);
  const dark=tod==='night'||tod==='evening';
- const mode=dark&&wet?'wetNight':dark?'night':storm?'storm':wet?'rain':condition==='cloudy'?'overcast':
+ return dark&&wet?'wetNight':dark?'night':storm?'storm':wet?'rain':condition==='cloudy'?'overcast':
    tod==='dusk'?'dusk':tod==='dawn'?'dawn':'day';
+}
+function drawCoastalClouds(target,viewWidth,skyBand,tod,condition,cover){
+ const mode=coastalSkyMode(tod,condition);
+ const thick=/^(overcast|rain|storm|wetNight)$/.test(mode)||condition==='cloudy';
+ const coverage=Math.max(1,Math.round(1+cover*7));
+ target.save();
+ for(let i=0;i<coverage;i++){
+  const far=i%3===0,seed=i*53+5;
+  const span=viewWidth*(thick?.76+noise(seed)*.42:.31+noise(seed)*.48);
+  const cloudH=Math.min(span*(far?.18:thick?.35:.27),skyBand*(far?.31:.47));
+  const roam=viewWidth+span*1.55;
+  const x=(viewWidth*(i*.39+.03)+cloudDrift*(far?.44:1)+span*.75)%roam-span*.75;
+  const y=skyBand*(.19+noise(seed+4)*.32);
+  target.globalAlpha=(.26+cover*.60)*(far?.65:1);
+  target.drawImage(cloudTile(mode,i%3),x,y,span,cloudH);
+ }
+ target.restore();
+}
+function drawSky(tod,condition,lighting,opening=null){
+ const intro=opening!==null;
+ const wet=condition==='storm'||/rain|shower|drizzle/.test(condition);
+ const dark=tod==='night'||tod==='evening';
+ const mode=coastalSkyMode(tod,condition);
  const air=atmosphere[mode],skyDepth=height*.64;
  const duskBlend=intro?smoothstep(.58,.98,opening.progress):0;
  const dawnBlend=intro?smoothstep(0,.38,opening.progress):1;
@@ -7130,19 +7152,7 @@ function drawSky(tod,condition,lighting,opening=null){
    if(sunVisible){sky.fillStyle=edge;sky.fillRect(sunX-disc*1.2,sunY-disc*1.2,disc*2.4,disc*2.4);}
  }
  const thick=wet||condition==='cloudy';
- const coverage=Math.max(1,Math.round(1+cover*7));
- sky.save();
- for(let i=0;i<coverage;i++){
-  const far=i%3===0,seed=i*53+5;
-  const span=width*(thick?.76+noise(seed)*.42:.31+noise(seed)*.48);
-  const cloudH=Math.min(span*(far?.18:thick?.35:.27),skyBand*(far?.31:.47));
-  const roam=width+span*1.55;
-  const x=(width*(i*.39+.03)+cloudDrift*(far?.44:1)+span*.75)%roam-span*.75;
-  const y=skyBand*(.19+noise(seed+4)*.32);
-  sky.globalAlpha=(.26+cover*.60)*(far?.65:1);
-  sky.drawImage(cloudTile(mode,i%3),x,y,span,cloudH);
- }
- sky.restore();
+ drawCoastalClouds(sky,width,skyBand,tod,condition,cover);
  const hazeStart=skyDepth*.61;
  const haze=sky.createLinearGradient(0,hazeStart,0,height);
  haze.addColorStop(0,'transparent');
@@ -7337,7 +7347,14 @@ function paint(now) {
     const ms=Date.now(),key=new Date(ms+32400000).toISOString().slice(0,13)+':00';
     const i=marine?.time?.indexOf(key)??-1;
     if(Number.isFinite(cm)&&window.paintGimnyeong(ctx,{cm,width,height,wind,dt,elapsed,ms,rise,set,hour,marine,i,
-      direction:currentWindDirection,code:currentWeatherCode,cover:(coastalCloudCover??0)/100})){
+      direction:currentWindDirection,code:currentWeatherCode,cover:(coastalCloudCover??0)/100,
+      drawClouds(target,sceneWidth,sceneHeight,sceneHorizon){
+        target.save();
+        target.scale(sceneWidth/width,sceneHeight/height);
+        const band=Math.min(sceneHorizon*height/sceneHeight,Math.max(height*.24,height*GAUGE_TOP-22));
+        drawCoastalClouds(target,width,band,tod,condition,lighting.cover);
+        target.restore();
+      }})){
       if(ocean.dataset.coastVisual!=='tideglass')ocean.dataset.coastVisual='tideglass';
       ctx.beginPath();ctx.arc(markerX,horizon,5,0,Math.PI*2);ctx.fillStyle='#a8e8db';ctx.fill();
       ctx.lineWidth=1;ctx.strokeStyle='#d9fff4';ctx.stroke();

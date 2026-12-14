@@ -226,7 +226,7 @@ function life(L){
  c.fillStyle='rgba(255,241,209,'+v*.34*L.power+')';c.fillRect(x+sin(t+i)*4,y,1+v*5,v*2)}
 }
 function layer(w,h){const s=document.createElement('canvas');s.width=w;s.height=h;return s.getContext('2d')}
-let bank,skyPhoto,cloud,prevCm,heading='북동풍',dir=-.7;
+let bank,skyPhoto,prevCm,heading='북동풍',dir=-.7;
 function initCoast(photo,lava,relief){
  skyPhoto=photo;
  const h=layer(851,490);
@@ -283,14 +283,9 @@ function initCoast(photo,lava,relief){
  }
  c.restore()
  };
- cloud=layer(560,190);
- for(let i=0;i<110;i++){
- let x=100+r()*360,y=112-(1-abs(x-280)/180)*r()*57,a=cloud.createRadialGradient(x,y,0,x,y,65);
- a.addColorStop(0,'#f4f8ff39');a.addColorStop(1,'#c8d7e000');cloud.fillStyle=a;cloud.fillRect(x-65,y-65,130,130)
- }
 }
-function atmosphere(L){
- const {night,gold,gray,cover,moon,x,y,orb}=L;
+function atmosphere(L,drawClouds){
+ const {night,gold,gray,moon,x,y,orb}=L;
  const snow=weather==='눈',rain=rainy,fog=weather==='안개';
  const horizon=horizonY();
  c.save();c.beginPath();c.rect(0,0,851,horizon);c.clip();
@@ -320,12 +315,8 @@ function atmosphere(L){
  c.fillRect(x+s*r*cos(orb.phase),y+j,s*r*(1-cos(orb.phase)),1)
  }
  }
- for(let i=0;i<13;i++){
- let a=.53+rand(i)*.93;
- const x=(rand(i)*1900+t*wind*dir*a)%1900;
- c.globalAlpha=cover*(.86-night*.43);
- c.drawImage(cloud.canvas,(x+1900)%1900-820,rand(i+5)*horizon*.78,890*a,163*a)
- }
+ c.globalAlpha=1;
+ drawClouds?.(c,851,sceneHeight,horizon);
  c.restore();
  wash('#e6804a',gold*.29*(1-gray),horizon-1);wash('#314758',gray*.30,horizon-1);wash('#142b43',night*.43,horizon-1);
  if(fog){let haze=c.createLinearGradient(0,0,0,1550);haze.addColorStop(0,'#abc1cb88');haze.addColorStop(.47,'#bfced6ff');haze.addColorStop(1,'#d2dadf00');wash(haze,.94-night*.5)}
@@ -419,7 +410,7 @@ window.paintGimnyeong=function(ctx,o){
   const horizon=horizonY(),join=998;
   c.drawImage(skyPhoto,0,photoHorizon,851,join-photoHorizon,0,horizon,851,join-horizon);
  }
- stones(cm);life(L);surf(cm);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L);
+ stones(cm);life(L);surf(cm);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

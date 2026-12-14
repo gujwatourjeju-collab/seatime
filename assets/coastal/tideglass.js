@@ -290,18 +290,24 @@ function initCoast(photo,lava,relief){
  }
 }
 function atmosphere(L){
- const {p,night,gold,gray,moon,x,y,orb}=L;
+ const {night,gold,gray,cover,moon,x,y,orb}=L;
  const snow=weather==='눈',rain=rainy,fog=weather==='안개';
  const horizon=horizonY();
  c.save();c.beginPath();c.rect(0,0,851,horizon);c.clip();
- // Use the cloud field west of the baked-in sun.
- c.drawImage(skyPhoto,0,0,673,741,0,0,851,horizon);
+
  function wash(color,a,y=0,height=1848){c.globalAlpha=clamp(a);c.fillStyle=color;c.fillRect(0,y,851,height);c.globalAlpha=1}
- let sky=c.createLinearGradient(0,0,0,760);sky.addColorStop(0,'#1766ae');sky.addColorStop(1,'#d8e6ea');
- wash(sky,weather==='맑음'?.83:.09);
- wash('#596a79',gray*.65);
- let sunset=c.createLinearGradient(0,0,0,horizon);sunset.addColorStop(0,'#443e72');sunset.addColorStop(.76,'#fb9472');sunset.addColorStop(1,'#ffe399');
- wash(sunset,gold*.81*(1-gray*.7));wash('#162c43',night*.76);
+ function skyGradient(top,middle,bottom){
+  const gradient=c.createLinearGradient(0,0,0,horizon);
+  gradient.addColorStop(0,top);
+  gradient.addColorStop(.62,middle);
+  gradient.addColorStop(1,bottom);
+  return gradient;
+ }
+ wash(skyGradient('#3177ae','#7faed0','#bdcfd6'),1);
+ wash(skyGradient('#435261','#626e79','#849098'),gray);
+ wash(skyGradient('#353655','#9d6374','#e5a377'),gold*.92*(1-gray*.82));
+ wash(skyGradient('#101b2e','#1b2b42','#35495a'),night);
+ wash(skyGradient('#1d2534','#2c3747','#435260'),night*gray);
  if(night>.3)for(let i=0;i<145;i++)washStar(i,night*(1-gray));
  let radius=moon?19:23;
  let halo=c.createRadialGradient(x,y,0,x,y,136);
@@ -316,7 +322,9 @@ function atmosphere(L){
  }
  for(let i=0;i<13;i++){
  let a=.53+rand(i)*.93;
- c.globalAlpha=gray*(.33-night*.25);c.drawImage(cloud.canvas,((rand(i)*1900+t*wind*dir*a%1900+1900)%1900)-820,rand(i+5)*560,890*a,163*a)
+ const x=(rand(i)*1900+t*wind*dir*a)%1900;
+ c.globalAlpha=cover*(.86-night*.43);
+ c.drawImage(cloud.canvas,(x+1900)%1900-820,rand(i+5)*horizon*.78,890*a,163*a)
  }
  c.restore();
  wash('#e6804a',gold*.29*(1-gray),horizon-1);wash('#314758',gray*.30,horizon-1);wash('#142b43',night*.43,horizon-1);
@@ -346,12 +354,17 @@ function lunar(ms){
  return {alt:altitude-.0166*cos(altitude),az,phase:lon-S,lit:(1-cos(lon-S)*cos(lat))/2};
 }
 function lightFrame(o){
- const p=(o.hour-o.rise)/(o.set-o.rise),night=clamp((abs(p-.5)-.46)*10),gold=clamp(1-abs(abs(p-.5)-.49)*9);
+ const daylightHours=max(1,o.set-o.rise);
+ const p=(o.hour-o.rise)/daylightHours;
+ const twilight=min(o.hour-o.rise,o.set-o.hour);
+ const night=clamp((.20-twilight)/.85);
+ const gold=clamp(1-abs(twilight)*1.25)*(1-night);
  const moon=p<0||p>1,orb=lunar(o.ms),x=moon?425+367*sin(orb.az):50+750*p;
  const y=741-42-(moon?510*max(0,sin(orb.alt)):450*sin(PI*p));
- const gray=max(o.cover*.8,weather==='맑음'?0:weather==='구름 조금'?.14:.93);
+ const cover=clamp(max(o.cover??0,weather==='맑음'?0:weather==='구름 조금'?.22:.86));
+ const gray=max(cover*.8,weather==='맑음'?0:weather==='구름 조금'?.14:.93);
  const power=(1-gray)**2*(moon?night*clamp(orb.alt*16)*orb.lit:1-night);
- return {p,night,gold,moon,orb,x,y,gray,power};
+ return {night,gold,moon,orb,x,y,gray,cover,power};
 }
 function ripples(L){
  if(!rainy)return;

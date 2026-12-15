@@ -1668,41 +1668,52 @@ body:not(.zen-mode) #tide-panel .tr-time,body:not(.zen-mode) #tide-panel .tr-lev
 #ci-graph-timebar span{font:650 11px var(--coastal-font,system-ui,sans-serif);color:var(--panel-muted);letter-spacing:0}
 #ci-graph-empty{font-size:14px;color:var(--panel-muted);margin:26px 0;text-align:center}
 
-/* The opening uses the same sky and water canvases as the main screen. */
-#splash[hidden],#startup-station[hidden]{display:none!important}
+/* First opening and station selection share the app's beach canvases. */
+#splash[hidden],#startup-station[hidden],#startup-locate[hidden]{display:none!important}
 #splash{
-  --entry-ink:#102c3b;--entry-muted:#284553;
-  position:fixed;inset:0;z-index:40;display:grid;justify-items:center;align-items:start;pointer-events:none;
-  padding:clamp(94px,28dvh,300px) 20px 18px;color:var(--entry-ink);
+  --entry-ink:#f7fbff;--entry-muted:#d3e6ed;
+  position:fixed;inset:0;z-index:40;display:grid;align-items:start;pointer-events:none;
+  padding:max(28px,env(safe-area-inset-top)) clamp(22px,5.5vw,83px) 16px;color:var(--entry-ink);
   font-family:var(--coastal-font,system-ui,sans-serif);
-  background:radial-gradient(ellipse min(56vw,350px) 23dvh at 50% 36%,#e9efea40,transparent 95%);
+  background:linear-gradient(180deg,#051623e3 0%,#0b2031cc 13%,#0a1e2a78 34%,#061b2b00 56%,#061b2b70 100%);
 }
-#splash .entry-content{width:min(100%,340px);text-align:center;display:grid;justify-items:center}
-#splash .entry-brand{display:flex;align-items:center;justify-content:center;gap:11px}
-#splash .entry-icon{display:block;width:40px;height:40px;border-radius:10px}
-#splash h1{margin:0;font-size:clamp(31px,8vw,49px);line-height:1.04;letter-spacing:-.065em;font-weight:760}
+#splash .entry-content{width:min(100%,800px);text-align:left}
+#splash .entry-brand{display:flex;align-items:center;gap:9px;font-size:18px;letter-spacing:-.05em;font-weight:750}
+#splash .entry-icon{display:block;width:31px;height:31px;border-radius:7px}
+#splash .entry-scene-label{font-size:11px;letter-spacing:.045em;font-weight:700;color:#b7ebdf;margin:9px 0 0}
+body[data-opening="return"] #splash .entry-scene-label{display:none}
+#splash .entry-headline{margin:clamp(33px,8dvh,105px) 0 13px;font-size:clamp(34px,9.5vw,80px);line-height:1.15;letter-spacing:-.08em;font-weight:760}
+body[data-opening="return"] #splash .entry-headline{display:none}
+body[data-opening="return"] #splash-status{margin-top:clamp(26px,6dvh,60px)}
 #splash-status{
-  margin:15px 0 1px;min-height:1.5em;color:var(--entry-muted);font-size:14px;font-weight:630;
-  line-height:1.5;letter-spacing:-.023em;word-break:keep-all
+  margin:0;min-height:1.5em;color:var(--entry-muted);font-size:13px;font-weight:650;
+  line-height:1.5;word-break:keep-all
 }
-#startup-station{
-  display:inline-flex;align-items:center;gap:8px;pointer-events:auto;
-  padding:0 12px;min-height:44px;border:0;background:none;color:var(--entry-ink);
-  font:730 14px var(--coastal-font,system-ui,sans-serif);cursor:pointer;
+#startup-station,#startup-locate{
+  display:inline-flex;align-items:center;gap:8px;pointer-events:auto;margin-top:9px;
+  padding:0 13px;min-height:44px;border:1px solid #e3fffa60;border-radius:100px;background:#072533dd;color:var(--entry-ink);
+  font:720 13px var(--coastal-font,system-ui,sans-serif);cursor:pointer;
 }
-#startup-station:hover{text-decoration:underline;text-underline-offset:4px}
-#startup-station:focus-visible{outline:2px solid #163d52;outline-offset:2px;border-radius:4px}
-#startup-station svg{width:15px;height:15px}
+#startup-station:hover,#startup-locate:hover{background:#174653}
+#startup-station:focus-visible,#startup-locate:focus-visible{outline:2px solid #91e3d7;outline-offset:3px}
+.entry-actions{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px}
+#startup-locate{background:#b1ede1;color:#0a2938;border-color:#b1ede1}
+#startup-locate:hover{background:#c9f8ee}
+#startup-locate:disabled{opacity:.65;cursor:progress}
+#startup-station svg{width:15px;height:15px;color:#91e3d7}
 body[data-entry="loading"] #splash-status::before{
   content:'';width:6px;height:6px;margin-right:7px;display:inline-block;vertical-align:2px;border-radius:50%;
-  background:#1e626c;animation:entry-pulse 1.4s ease-in-out infinite
+  background:#91e3d7;animation:entry-pulse 1.4s ease-in-out infinite
 }
 @keyframes entry-pulse{50%{opacity:.32}}
 @media(prefers-reduced-motion:reduce){body[data-entry="loading"] #splash-status::before{animation:none}}
-@media(max-height:440px){
-  #splash{padding-top:clamp(66px,22dvh,105px)}
-  #splash .entry-icon{width:34px;height:34px}
-  #splash-status{margin:9px 0 0}
+@media(orientation:landscape){
+  #splash{background:linear-gradient(90deg,#061926f2 0%,#071b27cb 24%,#071b2740 57%,#061b2b05 85%),linear-gradient(180deg,#061a2a66,transparent 42%)}
+  #splash .entry-headline{font-size:clamp(34px,5.7vw,80px)}
+}
+@media(max-height:450px){
+  #splash{padding-top:max(14px,env(safe-area-inset-top))}
+  #splash .entry-headline{margin-top:18px;margin-bottom:7px;font-size:32px}
 }
 body:not([data-entry="main"]) #app,
 body:not([data-entry="main"]) #app *,
@@ -1848,10 +1859,15 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
   <div class="entry-content">
     <div class="entry-brand">
     <img class="entry-icon" src="logo.png" width="49" height="49" alt="">
-    <h1>바당때</h1>
+    <span>바당때</span>
     </div>
-    <p id="splash-status" role="status">가까운 바다를 찾는 중</p>
+    <h1 class="entry-headline">바다 한 장면,<br>물때 한 줄.</h1>
+    <p class="entry-scene-label">청굴물 · 시작 화면 연출</p>
+    <p id="splash-status" role="status">물때를 볼 바다를 선택해 주세요.</p>
+    <div class="entry-actions">
+    <button id="startup-locate" type="button" onclick="locateStartupStation()">내 위치 사용</button>
     <button id="startup-station" type="button" onclick="chooseStartupStation()">관측소 선택 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8h8.5M8 4l4 4-4 4"/></svg></button>
+    </div>
   </div>
 </section>
 
@@ -4104,7 +4120,7 @@ function selectRegion(region){
   renderStationButtons(document.getElementById('station-grid'),stations.map(name=>({name,region})));
 }
 function pickStation(n){closeSheet();_stationByGps=false;selectStation(n);}
-async function selectStation(name){
+async function selectStation(name,{restore=false}={}){
   endGaugePreview();
   gaugeInterval=null;
   gaugeScrub.removeAttribute('data-ready');
@@ -4113,6 +4129,7 @@ async function selectStation(name){
   const entering=document.body.dataset.entry!=='main';
   if(entering){
     document.getElementById('startup-station').hidden=true;
+    document.getElementById('startup-locate').hidden=true;
     document.getElementById('splash-status').textContent=name+' 조석 정보 불러오는 중';
     setEntryView('loading');
   }
@@ -4124,13 +4141,16 @@ async function selectStation(name){
   updateStationPill();
   applyTheme(station.region,currentWeatherCode,currentWindSpeed);
   const weather=loadWeather(station.lat,station.lng).catch(()=>{});
+  if(restore&&renderStartupCachedTide(name)){
+    showMainEntry();
+    await loadTide(name,{quiet:true});
+    return;
+  }
   let loaded=await loadTide(name);
   if(entering&&loaded!==true&&currentStation===name)loaded=await loadTide(name);
   if(!entering){
     await weather;
   }else if(currentStation===name){
-    await waitForOpening();
-    if(currentStation!==name)return;
     if(loaded===true){
       localStorage.setItem('lastStation',name);
       showMainEntry();
@@ -4215,13 +4235,29 @@ async function getTideData(obsCode,date,isToday=false,extSignal){
 
 function showMiniLoader(){const ml=document.getElementById('mini-loader');ml.style.background=getComputedStyle(document.getElementById('ocean')).background;ml.classList.add('show');}
 function hideMiniLoader(){const ml=document.getElementById('mini-loader');ml.style.opacity='0';setTimeout(()=>{ml.classList.remove('show');ml.style.opacity='';},200);}
-async function loadTide(name){
+function renderStartupCachedTide(name){
+  const date=dateToStr(getOffsetDate(0));
+  const cached=getCachedTide(name,date);
+  if(!Array.isArray(cached))return false;
+  const tides=cached.filter(t=>t&&['high','low'].includes(t.type)&&Number.isFinite(t.level)&&
+    /^([01]\d|2[0-3]):[0-5]\d$/.test(t.time||'')).map(t=>({...t,backupForecast:true})).sort((a,b)=>toMins(a)-toMins(b));
+  if(!tides.some(t=>!t.isYesterday&&!t.isNextDay&&t.date===date))return false;
+  const now=new Date(),nm=now.getHours()*60+now.getMinutes(),lv=calcLive(tides);
+  window.__app.lastTideRaw=tides;
+  window.__app.lastTideData=[...tides,{isCurrent:true,level:lv,time:minsToTime(nm),type:'current',mins:nm}].sort((a,b)=>toMins(a)-toMins(b));
+  renderTide(window.__app.lastTideData,name,true,true);
+  document.getElementById('panel-upd').textContent='저장된 예보';
+  return true;
+}
+async function loadTide(name,{quiet=false}={}){
   if(_tideAC)_tideAC.abort();
   _tideAC=new AbortController();
   const tideSignal=_tideAC.signal;
   const seq=_loadSeq;
-  if(document.body.dataset.entry==='main')showMiniLoader();
-  showLoading();document.getElementById('hero-inner').style.display='none';
+  if(!quiet){
+    if(document.body.dataset.entry==='main')showMiniLoader();
+    showLoading();document.getElementById('hero-inner').style.display='none';
+  }
   try{
     const s=getStation(name),dateStr=dateToStr(getOffsetDate(selectedDateOffset)),isToday=selectedDateOffset===0;
     let td=[];
@@ -4230,7 +4266,8 @@ async function loadTide(name){
     else{td=scaleTides(await getTideData(s.obs,dateStr,true,tideSignal),s.scale||1,s.timeCorr||0,true,s.tcH,s.tcL);}
     td.sort((a,b)=>toMins(a)-toMins(b));
     // 레이스 컨디션 방지: 이미 새 요청이 시작됐으면 중단
-    if(seq!==_loadSeq){hideMiniLoader();return;}
+    if(seq!==_loadSeq||tideSignal.aborted||currentStation!==name){if(!quiet)hideMiniLoader();return;}
+    if(quiet&&(!td.length||td.some(t=>t.backupForecast)))return false;
     // 데이터 없으면 캐시에서 복원 시도
     if(!td.length){
       const cached=getCachedTide(name,dateStr);
@@ -4249,9 +4286,10 @@ async function loadTide(name){
     renderTide(cl,name,true,isToday);
     document.getElementById('panel-upd').textContent=isToday?new Date().toLocaleTimeString('ko-KR'):'';
     const luEl=document.getElementById('last-update');if(luEl&&isToday)luEl.textContent='마지막 업데이트 '+new Date().toLocaleTimeString('ko-KR');
-    hideMiniLoader();
+    if(!quiet)hideMiniLoader();
     return true;
   }catch(e){
+    if(quiet)return false;
     // AbortError는 무시 (새 요청에 의해 취소된 경우)
     if(e.name==='AbortError'){hideMiniLoader();return;}
     // 레이스 컨디션 방지: 이미 새 요청이 시작됐으면 중단
@@ -4399,7 +4437,10 @@ function renderTide(data,name,isToday,isRealToday){
     const lu=_elLevelUnit||(_elLevelUnit=$('level-unit'));if(lu)lu.textContent=unitM?'m':'cm';
     const nm=toMins(cur),nextTide=data.find(d=>!d.isCurrent&&toMins(d)>nm),isFalling=nextTide?.type==='low';
     const prevTide=[...data].reverse().find(d=>!d.isCurrent&&toMins(d)<=nm);
-    if(nextTide){const diff=toMins(nextTide)-nm,h=Math.floor(diff/60),m=diff%60;(_elStatusPill||(_elStatusPill=$('status-pill'))).textContent=isFalling?'↓ 빠지는 중':'↑ 차오르는 중';(_elTimeleftPill||(_elTimeleftPill=$('timeleft-pill'))).textContent=`${isFalling?'간조':'만조'} ${h>0?h+'시간 ':''}${m}분 전`;window.__app.nextTideLabel=`${isFalling?'간조':'만조'} ${h>0?h+'시간 ':''}${m}분 남음`;const znt=$('zen-next-tide');if(znt)znt.textContent=window.__app.nextTideLabel;const ta=_elTideArrow||(_elTideArrow=$('tide-arrow'));if(ta){ta.style.display='';ta.textContent=isFalling?'▼':'▲';ta.style.color=isFalling?'#1a5cff':'#ff5c7c';}}else{window.__app.nextTideLabel=null;const ta=_elTideArrow||(_elTideArrow=$('tide-arrow'));if(ta)ta.style.display='none';const znt=$('zen-next-tide');if(znt)znt.innerHTML='';}
+    if(nextTide){const diff=toMins(nextTide)-nm,h=Math.floor(diff/60),m=diff%60;(_elStatusPill||(_elStatusPill=$('status-pill'))).textContent=isFalling?'↓ 빠지는 중':'↑ 차오르는 중';(_elTimeleftPill||(_elTimeleftPill=$('timeleft-pill'))).textContent=`${isFalling?'간조':'만조'} ${h>0?h+'시간 ':''}${m}분 전`;window.__app.nextTideLabel=`${isFalling?'간조':'만조'} ${h>0?h+'시간 ':''}${m}분 남음`;const znt=$('zen-next-tide');if(znt){
+      const t=/^([01]\d|2[0-3]):[0-5]\d$/.test(nextTide.time||'')?nextTide.time:'';
+      znt.textContent=t?`다음 ${isFalling?'간조':'만조'} · ${nextTide.isNextDay||toMins(nextTide)>=1440?'내일 ':''}${t}`:window.__app.nextTideLabel;
+    }const ta=_elTideArrow||(_elTideArrow=$('tide-arrow'));if(ta){ta.style.display='';ta.textContent=isFalling?'▼':'▲';ta.style.color=isFalling?'#1a5cff':'#ff5c7c';}}else{window.__app.nextTideLabel=null;const ta=_elTideArrow||(_elTideArrow=$('tide-arrow'));if(ta)ta.style.display='none';const znt=$('zen-next-tide');if(znt)znt.innerHTML='';}
     document.getElementById('tide-panel').style.marginTop='-135px';
     document.getElementById('hero').style.flex='1';
     document.getElementById('hero').style.paddingTop='0';
@@ -4877,21 +4918,25 @@ let _refreshing=false;
 async function refresh(){if(_refreshing||!currentStation)return;_refreshing=true;try{const btn=document.getElementById('refresh-btn');btn.classList.add('spinning');setTimeout(()=>btn.classList.remove('spinning'),700);const s=getStation(currentStation);await Promise.all([loadTide(currentStation),loadWeather(s.lat,s.lng,true)]);}finally{_refreshing=false;}}
 
 /* 스플래시 */
-const OPENING_DURATION=4800;
+const OPENING_DURATION=1060;
 const openingReducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+let firstOpening=true;
+try{
+  firstOpening=!localStorage.getItem('coastalEntrySeen')&&!localStorage.getItem('lastStation');
+  localStorage.setItem('coastalEntrySeen','1');
+}catch{}
+document.body.dataset.opening=firstOpening?'first':'return';
 let openingStartedAt=performance.now();
 function openingProgress(now=performance.now()){
-  return openingReducedMotion.matches ? 1 : Math.max(0,Math.min(1,(now-openingStartedAt)/OPENING_DURATION));
-}
-async function waitForOpening(){
-  const deadline=openingStartedAt+OPENING_DURATION;
-  if(!openingReducedMotion.matches&&deadline>performance.now())
-    await new Promise(resolve=>setTimeout(resolve,Math.max(0,deadline-performance.now())));
+  return !firstOpening||openingReducedMotion.matches ? 1 : Math.max(0,Math.min(1,(now-openingStartedAt)/OPENING_DURATION));
 }
 function setEntryView(view){
   document.body.dataset.entry=view;
   document.getElementById('splash').hidden=view==='main';
-  if(view==='welcome')document.getElementById('startup-station').hidden=false;
+  if(view==='welcome'){
+    document.getElementById('startup-station').hidden=false;
+    document.getElementById('startup-locate').hidden=false;
+  }
 }
 function showMainEntry(){
   if(document.body.dataset.entry==='main')return;
@@ -4899,7 +4944,27 @@ function showMainEntry(){
   if(!localStorage.getItem('fontPicked'))setTimeout(()=>{if(document.body.dataset.entry==='main')showFontPick();},300);
   else if(!localStorage.getItem('coachSeen'))setTimeout(()=>{if(document.body.dataset.entry==='main')showCoach();},600);
 }
+let openingLocationRequest=0;
+async function locateStartupStation(){
+  if(currentStation||document.body.dataset.entry==='main')return;
+  const seq=++openingLocationRequest;
+  const locate=document.getElementById('startup-locate');
+  locate.disabled=true;
+  document.getElementById('startup-station').hidden=false;
+  document.getElementById('splash-status').textContent='현재 위치를 확인하는 중';
+  setEntryView('loading');
+  const name=await getStartupNearbyStation();
+  if(seq!==openingLocationRequest||currentStation||document.body.dataset.entry!=='loading')return;
+  locate.disabled=false;
+  if(name){_stationByGps=true;await selectStation(name);}
+  else{
+    document.getElementById('splash-status').textContent='위치를 확인하지 못했어요. 관측소를 선택해 주세요.';
+    setEntryView('welcome');
+  }
+}
 function chooseStartupStation(){
+  openingLocationRequest++;
+  document.getElementById('startup-locate').disabled=false;
   setEntryView('welcome');
   document.getElementById('splash-status').textContent='관측소를 선택해 주세요.';
   openSheet();
@@ -4976,38 +5041,25 @@ window.addEventListener('DOMContentLoaded',async()=>{
 async function startNearbyEntry(){
   openingStartedAt=performance.now();
   const startedAt=openingStartedAt;
-  document.getElementById('startup-station').hidden=false;
-  document.getElementById('splash-status').textContent='가까운 바다를 찾는 중';
-  setEntryView('loading');
-  const nearby=await getStartupNearbyStation();
-  if(startedAt!==openingStartedAt||currentStation||document.body.dataset.entry!=='loading')return;
-
   const savedStation=localStorage.getItem('lastStation');
   const last=savedStation==='청굴물'?'김녕':savedStation;
-  if(!nearby&&last&&!getStation(last)){
-    // A saved custom point may need its locally cached account data.
-    try{
-      const session=await Promise.race([
-        supabaseClient.auth.getSession().then(result=>result.data.session),
-        new Promise(resolve=>setTimeout(()=>resolve(null),1200))
-      ]);
-      if(session?.user){
-        const cached=JSON.parse(localStorage.getItem('cp_'+session.user.id)||'[]');
-        if(cached.length)customPoints=cached;
-      }
-    }catch{}
-  }
-  if(startedAt!==openingStartedAt||currentStation||document.body.dataset.entry!=='loading')return;
-  const station=nearby||(last&&getStation(last)?last:null);
-  if(!station){
-    await waitForOpening();
-    if(startedAt!==openingStartedAt||currentStation||document.body.dataset.entry!=='loading')return;
-    document.getElementById('splash-status').textContent='현재 위치를 확인하지 못했어요.';
-    setEntryView('welcome');
-    return;
-  }
-  _stationByGps=Boolean(nearby);
-  await selectStation(station);
+  if(last&&getStation(last)){_stationByGps=false;await selectStation(last,{restore:true});return;}
+  setEntryView('welcome');
+  if(!last)return;
+  // Restore a saved custom station only when the existing account cache can resolve it.
+  try{
+    const session=await Promise.race([
+      supabaseClient.auth.getSession().then(result=>result.data.session),
+      new Promise(resolve=>setTimeout(()=>resolve(null),1200))
+    ]);
+    if(session?.user){
+      const cached=JSON.parse(localStorage.getItem('cp_'+session.user.id)||'[]');
+      if(cached.length)customPoints=cached;
+    }
+  }catch{}
+  if(startedAt!==openingStartedAt||currentStation||openingLocationRequest||
+    document.body.dataset.entry!=='welcome'||document.getElementById('sheet').classList.contains('open'))return;
+  if(getStation(last)){_stationByGps=false;await selectStation(last,{restore:true});}
 }
 
 setInterval(()=>{if(currentStation&&selectedDateOffset===0)refresh();},600000); // 오늘만 자동갱신
@@ -6285,7 +6337,7 @@ const selection={region:'jeju'};
 let approvedScene=null,approvedSceneFailed=false, approvedTheme=null, gimnyeongScene=null, gimnyeongWaterOffset=null;
 
 let width=0,height=0,last=0,elapsed=0,regionEnteredAt=0,moving=!reduced.matches;
-let cloudDrift=0,lastCloudFrame=0,lastSceneStation=null;
+let cloudDrift=0,lastCloudFrame=0,lastSceneStation=null,entryCoastAt=null;
 function cloudSpeed(wind){return 3+Math.min(22,Math.max(0,Number(wind)||0))*1.65;}
 function schedule(active){setTimeout(()=>requestAnimationFrame(paint),active&&moving?32:220);}
 const palettes = {
@@ -7313,7 +7365,8 @@ function paint(now) {
   lastCloudFrame=now;
   const station=currentStation?getStation(currentStation):null;
   const welcome=document.body.dataset.entry!=='main';
-  if(currentStation==='김녕'&&selectedDateOffset===0)window.prepareGimnyeong?.();
+  const entryCoast=welcome&&(!station||currentStation==='김녕');
+  if(entryCoast||(currentStation==='김녕'&&selectedDateOffset===0))window.prepareGimnyeong?.();
   const ready=!!station&&hero.style.display!=='none';
   const active=welcome||ready&&selectedDateOffset===0&&legacyWater.style.opacity==='1';
   const forecast=!welcome&&ready&&selectedDateOffset!==0;
@@ -7353,6 +7406,16 @@ function paint(now) {
   windWavePhase+=dt*direction*(17+Math.min(22,wind)*2.35)/span;
   const wave=x=>theme.wave*(Math.sin(x*.037+phase*1.2)*2.55+Math.sin(x*.077-phase*.87)*.9)
     +windSwell(x,windWavePhase,strength,span,markerX,direction);
+  // The quick opening ebb is decorative only; it never sets a station or forecast value.
+  const coastProgress=firstOpening&&!openingReducedMotion.matches
+    ?Math.max(0,Math.min(1,(now-(entryCoastAt??now))/OPENING_DURATION)):1;
+  if(entryCoast&&window.paintGimnyeong?.(ctx,{cm:238-54*smoothstep(0,1,coastProgress),width,height,
+    wind:2.2,dt:0,elapsed:12+coastProgress*.6,ms:Date.now(),hour:13,rise:7.3,set:17.5,i:-1,
+    direction:52,code:2,cover:.22})){
+    entryCoastAt??=now;
+    ocean.dataset.coastVisual='tideglass';
+    return schedule(coastProgress<1);
+  }
   if(!welcome&&currentStation==='김녕'&&selectedDateOffset===0&&currentTideContext.station==='김녕'&&window.paintGimnyeong){
     const cm=gaugeDrag?predictGaugePosition(_lastPct,gaugeDrag.interval.previous,gaugeDrag.interval.next).level:currentTideContext.level;
     const marine=window.__app.marineData?.hourly;

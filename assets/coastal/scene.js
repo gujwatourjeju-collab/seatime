@@ -6,10 +6,10 @@ window.createApprovedMarineScene=function(drawing,motion,drawBubbles,paintBursts
 const terrain=document.createElement('canvas');
 const land=terrain.getContext('2d');
 let width=0,height=0,ratio=1,displayedWind=0,waterLevel=.55,time=0,waveTime=0,markerX=-1;
-let customSpot=null,fieldWater=null,shoreCamera=null,landMask=null;
+let customSpot=null,fieldWater=null,shoreCamera=null,landMask=null,fresh=false;
 // The distant line follows the reference camera; actual tide moves the local shoreline.
 // The plate is composited independently so depth/terrain cannot alter the gauge.
-const contactRatios={jeju:[.59,.80],west:[.64,.81],south:[.615,.80],east:[.56,.79]};
+const contactRatios={jeju:[.62,.79],west:[.65,.82],south:[.625,.81],east:[.64,.78]};
 let opening=false, lightProgress=.5, lightStrength=1, waveDirection=1, bubbleBursts=[];
 const lightSelect={value:'day'};
 let shore='jeju';
@@ -103,47 +103,127 @@ coastArt.src=new URL('shore-life.webp',assetBase).href;
 const random=(n)=>{const x=Math.sin(n*41.392+19.46)*43758.5453;return x-Math.floor(x)};
 const lerp=(a,b,t)=>a+(b-a)*t;
 function coastalCamera(){
-  if(opening||customSpot)return null;
+  if(opening||customSpot||!fresh)return null;
   const [wet,dry]=contactRatios[shore]||contactRatios.jeju;
   const tide=Math.max(0,Math.min(1,waterLevel));
   const perspective=Math.max(.82,Math.min(1.27,width/(height*.68)));
-  return {waterY:height*lerp(dry,wet,tide),tide,perspective};
+  return {waterY:height*lerp(wet,dry,tide),tide,perspective};
+}
+// Fixed projected terrain generated from coastal material fields, independent of tide.
+const geo={
+ west:{color:[112,103,83],wet:[98,149,150],bow:.055,k:82,offset:.04},
+ east:{color:[176,150,118],wet:[100,148,154],bow:.048,k:291,offset:.50},
+ south:{color:[111,105,88],wet:[83,130,113],bow:.073,k:188,offset:.58},
+ jeju:{color:[57,63,60],wet:[53,132,121],bow:.081,k:72,offset:.29}
+};
+const sat=v=>Math.max(0,Math.min(1,v));
+const smooth=v=>v*v*(3-2*v);
+const hash=(x,y,z)=>{let n=Math.imul(x,374761393)+Math.imul(y,668265263)+Math.imul(z,1442695041);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};
+function grain(x,y,z){const a=Math.floor(x), b=Math.floor(y), f=smooth(x-a), g=smooth(y-b);return lerp(lerp(hash(a,b,z),hash(a+1,b,z),f),lerp(hash(a,b+1,z),hash(a+1,b+1,z),f),g);}
+const fbn=(x,y,z)=>.59*grain(x,y,z)+.28*grain(x*2.03+19,y*2.03-11,z+32)+.13*grain(x*4.09-7,y*4.09+13,z+81);
+const world=x=>(x-width*.50)/Math.max(1,height)+.5;
+function cells(x,y,z){
+ const a=Math.floor(x),b=Math.floor(y);
+ let m=9,n=9,id=0,dx=0,dy=0;
+ for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){
+  const cx=a+i,cy=b+j,ex=cx+.16+.67*hash(cx,cy,z)-x,ey=cy+.17+.64*hash(cx,cy,z+31)-y,q=ex*ex+ey*ey;
+  if(q<m){n=m;m=q;id=hash(cx,cy,z+57);dx=ex;dy=ey;}else if(q<n)n=q;
+ }
+ return [Math.sqrt(m),Math.sqrt(n)-Math.sqrt(m),id,dx,dy];
 }
 function shoreAt(x){
-  const q=x/Math.max(1,width);
-  const phase=x/Math.max(58,height*.49)*Math.PI*2-waveTime*(1+displayedWind*.78);
-  const bank=shore==='west' ? Math.sin(q*4.8+.48)*height*.019 : Math.sin(q*5.1+.43)*height*.030;
-  const detail=Math.sin(q*19.8+1.4)*height*.004+Math.sin(q*32.3-.9)*height*.0018;
-  return shoreCamera.waterY+bank+detail+(1.3+displayedWind*3.1)*(Math.sin(phase)+.23*Math.sin(2.18*phase));
+ const p=geo[shore], u=world(x), v=u+p.offset, tide=shoreCamera.tide;
+ const bank=Math.sin(v*4.3)*p.bow+Math.sin(v*11-1.15)*(shore==='east'?.008:.017)+(fbn(8*v,3.57,p.k)-.5)*.027;
+ const diverge=(grain(u*4.6,.37,p.k+6)-.5)*(1-tide)*.032;
+ const channels=shore==='west'?Math.exp(-Math.pow((u-.53-.045*Math.sin((1-tide)*2.8))/.085,2))*.04*(1-tide):0;
+ const ragged=(fbn(u*17,tide*1.24+5,p.k+8)-.5)*(shore==='east'?.013:.033);
+ const g=displayedWind,phase=x/Math.max(55,height*.38)*Math.PI*2-waveTime*(1+g*.78);
+ return shoreCamera.waterY+height*(bank+diverge+ragged+channels)+(1.05+g*2.4)*(Math.sin(phase)+.26*Math.sin(2.18*phase));
 }
-function maskAt(x,y){
-  x=Math.round(x); y=Math.round(y);
-  return landMask&&x>=0&&x<landMask.width&&y>=0&&y<landMask.height
-    &&landMask.data[(y*landMask.width+x)*4+3]>140;
+function makeGround(){
+ const rw=Math.round(Math.min(680,Math.max(285,width*.85))),rh=Math.round(Math.min(780,Math.max(310,height*.87)));
+ const plate=document.createElement('canvas');plate.width=rw;plate.height=rh;
+ const c=plate.getContext('2d'), map=c.createImageData(rw,rh), ink=map.data, p=geo[shore];
+ for(let j=Math.floor(rh*.38);j<rh;j++){
+  const v=j/rh, depth=3.16/(v-.229)+.052, project=.282/Math.max(.14,v-.37), q=(v-.64)*3, mist=.1*sat((.79-v)*3);
+  for(let i=0;i<rw;i++){
+   const u=world(width*i/rw), x=(u-.48)*5.25*project, y=depth, seed=p.k;
+   const n=fbn(x*2.35,y*2.75,seed), fleck=fbn(x*91,y*89,seed+110), salt=hash(i,j,seed+27);
+   let shade=0,pool=0,weed=0,shine=0;
+   if(shore==='west'){
+    const main=.52+.19*Math.sin(q*5.2-1.05)+.048*Math.sin(q*12.8);
+    const split=.56+.43*q+.125*Math.sin(q*8.2-.3);
+    const c1=Math.exp(-Math.pow((u-main)/(.028+.008*Math.sin(q*5)),2));
+    const c2=.72*Math.exp(-Math.pow((u-split)/.019,2))*sat(q*5);
+    const basin=fbn(u*14.2,v*19,seed+41), ripple=Math.sin(y*47-.55*Math.sin(x*5))+.36*Math.sin(y*77+x*2.1);
+    pool=sat((c1+c2)*.74+sat((basin-.6)*6)*sat((.95-v)*8)*.51);
+    shade=(n-.5)*43+(fleck-.5)*16+(salt-.5)*13+ripple*3.6-(c1+c2)*14;
+    shine=(.53+.47*Math.sin(y*40+x))*pool;
+   }else if(shore==='east'){
+    const [d,,t]=cells(x*15,y*18,seed), coarse=grain(x*5,y*5,seed+22);
+    shade=(n-.5)*26+(fleck-.5)*30+(salt-.5)*25+Math.sin(y*8.5+Math.sin(x*2.4)*.71)*8+sat((.255-d)*8)*sat((coarse-.38)*4)*(t-.63)*38;
+    pool=sat((.65-v)*3)*sat((.47-n)*3)*.20;
+   }else if(shore==='south'){
+    const [d,e,t,dx,dy]=cells(x*8+grain(x*7,y*7,seed)*.4,y*8.5,seed);
+    const slope=sat((.65-d)*3)*sat(e*6), small=cells(x*19,y*21,seed+23)[1];
+    shade=(n-.5)*37+(fleck-.5)*23+(salt-.5)*17+slope*((t-.43)*55-30*dx-31*dy+14)-Math.exp(-e*14)*15+Math.min(1,small*8)*7;
+    weed=sat((grain(x*1.7,y*1.5,seed+51)-.51)*6)*sat((.22-e)*3)*.95;
+    pool=sat((.47-n)*5)*.62*(1-slope);
+    shine=(.46+.54*Math.sin(y*41+x))*pool;
+   }else{
+    const wx=(fbn(x*2.8,y*3.1,seed)-.5)*.88, wy=(fbn(x*2.2+3,y*3.4,seed+77)-.5)*.94;
+    const [,edge,t,dx,dy]=cells(x*3.9+y*.47+wx,y*2.76-x*.31+wy,seed);
+    const joint=cells(x*9.9+y*.94,y*8.2-x*.7,seed+75)[1];
+    const crack=Math.exp(-Math.pow(edge/(.043+.036*grain(x*7,y*7,seed)),1.34));
+    const ledge=sat((edge-.038)*9), channel=fbn(x*3.2,y*5.2,seed+41);
+    shade=(n-.5)*58+(fleck-.5)*38+(salt-.5)*17+(t-.39)*35+ledge*(8-14*dx-17*dy)-27*crack-14*Math.exp(-joint*25);
+    pool=sat((channel-.41)*3)*sat((.63-n)*3.4)*(.23+.76*crack)+sat((.41-n)*5)*sat((channel-.5)*3)*ledge*.29;
+    weed=sat((grain(x*4.1,y*3.7,seed+82)-.51)*5)*(.29+.48*crack);
+    shine=(.4+.6*Math.sin(y*26-x*2.7))*pool;
+   }
+   shade+=(v-.75)*24;
+   const k=(j*rw+i)*4, sea=[58,91,99], grass=[61,77,41];
+   for(let k2=0;k2<3;k2++){
+     const dry=lerp(p.color[k2],sea[k2],mist)+shade;
+     const damp=lerp(dry,p.wet[k2]*.82+shade*.60+shine*(k2===0?11:28),sat(pool*.92));
+     ink[k+k2]=lerp(damp,grass[k2]+shade*.60,weed*.62);
+   }
+   ink[k+3]=255;
+  }
+ }
+ c.putImageData(map,0,0);land.imageSmoothingEnabled=true;land.drawImage(plate,0,0,width,height);
+}
+function traceContact(c,pad=0){
+ c.moveTo(0,shoreAt(0)+pad);
+ for(let x=4;x<width;x+=4)c.lineTo(x,shoreAt(x)+pad);
+ c.lineTo(width,shoreAt(width)+pad);
 }
 function renderDryShore(){
-  if(!shoreCamera||!landMask)return;
-  const c=drawing;
-  c.save();
-  c.beginPath();c.moveTo(0,0);c.lineTo(0,shoreAt(0));
-  for(let x=4;x<width;x+=4)c.lineTo(x,shoreAt(x));
-  c.lineTo(width,shoreAt(width));c.lineTo(width,0);c.closePath();c.clip();
-  c.drawImage(terrain,0,0,width,height);
-  drawShoreLife(shoreAt);
-  c.restore();
-  // Place wind-dependent foam only at real land contact, never on the open-water horizon.
-  const rough=displayedWind;
-  for(let x=3;x<width-4;x+=4){
-    const y=shoreAt(x);
-    if(!maskAt(x,y-2)||!maskAt(x+3,y+2))continue;
-    c.fillStyle=shore==='west'?'rgba(64,51,37,.23)':'rgba(12,51,47,.25)';
-    c.fillRect(x,y-4,4,3);
-    const pulse=(.5+.5*Math.sin(x*.115-waveTime*(1.7+rough*.9)));
-    if(pulse<.28-rough*.12)continue;
-    c.strokeStyle='rgba(221,250,237,'+((.13+rough*.31)*pulse).toFixed(3)+')';
-    c.lineWidth=.72+rough*.42;
-    c.beginPath();c.moveTo(x,y+1);c.quadraticCurveTo(x+2,y+2.4+rough,x+4,shoreAt(x+4)+1);c.stroke();
+ if(!shoreCamera||!fresh)return;
+ const c=drawing,g=displayedWind;
+ const drawGround=(pad,opacity,mode)=>{
+  c.save();c.beginPath();traceContact(c,pad);c.lineTo(width,height);c.lineTo(0,height);c.closePath();c.clip();
+  c.globalCompositeOperation=mode;c.globalAlpha=opacity;c.drawImage(terrain,0,0,width,height);
+ };
+ drawGround(-31,.27,'soft-light'); c.restore();
+ drawGround(0,1,'source-over');
+ for(let i=0;i<6;i++){
+  c.beginPath();traceContact(c,i*3.8);
+  c.strokeStyle='rgba(10,45,52,'+((shore==='west'?.12:shore==='east'?.07:.10)*(1-i/6))+')';c.lineWidth=6.4;c.stroke();
+ }
+ c.restore();
+ const seed=geo[shore].k;
+ for(let x=0;x<width-3;x+=4){
+  const yy=shoreAt(x), phase=.5+.5*Math.sin(x*.083-waveTime*(1.4+g*1.2));
+  const n=grain(world(x)*39,7.6,seed+90);
+  if((shore!=='east'&&n+phase*.5<.46)||(shore==='west'&&phase<.63))continue;
+  for(let j=0;j<(shore==='east'?3:shore==='south'?2:1);j++){
+   const d=(j===0?1:shore==='east'?10+j*12:8)+phase*(1+j*2);
+   const alpha=(j===0?(shore==='west'?.21:.44):shore==='east'?.17:.075)*(.59+g*.72)*(.24+phase*.76);
+   c.strokeStyle='rgba(229,253,245,'+alpha.toFixed(3)+')';c.lineWidth=(shore==='east'&&j===0?1.5:1)+g*.75+j*.32;
+   c.beginPath();c.moveTo(x,yy-d);c.quadraticCurveTo(x+2,yy-d+n,x+4,shoreAt(x+4)-d);c.stroke();
   }
+ }
 }
 function groundedTerrainBottom(){
   // The lowest live tide is at 82% of the scene. Allow for the wave trough.
@@ -166,6 +246,7 @@ function paintLand(){
   land.clearRect(0,0,width,height);
   shellSeat=null;companionSeat=null;
   mudPixels=null;landMask=null;
+  if(fresh){if(width&&height)makeGround();return;}
   if(shore==='west'){
     if(terrainSprites[1]||sprites[0]){
       land.save();
@@ -974,7 +1055,9 @@ const ready=()=>fishSprites.slice(0,4).filter(Boolean).length===4
   && terrainSprites.slice(0,2).filter(Boolean).length===2
   && extraShore.slice(0,2).filter(Boolean).length===2 && Boolean(sprites[2]);
 return {ready, canOpen:true, render(frame){
-  const changed=width!==frame.width||height!==frame.height||shore!==frame.region;
+  const nextFresh=!frame.opening&&!frame.customSpot&&!frame.referenceFallback;
+  const changed=width!==frame.width||height!==frame.height||shore!==frame.region||fresh!==nextFresh;
+  fresh=nextFresh;
   const enteringEast=shore!==frame.region&&frame.region==='east';
   width=frame.width;height=frame.height;shore=frame.region;
   if(enteringEast||shore==='east'&&!Number.isFinite(eastJumpAt))eastJumpAt=frame.elapsed;
@@ -997,7 +1080,7 @@ return {ready, canOpen:true, render(frame){
   bubbleBursts=[];
   drawing.clearRect(0,0,width,height);
   if(customSpot)customSpot.renderLayer(drawing,width,height,time,false,displayedWind,frame.horizon,frame.spotLevel,frame.dt);
-  else drawing.drawImage(terrain,0,0,width,height);
+  else if(!fresh)drawing.drawImage(terrain,0,0,width,height);
   const renderedMarker=drawWave(frame.spotWaterline??frame.horizon);
   const markerY=shoreCamera?frame.gaugeHorizon:renderedMarker;
   if(customSpot){

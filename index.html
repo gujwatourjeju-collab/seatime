@@ -7401,8 +7401,12 @@ function paint(now) {
     }
   }
   if(ocean.dataset.coastVisual==='tideglass')delete ocean.dataset.coastVisual;
+  // Match the reference photograph’s camera (.401 of scene height).
+  // Only the foreground recedes significantly; the forecast marker stays on the original gauge.
+  const visualTide=Math.max(0,Math.min(1,(GAUGE_BOTTOM-horizon/height)/(GAUGE_BOTTOM-GAUGE_TOP)));
+  const sharedHorizon=welcome?horizon:height*(.401+(.5-visualTide)*.06);
   drawSky(tod,condition,lighting,welcome?{progress,horizon,brandTop:document.querySelector("#splash .entry-brand").getBoundingClientRect().top-sceneBox.top}:null);
-  if(tod==='night'||tod==='evening')ocean.style.setProperty('--coastal-star-bottom',Math.round(height-horizon+24)+'px');
+  if(tod==='night'||tod==='evening')ocean.style.setProperty('--coastal-star-bottom',Math.round(height-sharedHorizon+24)+'px');
   if(!approvedSceneFailed&&window.createApprovedMarineScene){
     try{
       approvedTheme=theme;
@@ -7430,10 +7434,10 @@ function paint(now) {
           else gimnyeongWaterOffset+=(offset-gimnyeongWaterOffset)*(1-Math.exp(-dt*7));
         }else gimnyeongWaterOffset=null;
         const markerY=approvedScene.render({
-          width,height,region,horizon:spot?height*.39:horizon,dt,elapsed,opening:welcome,light,weatherShade,snow,
+          width,height,region,horizon:spot?height*.39:sharedHorizon,gaugeHorizon:horizon,dt,elapsed,opening:welcome,light,weatherShade,snow,
           customSpot:spot,spotLevel,spotWaterline:spot?height*(.39+gimnyeongWaterOffset):null,wind:spot?.16+.78*smoothstep(1.5,13,wind):strength,windDirection:direction,
           lightProgress:lighting.progress,lightStrength:lighting.daylight*lighting.openness,
-          waterLevel:Math.max(0,Math.min(1,(GAUGE_BOTTOM-horizon/height)/(GAUGE_BOTTOM-GAUGE_TOP))),
+          waterLevel:visualTide,
           markerX:welcome?-1:markerX
         });
         const bottom={jeju:[8,43,65],west:[23,44,69],south:[16,47,58],east:[16,30,66]}[region];

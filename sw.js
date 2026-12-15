@@ -1,5 +1,7 @@
-const CACHE = 'badangttae-v93';
-const API_CACHE = 'badangttae-api-v1';
+const CACHE = 'badangttae-v94';
+const SHELL = '/seatime/index.html';
+const SHELL_MARKER = 'data-app-shell="coastal-modern"';
+const API_CACHE = 'badangttae-api-v2';
 const ASSETS = [
   '/seatime/assets/coastal/tideglass.js',
   '/seatime/assets/coastal/gim/gim-basalt.webp',
@@ -7,8 +9,6 @@ const ASSETS = [
   '/seatime/assets/coastal/gim/lava.webp',
   '/seatime/assets/coastal/gim/relief.png',
   '/seatime/assets/coastal/gim/shore.webp',
-  '/seatime/',
-  '/seatime/index.html',
   '/seatime/manifest.json',
   '/seatime/tide-backup.json',
   '/seatime/logo.png',
@@ -57,7 +57,16 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const url = e.request.url;
-  if (['api.open-meteo.com','marine-api.open-meteo.com'].includes(new URL(url).hostname)) return;
+  const target = new URL(url);
+  if(e.request.method !== 'GET') return;
+  if(target.origin === self.location.origin && e.request.mode === 'navigate' &&
+    (target.pathname === '/seatime/' || target.pathname === SHELL)) {
+    e.respondWith(loadAppShell(e.request, target));
+    return;
+  }
+  if (['api.open-meteo.com','marine-api.open-meteo.com'].includes(target.hostname)) return;
+  // Never reuse an authenticated API response for a later viewer/session.
+  if (target.hostname.endsWith('.supabase.co') || e.request.headers.has('Authorization')) return;
 
   // API 요청: 네트워크 우선, 실패 시 캐시 fallback
   if (isApiRequest(url)) {
@@ -73,7 +82,7 @@ self.addEventListener('fetch', e => {
           }
           return res;
         })
-        .catch(() => caches.match(e.request).then(cached => cached || new Response('{}', { status: 503 })))
+        .catch(() => caches.open(API_CACHE).then(c=>c.match(e.request)).then(cached => cached || new Response('{}', { status: 503 })))
     );
     return;
   }
@@ -88,9 +97,28 @@ self.addEventListener('fetch', e => {
         }
         return res;
       })
-      .catch(() => caches.match(e.request).then(cached => cached || new Response('Offline', { status: 503 })))
+      .catch(() => caches.open(CACHE).then(c=>c.match(e.request)).then(cached => cached || new Response('Offline', { status: 503 })))
   );
 });
+
+async function loadAppShell(request,target) {
+  const clean = !target.search;
+  try {
+    const response = await fetch(request,{cache:'no-store'});
+    if(response.ok && (response.headers.get('Content-Type')||'').includes('text/html') &&
+       (await response.clone().text()).includes(SHELL_MARKER)) {
+      if(clean) try { await (await caches.open(CACHE)).put(SHELL,response.clone()); } catch(_) {}
+      return response;
+    }
+  } catch (_) {}
+  if(clean) try {
+    const cached=await (await caches.open(CACHE)).match(SHELL);
+    if(cached) return cached;
+  } catch (_) {}
+  return new Response('<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>바당때</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#10273b;color:#eef7fa;font:16px system-ui}main{text-align:center;padding:24px}a{color:#a8e8db}</style><main><h1>바당때</h1><p>연결을 확인하고 다시 열어 주세요.</p><a href="">다시 시도</a></main>',{
+    status:503,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'}
+  });
+}
 
 // ═══ Web Push 알림 수신 ═══
 self.addEventListener('push', e => {
@@ -131,3 +159,4 @@ self.addEventListener('message', e => {
     self.skipWaiting();
   }
 });
+

@@ -1555,7 +1555,11 @@ body.zen-mode #level-unit{font-size:1.2rem!important;font-weight:300!important;o
 #ocean.coastal-active[data-coast-visual="tideglass"] :is(#sky-moon,#sky-objects,#coastal-sky,#night-stars){visibility:hidden}
 #coastal-scene{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 #ocean.coastal-active #coastal-scene{display:block}
-#ocean.coastal-active #ocean-water,#ocean.coastal-active #horizon{visibility:hidden}
+/* Keep the measuring geometry, never show the retired layers. */
+#ocean :is(#ocean-water,#horizon,#ocean-sky,#sky-sun,.sky-cloud),#fish-school{visibility:hidden!important}
+body[data-entry="main"] #ocean:not(.coastal-active){background:linear-gradient(var(--page-sky,#10273b),var(--page-sea,#08293e))}
+#ocean.coastal-hold #coastal-scene,#ocean.coastal-hold #coastal-sky,#ocean.coastal-forecast #coastal-sky{display:block}
+#ocean.coastal-hold[data-coast-visual="tideglass"] :is(#coastal-sky,#sky-moon,#sky-objects,#night-stars){visibility:hidden}
 #zen-switch{display:none!important}
 .coastal-menu{background:none;border:0;color:inherit;padding:8px;min-width:44px;min-height:44px}
 .coastal-menu svg{width:17px;height:17px}
@@ -1821,7 +1825,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo.png">
 </head>
-<body data-entry="loading">
+<body data-entry="loading" data-app-shell="coastal-modern">
 
 
 <div id="mini-loader">
@@ -5027,11 +5031,8 @@ document.addEventListener('keydown',function(e){
   if(openSheets.length){const last=openSheets[openSheets.length-1];const closeBtn=last.getAttribute('onclick');if(closeBtn)new Function(closeBtn)();return;}
 });
 if('serviceWorker' in navigator){
-  // 새 SW 활성화되면 즉시 새로고침
-  let refreshing=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{
-    if(!refreshing){refreshing=true;window.location.reload();}
-  });
+  // The next explicit navigation uses a new shell. Do not reload a running app,
+  // a sign-in callback or an unsaved log when the worker takes control.
   navigator.serviceWorker.register('/seatime/sw.js',{updateViaCache:'none'}).then(reg=>{
     // 페이지 로드 시 즉시 업데이트 확인
     reg.update().catch(()=>{});
@@ -6284,7 +6285,7 @@ const selection={region:'jeju'};
 let approvedScene=null,approvedSceneFailed=false, approvedTheme=null, gimnyeongScene=null, gimnyeongWaterOffset=null;
 
 let width=0,height=0,last=0,elapsed=0,regionEnteredAt=0,moving=!reduced.matches;
-let cloudDrift=0,lastCloudFrame=0;
+let cloudDrift=0,lastCloudFrame=0,lastSceneStation=null;
 function cloudSpeed(wind){return 3+Math.min(22,Math.max(0,Number(wind)||0))*1.65;}
 function schedule(active){setTimeout(()=>requestAnimationFrame(paint),active&&moving?32:220);}
 const palettes = {
@@ -7313,10 +7314,16 @@ function paint(now) {
   const station=currentStation?getStation(currentStation):null;
   const welcome=document.body.dataset.entry!=='main';
   if(currentStation==='김녕'&&selectedDateOffset===0)window.prepareGimnyeong?.();
-  const active=welcome||station&&selectedDateOffset===0&&legacyWater.style.opacity==='1'&&hero.style.display!=='none';
+  const ready=!!station&&hero.style.display!=='none';
+  const active=welcome||ready&&selectedDateOffset===0&&legacyWater.style.opacity==='1';
+  const forecast=!welcome&&ready&&selectedDateOffset!==0;
+  const hold=!welcome&&!active&&!forecast&&selectedDateOffset===0&&!!station&&lastSceneStation===currentStation;
   ocean.classList.toggle('coastal-welcome',welcome);
   ocean.classList.toggle('coastal-active',!!active);
-  if(!active){schedule(false);return;}
+  ocean.classList.toggle('coastal-hold',hold);
+  ocean.classList.toggle('coastal-forecast',forecast);
+  if(!active&&!forecast){if(!hold)delete ocean.dataset.coastVisual;schedule(false);return;}
+  lastSceneStation=active&&!welcome?currentStation:null;
   const region=!welcome&&palettes[station?.region]?station.region:'jeju';
   if(region!==selection.region){selection.region=region;regionEnteredAt=elapsed;}
   const progress=welcome?openingProgress(now):null;
@@ -7332,6 +7339,11 @@ function paint(now) {
   const horizon=welcome?height*(GAUGE_TOP+(GAUGE_BOTTOM-GAUGE_TOP)*smoothstep(0,1,progress)):
     Math.max(1,Math.min(height-1,legacyHorizon.getBoundingClientRect().top-sceneBox.top));
   tidalPhase+=dt*(_isFalling?-1:1);
+  if(forecast){
+    delete ocean.dataset.coastVisual;
+    drawSky(tod,condition,{...lighting,sunVisible:false});
+    return schedule(false);
+  }
   const phase=tidalPhase;
   const markerX=ruler.getBoundingClientRect().left-sceneBox.left;
   const wind=welcome?0:Math.max(0,Number(currentWindSpeed)||0);
@@ -7505,6 +7517,7 @@ function syncSceneSize(box){
   const pixelWidth=Math.max(1,Math.round(box.width*ratio));
   const pixelHeight=Math.max(1,Math.round(box.height*ratio));
   if(width===box.width&&height===box.height&&canvas.width===pixelWidth&&canvas.height===pixelHeight)return true;
+  if(canvas.width!==pixelWidth||canvas.height!==pixelHeight)lastSceneStation=null;
   width=box.width;
   height=box.height;
   if(canvas.width!==pixelWidth)canvas.width=skyCanvas.width=pixelWidth;

@@ -184,6 +184,7 @@ body:not(.zen-mode) #app #tide-panel{
 }
 #app #level-wrap{position:relative}
 #app #level-wrap #tide-arrow{position:absolute;left:calc(100% + 6px);top:50%;transform:translateY(-50%);margin:0}
+#myinfo-sheet [hidden]{display:none!important}
 </style>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -1842,7 +1843,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 
 
 <div id="mini-loader">
-  <img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2296%22%20height%3D%2296%22%20viewBox%3D%220%200%2096%2096%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22sky%22%20x2%3D%22.72%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%23345d6c%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23142c45%22%2F%3E%3C%2FlinearGradient%3E%3ClinearGradient%20id%3D%22sea%22%20x2%3D%220%22%20y2%3D%221%22%20gradientUnits%3D%22objectBoundingBox%22%3E%3Cstop%20stop-color%3D%22%2348c5b3%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%2315577c%22%2F%3E%3C%2FlinearGradient%3E%3CclipPath%20id%3D%22tile%22%3E%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2222%22%2F%3E%3C%2FclipPath%3E%3C%2Fdefs%3E%3Cg%20clip-path%3D%22url(%23tile)%22%3E%3Cpath%20fill%3D%22url(%23sky)%22%20d%3D%22M0%200h96v96H0z%22%2F%3E%3Cpath%20fill%3D%22url(%23sea)%22%20d%3D%22M0%2057c15%201%2021-18%2038-18s21%2014%2033%2014c10%200%2015-4%2025-5v48H0z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23cefaeb%22%20stroke-width%3D%223.5%22%20stroke-linecap%3D%22round%22%20d%3D%22M-4%2056c17%205%2023-17%2042-17%2015%200%2020%2014%2033%2014%2010%200%2018-5%2028-5%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23edf8f7%22%20stroke-opacity%3D%22.75%22%20stroke-width%3D%222.2%22%20stroke-linecap%3D%22round%22%20d%3D%22M71%2028v50m0-50h6m-6%2050h6%22%2F%3E%3Ccircle%20cx%3D%2271%22%20cy%3D%2253%22%20r%3D%225%22%20fill%3D%22%23f4fff8%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23ecffff%22%20stroke-opacity%3D%22.26%22%20d%3D%22M12%201.5h72q10.5%200%2010.5%2010.5v72q0%2010.5-10.5%2010.5H12Q1.5%2094.5%201.5%2084V12Q1.5%201.5%2012%201.5Z%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" alt="">
+  <img src="icon-192.png?v=cbd60326" alt="">
   <div class="ml-text">바다를 읽는 중입니다<span class="ml-dots"></span></div>
 </div>
 <div id="moon-popup-overlay" role="dialog" aria-label="달 정보 팝업" onclick="closeMoonPopup()">
@@ -2334,6 +2335,11 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 <div id="myinfo-sheet" onclick="event.stopPropagation()">
   <div class="log-handle"></div>
   <!-- Step 1: 비밀번호 확인 -->
+  <div class="log-body" id="myinfo-checking" hidden>
+    <div class="auth-title" style="font-size:1.2rem">내 정보 수정</div>
+    <p id="myinfo-status" role="status" style="font-size:13px;color:#b9d5df;line-height:1.5"></p>
+    <button class="log-save-btn" type="button" id="myinfo-retry" onclick="openMyInfo()" hidden>다시 시도</button>
+  </div>
   <div class="log-body" id="myinfo-step1">
     <div class="auth-title" style="font-size:1.2rem">본인 확인</div>
     <div style="text-align:center;font-size:.6rem;color:rgba(255,255,255,.45);margin-bottom:4px">정보 수정을 위해 현재 비밀번호를 입력하세요</div>
@@ -2355,6 +2361,8 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
       <div class="auth-label">휴대폰 번호</div>
       <input class="auth-input" id="myinfo-phone" type="tel" placeholder="010-0000-0000">
     </div>
+    <p id="myinfo-social-note" hidden style="font-size:12px;line-height:1.5;color:#b9d5df">Apple·Google 계정의 비밀번호는 해당 서비스에서 관리해 주세요.</p>
+    <div id="myinfo-password-fields">
     <div style="height:1px;background:rgba(255,255,255,.06);margin:4px 0"></div>
     <div class="auth-field">
       <div class="auth-label">새 비밀번호 <span style="font-size:11px;color:rgba(255,255,255,.35);font-weight:400">(변경 시에만 입력)</span></div>
@@ -2363,6 +2371,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
     <div class="auth-field">
       <div class="auth-label">새 비밀번호 확인</div>
       <input class="auth-input" id="myinfo-new-pw2" type="password" placeholder="새 비밀번호 다시 입력">
+    </div>
     </div>
     <div class="auth-err" id="myinfo-err"></div>
     <button class="log-save-btn" onclick="saveMyInfo()">저장</button>
@@ -5870,62 +5879,133 @@ function openFavSheet(){
 }
 
 /* 내 정보 수정 */
-function openMyInfo(){
+let myInfoRequest=0,myInfoActor=null,myInfoPasswordVerified=false;
+const myInfoEl=id=>document.getElementById('myinfo-'+id);
+function myInfoMode(u){
+  const providers=Array.isArray(u?.identities)?u.identities.map(i=>i.provider).filter(Boolean):[];
+  if(providers.length){
+    if(providers.every(p=>p==='apple'||p==='google'))return 'social';
+    if(providers.includes('email'))return 'email';
+    return null;
+  }
+  // Supabase-controlled app_metadata only; user_metadata must not decide this mode.
+  const list=Array.isArray(u?.app_metadata?.providers)?u.app_metadata.providers:[];
+  if(list.includes('email'))return 'email';
+  if(list.length&&list.every(p=>p==='apple'||p==='google'))return 'social';
+  return null;
+}
+function myInfoStillOpen(request,uid){
+  return request===myInfoRequest&&currentUser?.id===uid&&myInfoEl('sheet').classList.contains('open');
+}
+function myInfoFields(user,social){
+  myInfoEl('checking').hidden=true;
+  myInfoEl('step1').style.display='none';
+  myInfoEl('step2').style.display='';
+  myInfoEl('password-fields').hidden=social;
+  myInfoEl('new-pw').disabled=social;
+  myInfoEl('new-pw2').disabled=social;
+  myInfoEl('social-note').hidden=!social;
+  myInfoEl('name').value=user.user_metadata?.name||user.user_metadata?.full_name||'';
+  myInfoEl('phone').value=user.user_metadata?.phone||'';
+  myInfoEl('new-pw').value=myInfoEl('new-pw2').value='';
+  myInfoEl('err').textContent='';
+}
+async function openMyInfo(){
   if(!currentUser){openAuth();return;}
-  // Step1 보이고 Step2 숨김
-  document.getElementById('myinfo-step1').style.display='';
-  document.getElementById('myinfo-step2').style.display='none';
-  document.getElementById('myinfo-pw-check').value='';
-  document.getElementById('myinfo-pw-err').textContent='';
-  document.getElementById('myinfo-overlay').classList.add('open');
-  document.getElementById('myinfo-sheet').classList.add('open');
+  const request=++myInfoRequest,uid=currentUser.id;
+  myInfoActor=null;myInfoPasswordVerified=false;
+  if(typeof closeDrawer==='function')closeDrawer();
+  myInfoEl('step1').style.display=myInfoEl('step2').style.display='none';
+  myInfoEl('checking').hidden=false;
+  myInfoEl('status').textContent='로그인 상태를 확인하고 있어요.';
+  myInfoEl('retry').hidden=true;
+  myInfoEl('pw-check').value=myInfoEl('pw-err').textContent='';
+  myInfoEl('overlay').classList.add('open');
+  myInfoEl('sheet').classList.add('open');
+  try{
+    const {data,error}=await supabaseClient.auth.getUser();
+    if(!myInfoStillOpen(request,uid))return;
+    const user=data?.user,mode=myInfoMode(user);
+    if(error||user?.id!==uid||!mode)throw Error('profile_session_unavailable');
+    myInfoActor={uid,mode,email:user.email};
+    if(mode==='social')myInfoFields(user,true);
+    else{
+      myInfoEl('checking').hidden=true;
+      myInfoEl('step1').style.display='';
+      const b=myInfoEl('step1').querySelector('.log-save-btn');
+      b.disabled=false;b.textContent='확인';
+    }
+  }catch{
+    if(!myInfoStillOpen(request,uid))return;
+    myInfoEl('status').textContent='로그인 상태를 확인하지 못했어요. 다시 시도해 주세요.';
+    myInfoEl('retry').hidden=false;
+  }
 }
 function closeMyInfo(){
-  document.getElementById('myinfo-overlay').classList.remove('open');
-  document.getElementById('myinfo-sheet').classList.remove('open');
+  ++myInfoRequest;myInfoActor=null;myInfoPasswordVerified=false;
+  for(const x of ['pw-check','new-pw','new-pw2','name','phone'])myInfoEl(x).value='';
+  myInfoEl('overlay').classList.remove('open');
+  myInfoEl('sheet').classList.remove('open');
 }
 async function verifyMyInfoPw(){
-  const pw=document.getElementById('myinfo-pw-check').value;
-  const err=document.getElementById('myinfo-pw-err');
-  if(!pw){err.textContent='비밀번호를 입력해주세요';return;}
-  const btn=document.querySelector('#myinfo-step1 .log-save-btn');
-  btn.textContent='확인 중...';btn.disabled=true;
-  // 현재 비밀번호로 재로그인하여 검증
-  const {error}=await supabaseClient.auth.signInWithPassword({email:currentUser.email,password:pw});
-  if(error){err.textContent='비밀번호가 일치하지 않습니다';btn.textContent='확인';btn.disabled=false;return;}
-  btn.textContent='확인';btn.disabled=false;
-  // Step2로 전환
-  document.getElementById('myinfo-step1').style.display='none';
-  document.getElementById('myinfo-step2').style.display='';
-  document.getElementById('myinfo-name').value=currentUser.user_metadata?.name||'';
-  document.getElementById('myinfo-phone').value=currentUser.user_metadata?.phone||'';
-  document.getElementById('myinfo-new-pw').value='';
-  document.getElementById('myinfo-new-pw2').value='';
-  document.getElementById('myinfo-err').textContent='';
+  const actor=myInfoActor,request=myInfoRequest;
+  if(actor?.mode!=='email'||!actor.email||!myInfoStillOpen(request,actor.uid))return;
+  const pw=myInfoEl('pw-check').value,err=myInfoEl('pw-err'),btn=myInfoEl('step1').querySelector('.log-save-btn');
+  if(btn.disabled)return;
+  if(!pw){err.textContent='현재 비밀번호를 입력해 주세요.';return;}
+  btn.disabled=true;btn.textContent='확인 중…';
+  try{
+    const {data,error}=await supabaseClient.auth.signInWithPassword({email:actor.email,password:pw});
+    if(!myInfoStillOpen(request,actor.uid))return;
+    if(error||data?.user?.id!==actor.uid){err.textContent='비밀번호를 확인해 주세요.';return;}
+    myInfoEl('pw-check').value='';
+    myInfoPasswordVerified=true;
+    myInfoFields(data.user,false);
+    const save=myInfoEl('step2').querySelector('.log-save-btn');
+    save.disabled=false;save.textContent='저장';
+  }catch{
+    if(myInfoStillOpen(request,actor.uid))err.textContent='확인하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }finally{
+    if(myInfoStillOpen(request,actor.uid)){btn.disabled=false;btn.textContent='확인';}
+  }
 }
 async function saveMyInfo(){
-  const name=document.getElementById('myinfo-name').value.trim();
-  const phone=document.getElementById('myinfo-phone').value.trim();
-  const newPw=document.getElementById('myinfo-new-pw').value;
-  const newPw2=document.getElementById('myinfo-new-pw2').value;
-  const err=document.getElementById('myinfo-err');
-  if(!name){err.textContent='이름을 입력해주세요';return;}
-  if(newPw||newPw2){
-    if(newPw.length<6){err.textContent='새 비밀번호는 6자 이상이어야 합니다';return;}
-    if(newPw!==newPw2){err.textContent='새 비밀번호가 일치하지 않습니다';return;}
+  const actor=myInfoActor,request=myInfoRequest;
+  if(!actor||!myInfoStillOpen(request,actor.uid)||(actor.mode==='email'&&!myInfoPasswordVerified))return;
+  const social=actor.mode==='social',name=myInfoEl('name').value.trim(),phone=myInfoEl('phone').value.trim();
+  const p=social?'':myInfoEl('new-pw').value,p2=social?'':myInfoEl('new-pw2').value;
+  const err=myInfoEl('err'),btn=myInfoEl('step2').querySelector('.log-save-btn');
+  if(btn.disabled)return;
+  err.textContent='';
+  if(!name){err.textContent='이름을 입력해 주세요.';return;}
+  if(name.length>60||phone.length>25){err.textContent='이름이나 휴대폰 번호가 너무 길어요.';return;}
+  if(p||p2){
+    if(p.length<6){err.textContent='새 비밀번호는 6자 이상이어야 해요.';return;}
+    if(p!==p2){err.textContent='새 비밀번호가 일치하지 않아요.';return;}
   }
-  const btn=document.querySelector('#myinfo-step2 .log-save-btn');
-  btn.textContent='저장 중...';btn.disabled=true;
-  // 메타데이터 업데이트
-  const updateData={data:{name,phone}};
-  if(newPw)updateData.password=newPw;
-  const {error}=await supabaseClient.auth.updateUser(updateData);
-  if(error){err.style.color='#ff6b6b';err.textContent=error.message;btn.textContent='저장';btn.disabled=false;return;}
-  currentUser.user_metadata={...currentUser.user_metadata,name,phone};
-  const sub=document.getElementById('hdr-sub');
-  if(sub)sub.textContent=name+'님 환영해요';
-  btn.textContent='✓ 저장됐어요';
-  setTimeout(()=>{closeMyInfo();btn.textContent='저장';btn.disabled=false;},800);
+  btn.disabled=true;btn.textContent='저장 중…';
+  try{
+    const check=await supabaseClient.auth.getUser();
+    if(!myInfoStillOpen(request,actor.uid))return;
+    if(check.error||check.data?.user?.id!==actor.uid||myInfoMode(check.data.user)!==actor.mode){
+      err.textContent='로그인 상태가 바뀌었어요. 닫고 다시 열어 주세요.';return;
+    }
+    const update={data:{name,phone}};
+    if(!social&&myInfoPasswordVerified&&p)update.password=p;
+    const {error,data}=await supabaseClient.auth.updateUser(update);
+    if(!myInfoStillOpen(request,actor.uid))return;
+    if(error||data?.user?.id!==actor.uid){err.textContent='저장하지 못했어요. 잠시 후 다시 시도해 주세요.';return;}
+    currentUser=data.user;
+    if(typeof updateDrawerProfile==='function')updateDrawerProfile();
+    const sub=document.getElementById('hdr-sub');
+    if(sub)sub.textContent=name+'님 환영해요';
+    closeMyInfo();
+    if(typeof showToast==='function')showToast('내 정보를 저장했어요.');
+  }catch{
+    if(myInfoStillOpen(request,actor.uid))err.textContent='저장하지 못했어요. 연결을 확인해 주세요.';
+  }finally{
+    btn.disabled=false;btn.textContent='저장';
+  }
 }
 
 /* ═══ 즐겨찾기 ═══ */

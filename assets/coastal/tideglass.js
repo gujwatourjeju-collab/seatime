@@ -86,27 +86,71 @@ const loc=['time','wind','level','horizon','bearing','waves','swellH','period','
 return (...params)=>{params.forEach((v,i)=>gl.uniform1f(loc[i],v));gl.drawArrays(gl.TRIANGLES,0,3)}
 }
 const blocks=[];
-function wall(n,point,seed){
- for(let i=0;i<n;i++){
+function wall(n,point,seed,first=0){
+ for(let i=first;i<n;i++){
  let id=i+seed,a=point(i/n),b=point((i+1)/n),k=rand(id),l=rand(id+577),m=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
  blocks.push({a,b,id,k,l,m,y,top:(a[2]+b[2])/2+k*3-1.5})
  }}
-wall(86,u=>{let a=2*PI*u;return [281+216*cos(a)+5*sin(3*a),1084+62*sin(a)-6*cos(a),199+4*sin(a*3)+4*cos(a)]},47);
+wall(86,u=>{let a=2*PI*u;return [281+216*cos(a)+5*sin(3*a),1084+62*sin(a)-6*cos(a),241+4*sin(a*3)+4*cos(a)]},47);
 wall(31,u=>[448+442*u,1028-25*Math.sin(PI*u)+22*u,186-38*Math.exp(-(((u-.53)/.205)**2))+6*u],548);
-// Original diagonal divider joins both rims of the pool.
+// End the diagonal divider inside the ring instead of extending seaward.
 wall(32,u=>{
  const a=1-u;
  return [165*a**3+3*196*a*a*u+3*302*a*u*u+425*u**3,
  1139*a**3+3*1076*a*a*u+3*1040*a*u*u+1034*u**3,173+7*u+3*cos(u*PI*2)]
-},760);
+},760,2);
 blocks.sort((a,b)=>a.y-b.y);
 const masonry=document.createElement('canvas');masonry.width=851;masonry.height=1848;
-const g=masonry.getContext('2d');let pattern,topPattern,previous=-1;
+const g=masonry.getContext('2d');let pattern,topPattern,previous=-1,previousActual=-1;
 function poly(points,color,texture,alpha){
  g.beginPath();for(const p of points)g.lineTo(...p);g.closePath();g.fillStyle=color;g.fill();g.globalAlpha=alpha;g.fillStyle=texture;g.fill();g.globalAlpha=1;
 }
 const scaleZ=.51;
 function surfaceY(y,cm){return y+(134-cm)*scaleZ}
+// Local optical calibration for the right access path, not for the reported tide
+// or any seawater, pool, wall or bank outside these 31 existing stones.
+function accessPathVisualPlane(cm){
+ // 2026-12-15 17:26 KST field check: at the app’s 174 cm, the approach was exposed.
+ // Preserve the reviewed 215 cm film-on-stone look and the high-water progression.
+ const anchors=[[145,145],[175,145],[210,171],[215,179.4],[220,193],[235,235]];
+ if(cm<=anchors[0][0]||cm>=anchors[anchors.length-1][0])return cm;
+ for(let i=1;i<anchors.length;i++)if(cm<=anchors[i][0]){
+  const [lo,a]=anchors[i-1],[hi,b]=anchors[i];
+  return a+(b-a)*(cm-lo)/(hi-lo);
+ }
+ return cm;
+}
+// Display-only scene curve: the prior graphic at 220 cm is the visual anchor
+// for a reported 215 cm. Reported tide/gauge/predictions never read this.
+function renderTideCm(cm){
+ const marks=[[200,200],[215,220],[225,227],[240,240]];
+ if(cm<=200||cm>=240)return cm;
+ for(let i=1;i<marks.length;i++)if(cm<=marks[i][0]){
+  const [lo,a]=marks[i-1],[hi,b]=marks[i];
+  return a+(b-a)*(cm-lo)/(hi-lo);
+ }
+ return cm;
+}
+window.gimnyeongVisualTideCm=renderTideCm;
+// Only the existing divider is allowed to peek out at 215; its positions and crown are unchanged.
+function dividerContactPlane(cm){
+ const marks=[[153,153],[208,171],[215,174.6],[221,184],[238,238]];
+ if(cm<=153||cm>=238)return renderTideCm(cm);
+ for(let i=1;i<marks.length;i++)if(cm<=marks[i][0]){
+  const [lo,a]=marks[i-1],[hi,b]=marks[i];
+  return a+(b-a)*(cm-lo)/(hi-lo);
+ }
+ return renderTideCm(cm);
+}
+function contactTideAt(id,top,cm,actual,pathPlane,dividerPlane){
+ if(id>=760)return dividerPlane;
+ if(id<548||id>=579)return cm;
+ // Let a thin film cover the first stones where the approach meets the ring.
+ // Fade into the original saddle instead of cutting a new strip into the water.
+ const u=clamp((id-550)/9),fade=1-u*u*(3-2*u);
+ const shallowLimit=top+.82+2.7*u+(actual-215)*(actual<215?.42:4.2);
+ return pathPlane-Math.max(0,pathPlane-shallowLimit)*fade;
+}
 // Fixed intertidal talus, drawn back to front with its parent wall.
 const toes=new Map();
 function footing(id,m,y,cm){
@@ -150,19 +194,22 @@ function footing(id,m,y,cm){
  g.restore();
 }
 
-function stones(cm){
- if(previous===cm)return;previous=cm;
+function stones(cm,actual){
+ if(previous===cm&&previousActual===actual)return;previous=cm;previousActual=actual;
  g.clearRect(0,900,851,340);
+ const pathPlane=accessPathVisualPlane(cm),dividerPlane=dividerContactPlane(actual);
  for(const {a,b,id,k,l,m,y,top} of blocks){
- const dz=(top-cm)*scaleZ,wet=clamp(1+dz/11);
+ const contactCm=contactTideAt(id,top,cm,actual,pathPlane,dividerPlane);
+ const dz=(top-contactCm)*scaleZ,wet=clamp(1+dz/11);
  if(wet<=0)continue;
  const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
  const half=14+3*k,px=nx*half,py=ny*half*.36;
- const Y=surfaceY(y,cm)+max(0,-dz);
+ const Y=surfaceY(y,contactCm)+max(0,-dz);
  g.fillStyle='rgba(0,24,31,'+(.29*wet)+')';g.beginPath();g.ellipse(m-4,Y+4,abs(px)+17,abs(py)+6,0,0,PI*2);g.fill()
  }
  for(const {a,b,id,k,l,m,y,top} of blocks){
- const dz=(top-cm)*scaleZ,wet=clamp(1+dz/11);if(!wet)continue;
+ const contactCm=contactTideAt(id,top,cm,actual,pathPlane,dividerPlane);
+ const dz=(top-contactCm)*scaleZ,wet=clamp(1+dz/11);if(!wet)continue;
  const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
  const half=14+3*k,px=nx*half,py=ny*half*.36;
  // Immutable crown coordinates. Clip the vertical faces at the water plane.
@@ -189,10 +236,10 @@ function stones(cm){
 }
 // Only the exposed, seaward faces shed foam. Project the outward normal
 // into the same compressed depth axis as the masonry.
-function surf(cm){
- const power=min(1,wind/18);
+function surf(cm,actual){
+ const power=min(1,wind/18),pathPlane=accessPathVisualPlane(cm);
  for(const {a,b,m,y,id,top} of blocks){
-  const gap=top-cm;
+  const contactCm=contactTideAt(id,top,cm,actual,pathPlane,cm),gap=top-contactCm;
   if(gap<=0||id>=760)continue;
   const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy);
   const nx=dy/len,ny=-dx/len;
@@ -200,7 +247,7 @@ function surf(cm){
   const pulse=clamp(.22+.49*sin(m*.024+y*.034-clock*1.7)+.29*cos(clock*2.7+y*.047));
   const strength=(.09+power*1.08)*pulse*facing*clamp(gap/8);
   if(strength<.022)continue;
-  const base=surfaceY(y,cm);
+  const base=surfaceY(y,contactCm);
   for(let i=0;i<5;i++){
    const seed=id*17+i,age=(rand(seed)+clock*.33)%1;
    const spread=17+age*(7+strength*27);
@@ -393,7 +440,8 @@ window.paintGimnyeong=function(ctx,o){
  if(!started){started=true;start()}
  if(!ready)return false;
  try{
- const cm=Math.round(max(0,min(300,o.cm)));
+ const actual=max(0,min(300,o.cm));
+ const cm=renderTideCm(actual);
  level=clamp((cm-48)/172);t=o.elapsed;wind=o.wind;dir=-sin((o.direction??45)*PI/180);
  const w=o.code;
  weather=w>=95?'뇌우':w>=85||w>=71&&w<80?'눈':w>=51?'비':w>=45?'안개':w===3?'흐림':w?'구름 조금':'맑음';
@@ -410,7 +458,7 @@ window.paintGimnyeong=function(ctx,o){
   const horizon=horizonY(),join=998;
   c.drawImage(skyPhoto,0,photoHorizon,851,join-photoHorizon,0,horizon,851,join-horizon);
  }
- stones(cm);life(L);surf(cm);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L,o.drawClouds);
+ stones(cm,actual);life(L);surf(cm,actual);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

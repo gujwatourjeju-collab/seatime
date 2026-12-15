@@ -17,22 +17,27 @@ for(let k=0;k<460;k++){const x=-6.7+rnd()*14,y=-3.3+rnd()*8;let z=-.22+.045*y+Ma
 // From the aerial reference: asymmetric loop with two pools and a curved landward causeway.
 const CX=-1.55,CY=.32,RX=2.64,RY=1.53;
 const pt=(a,d,z)=>{const r=1+.045*Math.cos(2*a+.6)-.045*Math.sin(a);return [CX+(RX*r+d)*Math.cos(a)+.19*Math.sin(a),CY+(RY*r+d*.74)*Math.sin(a)-.22*Math.cos(a),z];};
-let layers=[[-.12,.32,.46,.25],[.32,.87,.36,.21],[.87,1.13,.285,.23],[1.13,1.31,.283,.23]];
+let layers=[[-.12,.32,.46,.25],[.32,.87,.36,.21],[.87,1.13,.285,.23],[1.13,1.42,.283,.23]];
 for(let [j,[lo,hi,outer,inner]] of layers.entries())for(let i=0;i<67;i++){const a=(i+j*.46)*6.2831853/67,b=a+.0915;const z=hi+(j<2?.075:.009)*Math.sin(i*1.91)+(j>=2?.035*Math.sin(a-1.0):0);let o=outer+(j<2?.095:.013)*Math.cos(i*2.37);const co=(j<2?68:102)+Math.floor(rnd()*(j<2?37:12)),d=-inner;
 surface([pt(a,o+.045,lo),pt(b,o+.045,lo),pt(b,o,z),pt(a,o,z)],gray(co-21),'#40473d',{kind:'basin',nx:Math.cos(a),ny:Math.sin(a)});
 surface([pt(a,d,lo),pt(b,d,lo),pt(b,d,z),pt(a,d,z)],gray(co-24),'#38443d',{kind:'basin',nx:-Math.cos(a),ny:-Math.sin(a)});
 surface([pt(a,o,z),pt(b,o,z),pt(b,d,z),pt(a,d,z)],gray(co+(j<2?12:28)),j<2?null:'#59594e');}
 const lerp=(a,b,t)=>a+(b-a)*t;
 function bez(a,b,c,d,t){const s=1-t;return a.map((v,i)=>v*s*s*s+3*b[i]*t*s*s+3*c[i]*t*t*s+d[i]*t*t*t);}
-function walk(coords,w0,w1,n,z0,z1,profile=()=>0){function tile(t){const p=bez(...coords,t),q=bez(...coords,t+.001);const len=Math.hypot(q[0]-p[0],q[1]-p[1]),nx=-(q[1]-p[1])/len,ny=(q[0]-p[0])/len; const w=lerp(w0,w1,t)/2,z=lerp(z0,z1,t)+profile(t)+Math.sin(t*20)*.006;return [[p[0]+nx*w,p[1]+ny*w,z],[p[0]-nx*w,p[1]-ny*w,z]];}
-for(let i=0;i<n;i++){const [a,b]=tile(i/n),[d,c]=tile((i+1)/n);const base=p=>[p[0],p[1],-.13];surface([a,d,base(d),base(a)],gray(63+i%4*6),'#3e4840',{kind:'basin',nx:a[0]-b[0],ny:a[1]-b[1]});surface([b,c,base(c),base(b)],gray(58+i%4*6),'#3e4840',{kind:'basin',nx:b[0]-a[0],ny:b[1]-a[1]});surface([a,b,c,d],gray(121+i%5*4),'#626459');}}
-walk([[-3.12,1.70],[-3.24,.85],[-1.73,-.74],[.30,-.77]],.45,.59,22,.95,1.04);
+function walk(coords,w0,w1,n,z0,z1,profile=()=>0,accessPath=false){function tile(t){const p=bez(...coords,t),q=bez(...coords,t+.001);const len=Math.hypot(q[0]-p[0],q[1]-p[1]),nx=-(q[1]-p[1])/len,ny=(q[0]-p[0])/len; const w=lerp(w0,w1,t)/2,z=lerp(z0,z1,t)+profile(t)+Math.sin(t*20)*.006;return [[p[0]+nx*w,p[1]+ny*w,z],[p[0]-nx*w,p[1]-ny*w,z]];}
+for(let i=0;i<n;i++){
+// Skip the seaward divider cap while keeping later faces' wave phases stable.
+if(accessPath==="divider"&&i===0){wetFaces.push(null,null);continue;}
+const [a,b]=tile(i/n),[d,c]=tile((i+1)/n);const base=p=>[p[0],p[1],-.13];
+const accessTag=accessPath===true?{u:i/n,z:(a[2]+d[2])*.5}:accessPath;
+surface([a,d,base(d),base(a)],gray(63+i%4*6),'#3e4840',{kind:'basin',nx:a[0]-b[0],ny:a[1]-b[1],accessPath:accessTag});if(accessPath)mesh[mesh.length-1].accessPath=accessTag;surface([b,c,base(c),base(b)],gray(58+i%4*6),'#3e4840',{kind:'basin',nx:b[0]-a[0],ny:b[1]-a[1],accessPath:accessTag});if(accessPath)mesh[mesh.length-1].accessPath=accessTag;surface([a,b,c,d],gray(121+i%5*4),'#626459');if(accessPath)mesh[mesh.length-1].accessPath=accessTag;}}
+walk([[-3.12,1.70],[-3.24,.85],[-1.73,-.74],[.30,-.77]],.45,.59,22,.95,1.04,()=>0,"divider");
 // Local low point on the right-hand causeway. Visual relief only, not surveyed elevations.
 function eastSaddle(t){
   const u=Math.min(1,Math.abs(t-.61)/.39);
   return -.235*(1-u*u)**2;
 }
-walk([[.28,-.76],[1.81,-1.78],[3.82,-2.17],[6.28,-.89]],.59,.65,23,1.04,1.13,eastSaddle);
+walk([[.28,-.76],[1.81,-1.78],[3.82,-2.17],[6.28,-.89]],.59,.65,23,1.04,1.13,eastSaddle,true);
 walk([[6.265,-.898],[7.45,-.276],[8.62,-.39],[12.8,-.67]],.65,.72,28,1.13,1.31);
 // A stable camera may show farther along the path on wide displays.
 walk([[12.79,-.67],[17.7,-1.02],[26.8,-.86],[36.8,-1.05]],.72,.76,76,1.31,1.31);
@@ -142,8 +147,39 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
     const sx=Math.min(w/1080,h*1.34/1080),sy=sx*1.52;
     return {sx,sy,ox:w*.43-377*sx,oy:h*.677-245*sy};
   }
-  let smoothV=null;
-  return {renderLayer(out,w,h,t,above,wind,horizon,spotLevel,dt){
+  let smoothV=null,accessCm=null,reportedCm=null;
+  // Match the photo-backed renderer at 215 cm only for the right walkway mesh.
+  function accessPlane(H){
+    const anchors=[[145,1],[210,.900],[215,.964],[220,1.15],[235,2]];
+    if(!Number.isFinite(accessCm)||accessCm<=145||accessCm>=235)return H;
+    for(let i=1;i<anchors.length;i++)if(accessCm<=anchors[i][0]){
+      const [lo,a]=anchors[i-1],[hi,b]=anchors[i];
+      // Local display-only correction, peaking at the 174 cm field check.
+      // Fade it out below 145 and by 210; the approved 215 cm anchor is unchanged.
+      const fieldRelief=.112*Math.max(0,Math.min((accessCm-145)/29,(210-accessCm)/36));
+      return Math.min(H,lerp(a,b,(accessCm-lo)/(hi-lo)))-fieldRelief;
+    }
+    return H;
+  }
+  function dividerPlane(H){
+    const anchors=[[160,.79],[207,.957],[215,.984],[221,1.072],[237,1.43]];
+    if(!Number.isFinite(reportedCm)||reportedCm<=160||reportedCm>=237)return H;
+    for(let i=1;i<anchors.length;i++)if(reportedCm<=anchors[i][0]){
+      const [lo,a]=anchors[i-1],[hi,b]=anchors[i];return Math.min(H,lerp(a,b,(reportedCm-lo)/(hi-lo)));
+    }
+    return H;
+  }
+  function visualPlane(kind,H){
+    if(kind==="divider")return dividerPlane(H);
+    if(!kind)return H;
+    const plane=accessPlane(H);
+    if(typeof kind!=="object"||!Number.isFinite(reportedCm))return plane;
+    const clamp01=v=>Math.max(0,Math.min(1,v));
+    const u=clamp01((kind.u-.055)/.37),fade=1-u*u*(3-2*u);
+    const entryCap=kind.z+.009+.017*u+(reportedCm-215)*(reportedCm<215?.0039:.034);
+    return plane-Math.max(0,plane-entryCap)*fade;
+  }
+  return {setAccessPathTide(cm,actual=cm){accessCm=Number.isFinite(cm)?cm:null;reportedCm=Number.isFinite(actual)?actual:null;},renderLayer(out,w,h,t,above,wind,horizon,spotLevel,dt){
     if(!above){
       const next=Number.isFinite(spotLevel)?Math.max(-100,Math.min(100,spotLevel)):0;
       if(smoothV===null||!dt||Math.abs(next-smoothV)>100)smoothV=next;
@@ -162,8 +198,9 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
     }
     ctx.save();ctx.translate(ox,oy);ctx.scale(sx,sy);
     for(const o of mesh){
-      if(above?o.hi<H:o.lo>=H)continue;
-      const src=(above?o.lo>=H:o.hi<H)?o.pts:clip(o.pts,H,above);
+      const plane=visualPlane(o.accessPath,H);
+      if(above?o.hi<plane:o.lo>=plane)continue;
+      const src=(above?o.lo>=plane:o.hi<plane)?o.pts:clip(o.pts,plane,above);
       if(src.length<3)continue;
       const p=src.map(pt=>P(...pt));
       if(p.every(v=>ox+v[0]*sx<-8)||p.every(v=>ox+v[0]*sx>w+8))continue;
@@ -175,7 +212,7 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
         const topFace=o.pts.every(pt=>Math.abs(pt[2]-o.pts[0][2])<.27);
         const sunny=topFace?Math.min(1,Math.max(0,(hue-54)/79)):.12;
         const tint=(f,n,k)=>'rgb('+[Math.round(hue*f+n+sunny*k),Math.round(hue*f+n+1+sunny*k*.48),Math.round(hue*f+n+2-sunny*k*.24)].join(',')+')';
-        gr.addColorStop(0,tint(1.16,8,17));gr.addColorStop(.52,tint(.97,1,11));gr.addColorStop(1,tint(!topFace&&depth-H<.22?.58:.83,1,7));
+        gr.addColorStop(0,tint(1.16,8,17));gr.addColorStop(.52,tint(.97,1,11));gr.addColorStop(1,tint(!topFace&&depth-plane<.22?.58:.83,1,7));
         polygon(p,gr,o.stroke?'#27322e38':null);
         if(bottom-top>1.4){
           ctx.globalAlpha=hue>88?.46:.36;polygon(p,pattern,null);
@@ -201,26 +238,27 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
     }
     const groups=[];
     for(let i=0;i<wetFaces.length;i++){
-      const face=wetFaces[i],edge=[];
+      const face=wetFaces[i];if(!face)continue;
+      const edge=[],plane=visualPlane(face.accessPath,H);
       if(face.kind==='foreground'&&face.ny>.73)continue;
       for(let k=0;k<face.pts.length;k++){
-        const a=face.pts[k],b=face.pts[(k+1)%face.pts.length],lh=(a[2]-H),rh=(b[2]-H);
+        const a=face.pts[k],b=face.pts[(k+1)%face.pts.length],lh=(a[2]-plane),rh=(b[2]-plane);
         if((lh<0)===(rh<0))continue;
         const f=lh/(lh-rh);edge.push([a[0]+f*(b[0]-a[0]),a[1]+f*(b[1]-a[1])]);
       }
       if(edge.length!==2)continue;
       const [a,b]=edge,x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;
       const m=Math.hypot(face.nx,face.ny)||1,nx=face.nx/m,ny=face.ny/m;
-      const pa=screen(a[0],a[1],H),pb=screen(b[0],b[1],H);
+      const pa=screen(a[0],a[1],plane),pb=screen(b[0],b[1],plane);
       if(Math.max(pa[0],pb[0])<-16||Math.min(pa[0],pb[0])>w+16)continue;
       if(Math.hypot(pa[0]-pb[0],pa[1]-pb[1])<.36)continue;
       const facing=.24+.76*Math.max(0,nx*azimuth[0]+ny*azimuth[1]);
       const cycle=(t*(.73+calm*.85)-x*azimuth[0]*.63-y*azimuth[1]*.63+.12*Math.sin(i*4.79));
-      groups.push({face,a,b,pa,pb,nx,ny,facing,cycle,i});
+      groups.push({face,a,b,pa,pb,nx,ny,facing,cycle,i,plane});
     }
     out.save();out.lineCap='round';
     for(const o of groups){
-      const {face,a,b,pa,pb,nx,ny,facing,cycle,i}=o;
+      const {face,a,b,pa,pb,nx,ny,facing,cycle,i,plane}=o;
       // Shoreward swash and a fainter reflected ripple move independently of the horizon.
       ringStroke(pa,pb,.0,.16,true);
       const phase=((cycle%1)+1)%1;
@@ -230,10 +268,10 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
       const run=.019+reach*pos*pos;
       const alpha=(.031+.40*calm*facing)*Math.sin(Math.PI*phase)*(.73+.27*gust);
       if(alpha>.025){
-        const p=screen(a[0]+nx*run,a[1]+ny*run,H),q=screen(b[0]+nx*run,b[1]+ny*run,H);
+        const p=screen(a[0]+nx*run,a[1]+ny*run,plane),q=screen(b[0]+nx*run,b[1]+ny*run,plane);
         ringStroke(p,q,.24+calm*.39,alpha,false);
         const outer=run+.045+calm*.21;
-        ringStroke(screen(a[0]+nx*outer,a[1]+ny*outer,H),screen(b[0]+nx*outer,b[1]+ny*outer,H),.33,alpha*.40,false);
+        ringStroke(screen(a[0]+nx*outer,a[1]+ny*outer,plane),screen(b[0]+nx*outer,b[1]+ny*outer,plane),.33,alpha*.40,false);
 
       }
       const sigh=(phase-.55)/.24;
@@ -241,7 +279,7 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
         const clump=(1-sigh),step=.035+sigh*(.12+.1*calm);
         const ab=[[.21,.8],[.58,.63],[.83,.43]];
         for(const [fraction,k] of ab){
-          const p=screen(a[0]+(b[0]-a[0])*fraction+nx*step*k,a[1]+(b[1]-a[1])*fraction+ny*step*k,H);
+          const p=screen(a[0]+(b[0]-a[0])*fraction+nx*step*k,a[1]+(b[1]-a[1])*fraction+ny*step*k,plane);
           out.fillStyle='rgba(222,246,231,'+(.76*calm*clump*facing)+')';
           out.beginPath();out.ellipse(p[0],p[1]-(1.9*calm*Math.sin(Math.PI*sigh)),.56+calm*k,.25+calm*.39,0,0,Math.PI*2);out.fill();
         }

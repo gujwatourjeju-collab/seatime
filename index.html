@@ -2293,6 +2293,10 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
       <span class="drawer-item-text">최신버전 업데이트</span>
       <span class="drawer-item-arrow">›</span>
     </div>
+    <button type="button" class="drawer-item" id="drawer-community" hidden onclick="openCommunityPreview()">
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5c0 4-3.6 7-8 7a9.5 9.5 0 0 1-2.7-.4L5 20l1.2-3.8A6.4 6.4 0 0 1 4 11.5c0-4 3.6-7 8-7s8 3 8 7Z"/><path d="M9 11.5h6"/></svg></span>
+      <span class="drawer-item-text">커뮤니티</span><span class="drawer-item-arrow" aria-hidden="true">›</span>
+    </button>
     <div class="drawer-item" id="drawer-pro-btn" onclick="closeDrawer();openProSheet()" style="display:none">
       <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.3.9-4.5 4.4 1 6.1-5.5-3-5.5 3 1-6.1L3 9.5l6.3-.9Z"/></svg></span>
       <span class="drawer-item-text" style="background:linear-gradient(135deg,#ffd700,#ffaa00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:900">PRO 업그레이드</span>
@@ -2306,6 +2310,27 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
     </div>
   </div>
 </div>
+
+<style>
+#drawer-community[hidden],#community-preview [hidden]{display:none!important}
+#community-preview{width:min(92vw,420px);box-sizing:border-box;background:#112027;color:#f5fafa;border:1px solid #50717c;border-radius:18px;padding:1.2em;font:inherit}
+#community-preview::backdrop{background:#03121ab8}
+#community-preview h2{font-size:1.25em;margin:0 0 .5em}
+#community-preview p{margin:.45em 0;line-height:1.55}
+#community-preview .community-actions{display:flex;gap:.6em;flex-wrap:wrap;margin-top:1em}
+#community-preview button{font:inherit;min-height:44px;padding:.55em .9em;color:inherit;background:#203d48;border:1px solid #628894;border-radius:10px}
+#community-preview button:focus-visible{outline:2px solid #8df5df;outline-offset:3px}
+</style>
+<dialog id="community-preview" aria-labelledby="community-preview-title">
+  <h2 id="community-preview-title">바당때 커뮤니티</h2>
+  <p id="community-preview-state" role="status"></p>
+  <p>내부 미리보기입니다. 게시글과 댓글은 아직 열지 않았습니다.</p>
+  <div class="community-actions">
+    <button id="community-preview-login" type="button" hidden onclick="communityPreviewLogin()">이메일로 로그인</button>
+    <button id="community-preview-retry" type="button" hidden onclick="refreshCommunityPreview()">다시 확인</button>
+    <form method="dialog"><button type="submit" autofocus>닫기</button></form>
+  </div>
+</dialog>
 
 <!-- 내 정보 수정 시트 -->
 <div id="myinfo-overlay" onclick="closeMyInfo()"></div>
@@ -6036,6 +6061,8 @@ async function submitForgotPw(){
   else{err.textContent='📧 이메일을 확인해주세요!';err.style.color='rgba(0,229,195,.9)';}
 }
 function closeAuth(){
+  const wasOpen=document.getElementById('auth-overlay').classList.contains('open');
+  if(wasOpen && !currentUser)communityPreviewPending=false;
   document.getElementById('auth-overlay').classList.remove('open');
   document.getElementById('auth-sheet').classList.remove('open');
   if(_otpEmail)hideOtpView();
@@ -6193,9 +6220,75 @@ async function resendOtp(){
   }
 }
 
+// The preview never creates a second identity or authorizes access from a UI flag.
+const communityPreviewEnabled=new URLSearchParams(window.location.search).get('preview')==='community';
+document.getElementById('drawer-community').hidden=!communityPreviewEnabled;
+let communityPreviewPending=false, communityPreviewTick=0;
+function setCommunityPreviewState(state){
+  const status=document.getElementById('community-preview-state');
+  const login=document.getElementById('community-preview-login');
+  const retry=document.getElementById('community-preview-retry');
+  const messages={
+    loading:'계정 상태를 확인하고 있습니다.',
+    guest:'기존 바당때 이메일 계정으로 로그인하면 연결 상태를 확인할 수 있습니다.',
+    confirmed:'이메일 인증이 완료된 바당때 계정으로 연결됐습니다.',
+    unconfirmed:'이메일 인증을 마친 후 다시 로그인해 주세요.',
+    unavailable:'지금 계정 상태를 확인할 수 없습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.'
+  };
+  status.textContent=messages[state];
+  login.hidden=!(state==='guest'||state==='unconfirmed');
+  retry.hidden=state!=='unavailable';
+}
+async function refreshCommunityPreview(){
+  const dialog=document.getElementById('community-preview');
+  if(!communityPreviewEnabled||!dialog.open)return;
+  const tick=++communityPreviewTick;
+  setCommunityPreviewState('loading');
+  try{
+    const {data,error}=await supabaseClient.auth.getUser();
+    if(tick!==communityPreviewTick||!dialog.open)return;
+    if(error){
+      const noSession=error.name==='AuthSessionMissingError'||[401,403].includes(error.status)||error.code==='session_not_found';
+      return setCommunityPreviewState(noSession?'guest':'unavailable');
+    }
+    setCommunityPreviewState(!data?.user?'guest':data.user.email_confirmed_at?'confirmed':'unconfirmed');
+  }catch{
+    if(tick===communityPreviewTick&&dialog.open)setCommunityPreviewState('unavailable');
+  }
+}
+function openCommunityPreview(){
+  if(!communityPreviewEnabled)return;
+  closeDrawer();
+  const dialog=document.getElementById('community-preview');
+  if(!dialog.open)dialog.showModal();
+  void refreshCommunityPreview();
+}
+function communityPreviewLogin(){
+  document.getElementById('community-preview').close();
+  communityPreviewPending=true;
+  openAuth();
+}
+function communityPreviewAfterLogin(){
+  if(!communityPreviewPending||!communityPreviewEnabled)return;
+  communityPreviewPending=false;
+  // Avoid calling getUser from within the auth library's session callback.
+  setTimeout(openCommunityPreview,0);
+}
+if(communityPreviewEnabled){
+  supabaseClient.auth.onAuthStateChange((event)=>{
+    if(event==='SIGNED_OUT'){
+      communityPreviewTick++;
+      communityPreviewPending=false;
+      setCommunityPreviewState('guest');
+    }else if(event==='TOKEN_REFRESHED'){
+      setTimeout(refreshCommunityPreview,0);
+    }
+  });
+}
 function onAuthSuccess(user){
   currentUser=user;
   closeAuth();
+  communityPreviewAfterLogin();
   // 로그인 전 저장된 기록(tidelog_undefined) → 실제 user_id로 마이그레이션
   try{
     const badKey='tidelog_undefined';

@@ -1346,18 +1346,20 @@ body.zen-mode #level-unit{font-size:1.2rem!important;font-weight:300!important;o
 
 
 #toast{
-  position:fixed;bottom:calc(env(safe-area-inset-bottom,16px)+70px);
-  left:50%;transform:translateX(-50%) translateY(12px);
-  background:rgba(0,229,195,.15);
-  border:1px solid rgba(0,229,195,.3);
-  backdrop-filter:blur(12px);
-  color:#fff;font-size:.62rem;font-weight:600;
-  padding:8px 18px;border-radius:20px;
-  opacity:0;pointer-events:none;
-  transition:opacity .25s, transform .25s;
-  z-index:500;white-space:nowrap;
+  position:fixed;top:auto;bottom:74px;
+  bottom:calc(max(env(safe-area-inset-bottom,0px),12px) + 62px + var(--ad-h,0px));
+  left:50%;transform:translateX(-50%) translateY(10px);
+  box-sizing:border-box;width:max-content;max-width:min(420px,calc(100vw - 40px));
+  background:rgba(14,43,53,.94);border:1px solid rgba(164,226,214,.38);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  color:#f1faf9;font:650 .78rem/1.4 var(--coastal-font,system-ui,sans-serif);
+  padding:9px 15px;border-radius:12px;
+  opacity:0;pointer-events:none;z-index:500;
+  text-align:center;white-space:normal;overflow-wrap:anywhere;
+  transition:opacity .2s,transform .2s;
 }
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media(prefers-reduced-motion:reduce){#toast{transition:none}}
 
 
 #unit-btn{
@@ -1938,7 +1940,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 
   <!-- 돛단배 -->
 
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="fish-school"></div>
 <!-- 게이지 -->
 <div id="coastal-gauge">
@@ -5683,12 +5685,14 @@ window.addEventListener('offline',()=>{
 });
 window.addEventListener('online',()=>showToast('다시 연결되었습니다',2000));
 
+let toastHideTimer;
 function showToast(msg,dur=2000){
   const t=document.getElementById('toast');
   if(!t)return;
+  clearTimeout(toastHideTimer);
   t.textContent=msg;
   t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'),dur);
+  toastHideTimer=setTimeout(()=>t.classList.remove('show'),dur);
 }
 
 /* 기상특보 */

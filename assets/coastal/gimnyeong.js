@@ -177,7 +177,10 @@ function height(v){let a=[[-100,-.13],[-90,.12],[0,.67],[90,1.15],[100,1.32]];fo
     const clamp01=v=>Math.max(0,Math.min(1,v));
     const u=clamp01((kind.u-.055)/.37),fade=1-u*u*(3-2*u);
     const entryCap=kind.z+.009+.017*u+(reportedCm-215)*(reportedCm<215?.0039:.034);
-    return plane-Math.max(0,plane-entryCap)*fade;
+    const local=plane-Math.max(0,plane-entryCap)*fade;
+    const up=clamp01((reportedCm-175)/20),down=clamp01((210-reportedCm)/10);
+    const relief=up*up*(3-2*up)*down*down*(3-2*down);
+    return local-relief*Math.max(0,local-(kind.z-.025));
   }
   return {setAccessPathTide(cm,actual=cm){accessCm=Number.isFinite(cm)?cm:null;reportedCm=Number.isFinite(actual)?actual:null;},renderLayer(out,w,h,t,above,wind,horizon,spotLevel,dt){
     if(!above){

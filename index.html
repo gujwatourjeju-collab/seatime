@@ -6321,8 +6321,8 @@ syncAdBanner();
 </script>
 
 <script src="assets/coastal/scene.js"></script>
-<script src="assets/coastal/gimnyeong.js?v=fae81235"></script>
-<script src="assets/coastal/tideglass.js?v=a2505e59"></script>
+<script src="assets/coastal/gimnyeong.js?v=7a32656f"></script>
+<script src="assets/coastal/tideglass.js?v=b57b4457"></script>
 <script>
 (() => {
 'use strict';
@@ -7426,7 +7426,7 @@ function paint(now) {
   // The quick opening ebb is decorative only; it never sets a station or forecast value.
   const coastProgress=firstOpening&&!openingReducedMotion.matches
     ?Math.max(0,Math.min(1,(now-(entryCoastAt??now))/OPENING_DURATION)):1;
-  if(entryCoast&&window.paintGimnyeong?.(ctx,{cm:238-54*smoothstep(0,1,coastProgress),width,height,
+  if(entryCoast&&window.paintGimnyeong?.(ctx,{cm:238-54*smoothstep(0,1,coastProgress),opening:true,width,height,
     wind:2.2,dt:0,elapsed:12+coastProgress*.6,ms:Date.now(),hour:13,rise:7.3,set:17.5,i:-1,
     direction:52,code:2,cover:.22})){
     entryCoastAt??=now;

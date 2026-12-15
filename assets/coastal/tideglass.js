@@ -101,7 +101,7 @@ wall(32,u=>{
 },760,2);
 blocks.sort((a,b)=>a.y-b.y);
 const masonry=document.createElement('canvas');masonry.width=851;masonry.height=1848;
-const g=masonry.getContext('2d');let pattern,topPattern,previous=-1,previousActual=-1;
+const g=masonry.getContext('2d');let pattern,topPattern,previous=-1,previousActual=-1,previousOpening=false;
 function poly(points,color,texture,alpha){
  g.beginPath();for(const p of points)g.lineTo(...p);g.closePath();g.fillStyle=color;g.fill();g.globalAlpha=alpha;g.fillStyle=texture;g.fill();g.globalAlpha=1;
 }
@@ -142,14 +142,16 @@ function dividerContactPlane(cm){
  }
  return renderTideCm(cm);
 }
-function contactTideAt(id,top,cm,actual,pathPlane,dividerPlane){
+function contactTideAt(id,top,cm,actual,pathPlane,dividerPlane,relief){
  if(id>=760)return dividerPlane;
  if(id<548||id>=579)return cm;
  // Let a thin film cover the first stones where the approach meets the ring.
  // Fade into the original saddle instead of cutting a new strip into the water.
  const u=clamp((id-550)/9),fade=1-u*u*(3-2*u);
  const shallowLimit=top+.82+2.7*u+(actual-215)*(actual<215?.42:4.2);
- return pathPlane-Math.max(0,pathPlane-shallowLimit)*fade;
+ const local=pathPlane-Math.max(0,pathPlane-shallowLimit)*fade;
+ // Lift the rendered low-point exposure without shifting its stone crowns or global water plane.
+ return local-relief*Math.max(0,local-(top-1.25));
 }
 // Fixed intertidal talus, drawn back to front with its parent wall.
 const toes=new Map();
@@ -194,12 +196,18 @@ function footing(id,m,y,cm){
  g.restore();
 }
 
-function stones(cm,actual){
- if(previous===cm&&previousActual===actual)return;previous=cm;previousActual=actual;
+function pathRelief(actual,opening){
+ return opening?0:smoothstepPath((actual-175)/20)*smoothstepPath((210-actual)/10);
+}
+function smoothstepPath(t){t=clamp(t);return t*t*(3-2*t);}
+function stones(cm,actual,opening){
+ if(previous===cm&&previousActual===actual&&previousOpening===opening)return;
+ previous=cm;previousActual=actual;previousOpening=opening;
+ const relief=pathRelief(actual,opening);
  g.clearRect(0,900,851,340);
  const pathPlane=accessPathVisualPlane(cm),dividerPlane=dividerContactPlane(actual);
  for(const {a,b,id,k,l,m,y,top} of blocks){
- const contactCm=contactTideAt(id,top,cm,actual,pathPlane,dividerPlane);
+ const contactCm=contactTideAt(id,top,cm,actual,pathPlane,dividerPlane,relief);
  const dz=(top-contactCm)*scaleZ,wet=clamp(1+dz/11);
  if(wet<=0)continue;
  const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
@@ -208,7 +216,7 @@ function stones(cm,actual){
  g.fillStyle='rgba(0,24,31,'+(.29*wet)+')';g.beginPath();g.ellipse(m-4,Y+4,abs(px)+17,abs(py)+6,0,0,PI*2);g.fill()
  }
  for(const {a,b,id,k,l,m,y,top} of blocks){
- const contactCm=contactTideAt(id,top,cm,actual,pathPlane,dividerPlane);
+ const contactCm=contactTideAt(id,top,cm,actual,pathPlane,dividerPlane,relief);
  const dz=(top-contactCm)*scaleZ,wet=clamp(1+dz/11);if(!wet)continue;
  const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy),nx=-dy/len,ny=dx/len;
  const half=14+3*k,px=nx*half,py=ny*half*.36;
@@ -236,10 +244,10 @@ function stones(cm,actual){
 }
 // Only the exposed, seaward faces shed foam. Project the outward normal
 // into the same compressed depth axis as the masonry.
-function surf(cm,actual){
- const power=min(1,wind/18),pathPlane=accessPathVisualPlane(cm);
+function surf(cm,actual,opening){
+ const power=min(1,wind/18),pathPlane=accessPathVisualPlane(cm),relief=pathRelief(actual,opening);
  for(const {a,b,m,y,id,top} of blocks){
-  const contactCm=contactTideAt(id,top,cm,actual,pathPlane,cm),gap=top-contactCm;
+  const contactCm=contactTideAt(id,top,cm,actual,pathPlane,cm,relief),gap=top-contactCm;
   if(gap<=0||id>=760)continue;
   const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy);
   const nx=dy/len,ny=-dx/len;
@@ -458,7 +466,7 @@ window.paintGimnyeong=function(ctx,o){
   const horizon=horizonY(),join=998;
   c.drawImage(skyPhoto,0,photoHorizon,851,join-photoHorizon,0,horizon,851,join-horizon);
  }
- stones(cm,actual);life(L);surf(cm,actual);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L,o.drawClouds);
+ stones(cm,actual,!!o.opening);life(L);surf(cm,actual,!!o.opening);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

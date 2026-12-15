@@ -6,7 +6,10 @@ window.createApprovedMarineScene=function(drawing,motion,drawBubbles,paintBursts
 const terrain=document.createElement('canvas');
 const land=terrain.getContext('2d');
 let width=0,height=0,ratio=1,displayedWind=0,waterLevel=.55,time=0,waveTime=0,markerX=-1;
-let customSpot=null,fieldWater=null;
+let customSpot=null,fieldWater=null,shoreCamera=null,landMask=null;
+// The distant line follows the reference camera; actual tide moves the local shoreline.
+// The plate is composited independently so depth/terrain cannot alter the gauge.
+const contactRatios={jeju:[.59,.80],west:[.64,.81],south:[.615,.80],east:[.56,.79]};
 let opening=false, lightProgress=.5, lightStrength=1, waveDirection=1, bubbleBursts=[];
 const lightSelect={value:'day'};
 let shore='jeju';
@@ -99,6 +102,49 @@ coastArt.onload=()=>{
 coastArt.src=new URL('shore-life.webp',assetBase).href;
 const random=(n)=>{const x=Math.sin(n*41.392+19.46)*43758.5453;return x-Math.floor(x)};
 const lerp=(a,b,t)=>a+(b-a)*t;
+function coastalCamera(){
+  if(opening||customSpot)return null;
+  const [wet,dry]=contactRatios[shore]||contactRatios.jeju;
+  const tide=Math.max(0,Math.min(1,waterLevel));
+  const perspective=Math.max(.82,Math.min(1.27,width/(height*.68)));
+  return {waterY:height*lerp(dry,wet,tide),tide,perspective};
+}
+function shoreAt(x){
+  const q=x/Math.max(1,width);
+  const phase=x/Math.max(58,height*.49)*Math.PI*2-waveTime*(1+displayedWind*.78);
+  const bank=shore==='west' ? Math.sin(q*4.8+.48)*height*.019 : Math.sin(q*5.1+.43)*height*.030;
+  const detail=Math.sin(q*19.8+1.4)*height*.004+Math.sin(q*32.3-.9)*height*.0018;
+  return shoreCamera.waterY+bank+detail+(1.3+displayedWind*3.1)*(Math.sin(phase)+.23*Math.sin(2.18*phase));
+}
+function maskAt(x,y){
+  x=Math.round(x); y=Math.round(y);
+  return landMask&&x>=0&&x<landMask.width&&y>=0&&y<landMask.height
+    &&landMask.data[(y*landMask.width+x)*4+3]>140;
+}
+function renderDryShore(){
+  if(!shoreCamera||!landMask)return;
+  const c=drawing;
+  c.save();
+  c.beginPath();c.moveTo(0,0);c.lineTo(0,shoreAt(0));
+  for(let x=4;x<width;x+=4)c.lineTo(x,shoreAt(x));
+  c.lineTo(width,shoreAt(width));c.lineTo(width,0);c.closePath();c.clip();
+  c.drawImage(terrain,0,0,width,height);
+  drawShoreLife(shoreAt);
+  c.restore();
+  // Place wind-dependent foam only at real land contact, never on the open-water horizon.
+  const rough=displayedWind;
+  for(let x=3;x<width-4;x+=4){
+    const y=shoreAt(x);
+    if(!maskAt(x,y-2)||!maskAt(x+3,y+2))continue;
+    c.fillStyle=shore==='west'?'rgba(64,51,37,.23)':'rgba(12,51,47,.25)';
+    c.fillRect(x,y-4,4,3);
+    const pulse=(.5+.5*Math.sin(x*.115-waveTime*(1.7+rough*.9)));
+    if(pulse<.28-rough*.12)continue;
+    c.strokeStyle='rgba(221,250,237,'+((.13+rough*.31)*pulse).toFixed(3)+')';
+    c.lineWidth=.72+rough*.42;
+    c.beginPath();c.moveTo(x,y+1);c.quadraticCurveTo(x+2,y+2.4+rough,x+4,shoreAt(x+4)+1);c.stroke();
+  }
+}
 function groundedTerrainBottom(){
   // The lowest live tide is at 82% of the scene. Allow for the wave trough.
   return Math.min(height,Math.max(height*.87,height*.82+24));
@@ -119,7 +165,7 @@ function paintLand(){
   land.setTransform(ratio,0,0,ratio,0,0);
   land.clearRect(0,0,width,height);
   shellSeat=null;companionSeat=null;
-  mudPixels=null;
+  mudPixels=null;landMask=null;
   if(shore==='west'){
     if(terrainSprites[1]||sprites[0]){
       land.save();
@@ -129,7 +175,7 @@ function paintLand(){
       land.save();land.globalCompositeOperation='source-atop';
       land.fillStyle='#4b44392b';land.fillRect(0,height*.585,width,height);land.restore();
       mudPixels=land.getImageData(0,0,terrain.width,terrain.height);
-      if(width&&height)paintIntertidal(mudPixels);
+      if(width&&height){paintIntertidal(mudPixels);landMask=mudPixels;}
     }
     return;
   }
@@ -137,9 +183,11 @@ function paintLand(){
     const east=shore==='east';
     const sprite=extraShore[east?1:0];
     if(sprite){
-      if(east)drawGroundedShore(shoreAtlas,sprite,-width*.075,height*.445,width*.43,height*.33);
-      else drawGroundedShore(shoreAtlas,sprite,-width*.09,height*.557,width*.72,height*.25);
-      paintIntertidal(land.getImageData(0,0,terrain.width,terrain.height));
+      // Canvas width may grow in landscape; preserve sprite aspect instead of stretching land.
+      const sh=height*(east?.33:.25), sw=Math.min(width*(east?.59:.98),sh*sprite[2]/sprite[3]);
+      drawGroundedShore(shoreAtlas,sprite,-sw*.15,height*(east?.445:.557),sw,sh);
+      landMask=land.getImageData(0,0,terrain.width,terrain.height);
+      paintIntertidal(landMask);
       return;
     }
   }
@@ -159,7 +207,7 @@ function paintLand(){
     land.restore();
     if(!width||!height)return;
     const pixels=land.getImageData(0,0,terrain.width,terrain.height);
-    paintIntertidal(pixels);
+    paintIntertidal(pixels);landMask=pixels;
     const opaque=(x,y)=>pixels.data[(Math.floor(y*ratio)*pixels.width+Math.floor(x*ratio))*4+3]>220;
     let best=Infinity, secondBest=Infinity;
     if(shore!=='jeju')return;
@@ -183,6 +231,7 @@ function paintLand(){
   land.lineTo(rockWidth*.48,rockTop+34);land.lineTo(rockWidth*.59,rockTop+75);
   land.lineTo(rockWidth*.84,rockTop+98);land.lineTo(rockWidth*.95,height*.81);
   land.lineTo(0,height*.9);land.closePath();land.fill();
+  if(width&&height)landMask=land.getImageData(0,0,terrain.width,terrain.height);
 }
 function fillGradient(top,bottom,stops){
   const g=drawing.createLinearGradient(0,top,0,bottom);
@@ -216,7 +265,7 @@ function drawWave(horizon){
     const marker=markerX;
     const edge=Math.min(1,waterLevel*14,(1-waterLevel)*14);
     const taper=marker<0?1:1-(1-edge)*Math.exp(-(((x-marker)/18)**2));
-    return horizon+taper*(customSpot?.225:1)*(amp*(Math.sin(phase)+displayedWind*.25*Math.sin(phase*2+.6))
+    return horizon+taper*(customSpot?.225:shoreCamera?.14:1)*(amp*(Math.sin(phase)+displayedWind*.25*Math.sin(phase*2+.6))
       +(1.1+displayedWind*2)*Math.sin(short));
   }
   function trace(offset=0){
@@ -224,7 +273,7 @@ function drawWave(horizon){
     for(let x=4;x<width;x+=4)drawing.lineTo(x,surface(x)+offset);
     drawing.lineTo(width,surface(width)+offset);
   }
-  if(!opening&&!customSpot)drawShoreLife(surface);
+  if(!opening&&!customSpot&&!shoreCamera)drawShoreLife(surface);
   drawing.save();
   drawing.beginPath();trace();drawing.lineTo(width,height);drawing.lineTo(0,height);drawing.closePath();drawing.clip();
   const depth=height-horizon;
@@ -265,7 +314,7 @@ function drawWave(horizon){
     drawing.bezierCurveTo(x+len*.26,y-6,x+len*.57,y+3,x+len,y-1.4);
     drawing.strokeStyle=light;drawing.lineWidth=.6+random(seed+4)*.8;drawing.stroke();
   }
-  if(customSpot){
+  if(customSpot||shoreCamera){
     drawing.save();
     const lightPool=(x,y,rx,ry,inside,outside)=>{
       drawing.save();drawing.translate(x,y);drawing.scale(rx,ry);
@@ -273,9 +322,10 @@ function drawWave(horizon){
       g.addColorStop(0,inside);g.addColorStop(1,outside);
       drawing.fillStyle=g;drawing.fillRect(-1,-1,2,2);drawing.restore();
     };
-    lightPool(width*.12,horizon+depth*.45,width*.64,depth*.20,'#83e2ad65','#83e2ad00');
-    lightPool(width*.76,horizon+depth*.52,width*.45,depth*.19,'#67c6a44e','#67c6a400');
-    lightPool(width*.52,horizon+depth*.72,width*.72,depth*.28,'#09263b66','#09263b00');
+    const tint=shore==='west'?'#b1a88a':shore==='east'?'#84bed0':shore==='south'?'#83cfab':'#83e2ad';
+    lightPool(width*.12,horizon+depth*.45,width*.64,depth*.20,tint+'42',tint+'00');
+    lightPool(width*.76,horizon+depth*.52,width*.45,depth*.19,tint+'36',tint+'00');
+    lightPool(width*.52,horizon+depth*.72,width*.72,depth*.28,'#09263b55','#09263b00');
     drawing.restore();
     // Moving photo-derived microtexture is projected onto the native water plane.
     // Nearshore is mostly transparent; the open water gains progressively more contrast.
@@ -283,13 +333,14 @@ function drawWave(horizon){
       const depth=height-horizon,dir=waveDirection<0?-1:1,phase=T=>T*(.58+displayedWind*1.22);
       const surfAlpha=(d)=>.20+.37*d+.23*displayedWind;
       drawing.save();drawing.imageSmoothingEnabled=true;
+      if(shoreCamera)drawing.globalCompositeOperation='soft-light';
       const bands=[.005,.027,.065,.118,.195,.291,.418,.572,.747,.946,1.18];
       for(let i=0;i<bands.length-1;i++){
         const v=bands[i],gap=bands[i+1]-v,Y=horizon+depth*v,dy=depth*gap*1.66;
         const dx=(width*.18+width*(.54+v*.12)*Math.pow(Math.max(.02,v),.46))*1.25;
         const p=phase(waveTime)*dir;
         const speed=(2+v*11),tilt=Math.sin(p*.61+i*1.06)*(1+v*4),pan=i*37+p*speed;
-        drawing.globalAlpha=surfAlpha(v)*(lightSelect.value==='night'?.50:lightSelect.value==='dusk'?.76:1);
+        drawing.globalAlpha=surfAlpha(v)*(shoreCamera?.98:1)*(lightSelect.value==='night'?.50:lightSelect.value==='dusk'?.76:1);
         let x=((pan%dx)+dx)%dx-dx;
         let n=0;
         for(;x<width+3;x+=dx*.91,n++){
@@ -300,18 +351,20 @@ function drawWave(horizon){
       drawing.restore();
     }
     // Broad, perspective-correct ocean bands; native coast waves supply time and wind.
-    for(let i=0;i<235;i++){
+    const count=shoreCamera?Math.min(210,Math.round(142*shoreCamera.perspective)):235;
+    for(let i=0;i<count;i++){
       const v=Math.pow(random(i*33+19),1.38), phase=waveTime*(1.08+displayedWind*.42);
       const x=((random(i*33+8)*(width+180)+Math.sin(phase*.55+i)*(.9+v*11)+phase*(2+v*5))%(width+180)+(width+180))%(width+180)-90;
       const y=horizon+8+v*depth*.85+Math.sin(phase+i*1.28)*(1+8*v);
-      const len=4+(14+random(i*33+7)*72)*(.15+v*.85),a=(.042+random(i*33+4)*.17)*(.72+v*.28);
+      const len=4+(14+random(i*33+7)*72)*(.15+v*.85)*(shoreCamera?Math.max(.75,Math.min(1.25,height/740)):1),a=(.042+random(i*33+4)*.17)*(.72+v*.28);
       const q=drawing.createLinearGradient(x,y,x+len,y);
       q.addColorStop(0,'#aaffed00');q.addColorStop(.44,'rgba(166,224,216,'+a+')');q.addColorStop(1,'#c8fff500');
       const rise=.32+v*3;
       drawing.beginPath();drawing.moveTo(x,y);drawing.bezierCurveTo(x+len*.26,y-rise,x+len*.42,y+rise*.63,x+len*.64,y-rise*.52);drawing.quadraticCurveTo(x+len*.81,y-rise*.62,x+len,y+rise*.27);drawing.strokeStyle=q;drawing.lineWidth=.39+v*1.62;drawing.stroke();
       if(i%3===0){drawing.strokeStyle='rgba(5,24,40,'+a*.68+')';drawing.beginPath();drawing.moveTo(x+len*.15,y+1+rise);drawing.quadraticCurveTo(x+len*.40,y+.5,x+len*.85,y+1.5+rise);drawing.stroke();}
     }
-  }else if(!opening){
+  }
+  if(!opening&&!customSpot){
     if(!motion.matches)bubbleBursts=drawBubbles(horizon,x=>surface(x)-horizon);
     underwater(horizon,depth);
   }
@@ -325,8 +378,9 @@ function drawWave(horizon){
     const alpha=glint*(.22+displayedWind*.22);
     drawing.beginPath();drawing.moveTo(x,now+.65);drawing.lineTo(x+7,surface(x+7)+.65);
     drawing.strokeStyle='rgba(209,255,237,'+alpha+')';drawing.lineWidth=.9;drawing.stroke();
-    if(displayedWind>.45&&crest>.13)foam(x,now);
+    if(!shoreCamera&&displayedWind>.45&&crest>.13)foam(x,now);
   }
+  if(shoreCamera)renderDryShore();
   if(!opening)eastRockfishJump(surface,horizon);
   return markerX>=0&&markerX<=width?surface(markerX):null;
 }
@@ -931,19 +985,21 @@ return {ready, canOpen:true, render(frame){
     ratio=1;paintLand();
   }
   customSpot=frame.customSpot??null;
-  if(customSpot&&!fieldWater){fieldWater=new Image();fieldWater.src=new URL("gim-water.webp",assetBase).href;}
+  if((customSpot||!opening)&&!fieldWater){fieldWater=new Image();fieldWater.src=new URL("gim-water.webp",assetBase).href;}
   time=frame.elapsed;
   waveDirection=frame.windDirection;
   waveTime+=frame.dt*waveDirection;
   displayedWind=frame.wind;
   waterLevel=frame.waterLevel;markerX=frame.markerX;
+  shoreCamera=coastalCamera();
   lightProgress=frame.lightProgress;lightStrength=frame.lightStrength;
   lightSelect.value=frame.light;
   bubbleBursts=[];
   drawing.clearRect(0,0,width,height);
   if(customSpot)customSpot.renderLayer(drawing,width,height,time,false,displayedWind,frame.horizon,frame.spotLevel,frame.dt);
   else drawing.drawImage(terrain,0,0,width,height);
-  const markerY=drawWave(frame.spotWaterline??frame.horizon);
+  const renderedMarker=drawWave(frame.spotWaterline??frame.horizon);
+  const markerY=shoreCamera?frame.gaugeHorizon:renderedMarker;
   if(customSpot){
     customSpot.contact(drawing,width,height,time,displayedWind,frame.horizon,waveDirection);
     customSpot.renderLayer(drawing,width,height,time,true,displayedWind,frame.horizon);

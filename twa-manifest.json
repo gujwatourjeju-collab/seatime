@@ -17,15 +17,14 @@
   "shortcuts": [],
   "signing": {
     "keyStore": "keystore.jks",
-    "keyStorePassword": "badangttae2026",
     "alias": "badangttae",
     "fullName": "Badangttae Dev",
     "organization": "Badangttae",
     "organizationalUnit": "Dev",
     "countryCode": "KR"
   },
-  "appVersionCode": 1,
-  "appVersion": "1.0.0",
+  "appVersionCode": 2,
+  "appVersion": "1.1.0",
   "splashScreenFadeOutDuration": 300,
   "enableSiteSettingsShortcut": true,
   "isChromeOSOnly": false,

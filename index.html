@@ -2502,7 +2502,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
         <div style="font-size:12px;color:rgba(255,255,255,.35);margin-top:8px;line-height:1.6;" id="otp-email-hint"></div>
       </div>
       <div style="display:flex;justify-content:center;margin-bottom:20px;">
-        <input class="auth-input" id="otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center;font-size:1.6rem;letter-spacing:10px;font-weight:700;width:220px;">
+        <input class="auth-input" id="otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="text-align:center;font-size:1.6rem;letter-spacing:10px;font-weight:700;width:220px;">
       </div>
       <div class="auth-err" id="otp-err"></div>
       <button class="auth-btn" id="otp-submit-btn" onclick="submitOtp()">인증 확인</button>
@@ -6100,16 +6100,41 @@ async function submitAuth(){
     closeAuth();
   }catch(e){
     err.style.color='#ff6b6b';
-    err.textContent=e.message==='Invalid login credentials'?'이메일 또는 비밀번호가 틀렸어요':e.message;
+    if(e.code==='email_not_confirmed' || e.message==='Email not confirmed'){
+      showOtpView(email);
+      document.getElementById('otp-email-hint').textContent='아직 인증되지 않은 이메일이에요. 받은편지함을 확인하거나 인증번호를 다시 요청하세요.';
+    }else{
+      err.textContent=e.message==='Invalid login credentials'?'이메일 또는 비밀번호가 틀렸어요':authTab==='signup'?otpErrorText(e):'지금 로그인할 수 없어요. 잠시 후 다시 시도해 주세요.';
+    }
     btn.textContent=authTab==='login'?'로그인':'회원가입';btn.disabled=false;
   }
 }
 
 let _otpEmail='';
+let _lastOtpResend=0;
+let _resendingOtp=false;
+function otpErrorText(error){
+  switch(error?.code){
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit':
+      return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+    case 'email_address_not_authorized':
+    case 'email_address_invalid':
+      return '이 주소로 인증 메일을 보낼 수 없어요. 이메일 주소를 확인해 주세요.';
+    case 'otp_expired':
+      return '인증번호가 만료되었거나 올바르지 않아요.';
+    default:
+      if(error?.status===429)return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+      if(error?.message==='Token has expired or is invalid')return '인증번호가 만료되었거나 올바르지 않아요.';
+      return '이메일 인증을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+}
 function showOtpView(email){
   _otpEmail=email;
   document.getElementById('otp-view').style.display='block';
-  document.getElementById('otp-email-hint').textContent=email+'로 인증번호를 보냈어요';
+  document.getElementById('otp-email-hint').textContent=email+'의 받은편지함이나 스팸함에서 6자리 인증번호를 확인해 주세요.';
+  const verifyBtn=document.getElementById('otp-submit-btn');
+  verifyBtn.disabled=false;verifyBtn.textContent='인증 확인';
   document.getElementById('otp-code').value='';
   document.getElementById('otp-err').textContent='';
   // 기존 폼 숨기기
@@ -6127,30 +6152,44 @@ async function submitOtp(){
   const code=document.getElementById('otp-code').value.trim();
   const err=document.getElementById('otp-err');
   const btn=document.getElementById('otp-submit-btn');
-  if(!code){err.textContent='인증번호를 입력해주세요';return;}
+  if(!/^[0-9]{6}$/.test(code)){err.style.color='#ff6b6b';err.textContent='6자리 인증번호를 입력해 주세요.';return;}
   btn.textContent='확인 중...';btn.disabled=true;err.textContent='';
   try{
     const{data,error}=await supabaseClient.auth.verifyOtp({email:_otpEmail,token:code,type:'signup'});
     if(error)throw error;
+    if(!data?.session || !data?.user)throw new Error('Session not created');
     hideOtpView();
     onAuthSuccess(data.user);
     closeAuth();
   }catch(e){
     err.style.color='#ff6b6b';
-    err.textContent=e.message==='Token has expired or is invalid'?'인증번호가 만료되었거나 올바르지 않아요':e.message;
+    err.textContent=otpErrorText(e);
     btn.textContent='인증 확인';btn.disabled=false;
   }
 }
 async function resendOtp(){
-  if(!_otpEmail)return;
+  if(!_otpEmail||_resendingOtp)return;
+  const email=_otpEmail;
   const err=document.getElementById('otp-err');
-  try{
-    await supabaseClient.auth.resend({type:'signup',email:_otpEmail});
-    err.style.color='var(--accent)';
-    err.textContent='인증번호를 다시 보냈어요';
-  }catch(e){
+  if(Date.now()-_lastOtpResend<60000){
     err.style.color='#ff6b6b';
-    err.textContent=e.message;
+    err.textContent='1분 뒤에 다시 요청해 주세요.';
+    return;
+  }
+  _resendingOtp=true;
+  try{
+    const {error}=await supabaseClient.auth.resend({type:'signup',email});
+    if(error)throw error;
+    _lastOtpResend=Date.now();
+    if(_otpEmail!==email)return;
+    err.style.color='var(--accent)';
+    err.textContent='인증번호를 다시 요청했어요. 받은편지함이나 스팸함을 확인해 주세요.';
+  }catch(e){
+    if(_otpEmail!==email)return;
+    err.style.color='#ff6b6b';
+    err.textContent=otpErrorText(e);
+  }finally{
+    _resendingOtp=false;
   }
 }
 

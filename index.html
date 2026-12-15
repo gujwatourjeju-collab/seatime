@@ -5837,8 +5837,8 @@ function updateDrawerProfile(){
   const loginLink=document.getElementById('drawer-login-link');
   const logoutBtn=document.getElementById('drawer-logout-btn');
   if(currentUser){
-    const name=currentUser.user_metadata?.name||currentUser.email.split('@')[0];
-    if(nameEl){nameEl.innerHTML=name+'님 <span class="drawer-edit-badge" onclick="event.stopPropagation();closeDrawer();openMyInfo()">수정</span>';nameEl.classList.remove('clickable');nameEl.onclick=null;}
+    const name=currentUser.user_metadata?.name||currentUser.user_metadata?.full_name||currentUser.email?.split('@')[0]||'바당때';
+    if(nameEl){nameEl.textContent=name+'님 ';const edit=document.createElement('span');edit.className='drawer-edit-badge';edit.textContent='수정';edit.addEventListener('click',event=>{event.stopPropagation();closeDrawer();openMyInfo();});nameEl.appendChild(edit);nameEl.classList.remove('clickable');nameEl.onclick=null;}
     if(emailEl)emailEl.textContent=currentUser.email;
     if(loginLink)loginLink.style.display='none';
     if(logoutBtn)logoutBtn.style.display='block';
@@ -6306,7 +6306,7 @@ function onAuthSuccess(user){
       localStorage.removeItem(badKey);
     }
   }catch(e){}
-  const name=user.user_metadata?.name||user.email.split('@')[0];
+  const name=user.user_metadata?.name||user.user_metadata?.full_name||user.email?.split('@')[0]||'바당때';
   const sub=document.getElementById('hdr-sub');
   if(sub)sub.textContent=name+'님 환영해요';
   updateDrawerProfile();

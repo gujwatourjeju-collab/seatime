@@ -25,6 +25,10 @@
   color:inherit;text-shadow:var(--coastal-shadow);font-size:.72rem;gap:5px;line-height:1.25}
 #header #hdr-wx .hw-line1 strong{font-size:1.42rem;font-weight:770;letter-spacing:-.04em}
 #header #hdr-wx .hw-line2{font-variant-numeric:tabular-nums;font-weight:650}
+#header #hdr-wx .weather-now{display:none}
+body.zen-mode #header #hdr-wx .weather-selected{display:none}
+body.zen-mode #header #hdr-wx .weather-now{display:flex}
+#header #hdr-wx .hw-line2{white-space:nowrap}
 #header #clock,#header #solar-date{display:none}
 #header #lunar{color:inherit;opacity:.82;text-shadow:var(--coastal-shadow);font-size:.61rem}
 body.zen-mode #header #lunar{display:none}
@@ -2293,6 +2297,10 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
       <span class="drawer-item-text">최신버전 업데이트</span>
       <span class="drawer-item-arrow">›</span>
     </div>
+    <button type="button" class="drawer-item" id="drawer-community" hidden onclick="openCommunityPreview()">
+      <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5c0 4-3.6 7-8 7a9.5 9.5 0 0 1-2.7-.4L5 20l1.2-3.8A6.4 6.4 0 0 1 4 11.5c0-4 3.6-7 8-7s8 3 8 7Z"/><path d="M9 11.5h6"/></svg></span>
+      <span class="drawer-item-text">커뮤니티</span><span class="drawer-item-arrow" aria-hidden="true">›</span>
+    </button>
     <div class="drawer-item" id="drawer-pro-btn" onclick="closeDrawer();openProSheet()" style="display:none">
       <span class="drawer-item-icon"><svg class="coastal-panel-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.3.9-4.5 4.4 1 6.1-5.5-3-5.5 3 1-6.1L3 9.5l6.3-.9Z"/></svg></span>
       <span class="drawer-item-text" style="background:linear-gradient(135deg,#ffd700,#ffaa00);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-weight:900">PRO 업그레이드</span>
@@ -2306,6 +2314,27 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
     </div>
   </div>
 </div>
+
+<style>
+#drawer-community[hidden],#community-preview [hidden]{display:none!important}
+#community-preview{width:min(92vw,420px);box-sizing:border-box;background:#112027;color:#f5fafa;border:1px solid #50717c;border-radius:18px;padding:1.2em;font:inherit}
+#community-preview::backdrop{background:#03121ab8}
+#community-preview h2{font-size:1.25em;margin:0 0 .5em}
+#community-preview p{margin:.45em 0;line-height:1.55}
+#community-preview .community-actions{display:flex;gap:.6em;flex-wrap:wrap;margin-top:1em}
+#community-preview button{font:inherit;min-height:44px;padding:.55em .9em;color:inherit;background:#203d48;border:1px solid #628894;border-radius:10px}
+#community-preview button:focus-visible{outline:2px solid #8df5df;outline-offset:3px}
+</style>
+<dialog id="community-preview" aria-labelledby="community-preview-title">
+  <h2 id="community-preview-title">바당때 커뮤니티</h2>
+  <p id="community-preview-state" role="status"></p>
+  <p>내부 미리보기입니다. 게시글과 댓글은 아직 열지 않았습니다.</p>
+  <div class="community-actions">
+    <button id="community-preview-login" type="button" hidden onclick="communityPreviewLogin()">이메일로 로그인</button>
+    <button id="community-preview-retry" type="button" hidden onclick="refreshCommunityPreview()">다시 확인</button>
+    <form method="dialog"><button type="submit" autofocus>닫기</button></form>
+  </div>
+</dialog>
 
 <!-- 내 정보 수정 시트 -->
 <div id="myinfo-overlay" onclick="closeMyInfo()"></div>
@@ -2502,7 +2531,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
         <div style="font-size:12px;color:rgba(255,255,255,.35);margin-top:8px;line-height:1.6;" id="otp-email-hint"></div>
       </div>
       <div style="display:flex;justify-content:center;margin-bottom:20px;">
-        <input class="auth-input" id="otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center;font-size:1.6rem;letter-spacing:10px;font-weight:700;width:220px;">
+        <input class="auth-input" id="otp-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="text-align:center;font-size:1.6rem;letter-spacing:10px;font-weight:700;width:220px;">
       </div>
       <div class="auth-err" id="otp-err"></div>
       <button class="auth-btn" id="otp-submit-btn" onclick="submitOtp()">인증 확인</button>
@@ -4642,25 +4671,33 @@ async function wxRequest(url,signal){
   return null;
 }
 async function loadWeather(lat,lng,force=false){
-  const seq=++wxSeq, station=currentStation, offset=selectedDateOffset, target=wxDate(offset);
+  const seq=++wxSeq, station=currentStation, offset=selectedDateOffset;
+  const outside=offset<0||offset>=7,target=wxDate(outside?0:offset);
   const key=station+'|'+lat+'|'+lng+'|'+target;
   wxController?.abort();wxController=new AbortController();
   const signal=wxController.signal;
   if(wxSnapshot?.key!==key)clearWx('날씨 조회 중');
-  if(offset<0||offset>=7){clearWx(offset<0?'과거 날씨 조회 불가':'예보 기간 초과');return;}
   try{
     const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=is_day,wind_speed_10m,wind_direction_10m,weather_code,temperature_2m,relative_humidity_2m,apparent_temperature&hourly=is_day,weather_code,temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&daily=weather_code,wind_speed_10m_max,wind_direction_10m_dominant,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max&wind_speed_unit=ms&timezone=Asia/Seoul`;
     const marineUrl=`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lng}&current=sea_surface_temperature&hourly=wave_height&timezone=Asia/Seoul`;
     const reuse=!force&&wxSnapshot?.key===key&&Date.now()-wxSnapshot.at<wxTTL;
     const data=reuse?wxSnapshot.data:await wxRequest(url,signal);
     if(seq!==wxSeq||station!==currentStation||offset!==selectedDateOffset)return;
-    if(target!==wxDate(offset))return loadWeather(lat,lng,true);
+    if(target!==wxDate(outside?0:offset))return loadWeather(lat,lng,true);
     const c=data?.current,dailyDates=data?.daily?.time||[],di=dailyDates.indexOf(target);
     const age=Date.now()-Date.parse(c?.time+'+09:00');
     if(di<0||(!offset&&c?.time?.slice(0,10)!==target)||!data.hourly?.time||!c||!(age>=-60000&&age<1800000)||
        ![c.temperature_2m,c.weather_code,c.wind_speed_10m,c.wind_direction_10m,
          data.daily.temperature_2m_max[di],data.daily.temperature_2m_min[di]].every(Number.isFinite))
       throw Error('날씨 데이터 시각 또는 값 오류');
+    const nowLine='<div class="hw-line1 weather-now"><span aria-hidden="true">'+wxEmoji(c.weather_code,c.is_day)+'</span><strong>'+Math.round(c.temperature_2m)+'°</strong><span>'+wxName(c.weather_code)+'</span></div>';
+    const windNow='<div class="hw-line2 weather-now">'+windDir(c.wind_direction_10m)+'풍 '+c.wind_speed_10m.toFixed(1)+' m/s</div>';
+    if(outside){
+      const label=offset<0?'과거 날씨 조회 불가':'예보 기간 초과';
+      $('hdr-wx').innerHTML=nowLine+windNow+'<span class="weather-selected">'+label+'</span>';
+      $('wx-text').textContent=label;
+      return;
+    }
     const wx=$('wx-text'),wi=$('wx-icon');
     let wCode,wSpeed,wDir;
     if(selectedDateOffset===0){wCode=data.current.weather_code;wSpeed=data.current.wind_speed_10m;wDir=data.current.wind_direction_10m;}
@@ -4704,7 +4741,7 @@ async function loadWeather(lat,lng,force=false){
     const heroWxEl=document.getElementById('hero-wx');
     const d=currentWeatherDetail;
     const wxTemp=offset?`${d.hi}°/${d.lo}°`:d.temp+'°';
-    hwEl.innerHTML=`<div class="hw-line1"><span aria-hidden="true">${d.icon}</span><strong>${wxTemp}</strong><span>${d.name}</span></div><div class="hw-line2">${dir}풍 ${ws} m/s</div>`;
+    hwEl.innerHTML=nowLine+windNow+`<div class="hw-line1 weather-selected"><span aria-hidden="true">${d.icon}</span><strong>${wxTemp}</strong><span>${d.name}</span></div><div class="hw-line2 weather-selected">${dir}풍 ${ws} m/s</div>`;
     wx.textContent=d.name+' '+wxTemp;
     if(heroWxEl){heroWxEl.style.display='none';}}
     $('weather').classList.add('show');
@@ -6036,6 +6073,8 @@ async function submitForgotPw(){
   else{err.textContent='📧 이메일을 확인해주세요!';err.style.color='rgba(0,229,195,.9)';}
 }
 function closeAuth(){
+  const wasOpen=document.getElementById('auth-overlay').classList.contains('open');
+  if(wasOpen && !currentUser)communityPreviewPending=false;
   document.getElementById('auth-overlay').classList.remove('open');
   document.getElementById('auth-sheet').classList.remove('open');
   if(_otpEmail)hideOtpView();
@@ -6100,16 +6139,41 @@ async function submitAuth(){
     closeAuth();
   }catch(e){
     err.style.color='#ff6b6b';
-    err.textContent=e.message==='Invalid login credentials'?'이메일 또는 비밀번호가 틀렸어요':e.message;
+    if(e.code==='email_not_confirmed' || e.message==='Email not confirmed'){
+      showOtpView(email);
+      document.getElementById('otp-email-hint').textContent='아직 인증되지 않은 이메일이에요. 받은편지함을 확인하거나 인증번호를 다시 요청하세요.';
+    }else{
+      err.textContent=e.message==='Invalid login credentials'?'이메일 또는 비밀번호가 틀렸어요':authTab==='signup'?otpErrorText(e):'지금 로그인할 수 없어요. 잠시 후 다시 시도해 주세요.';
+    }
     btn.textContent=authTab==='login'?'로그인':'회원가입';btn.disabled=false;
   }
 }
 
 let _otpEmail='';
+let _lastOtpResend=0;
+let _resendingOtp=false;
+function otpErrorText(error){
+  switch(error?.code){
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit':
+      return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+    case 'email_address_not_authorized':
+    case 'email_address_invalid':
+      return '이 주소로 인증 메일을 보낼 수 없어요. 이메일 주소를 확인해 주세요.';
+    case 'otp_expired':
+      return '인증번호가 만료되었거나 올바르지 않아요.';
+    default:
+      if(error?.status===429)return '요청이 너무 많아요. 잠시 후 다시 시도해 주세요.';
+      if(error?.message==='Token has expired or is invalid')return '인증번호가 만료되었거나 올바르지 않아요.';
+      return '이메일 인증을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.';
+  }
+}
 function showOtpView(email){
   _otpEmail=email;
   document.getElementById('otp-view').style.display='block';
-  document.getElementById('otp-email-hint').textContent=email+'로 인증번호를 보냈어요';
+  document.getElementById('otp-email-hint').textContent=email+'의 받은편지함이나 스팸함에서 6자리 인증번호를 확인해 주세요.';
+  const verifyBtn=document.getElementById('otp-submit-btn');
+  verifyBtn.disabled=false;verifyBtn.textContent='인증 확인';
   document.getElementById('otp-code').value='';
   document.getElementById('otp-err').textContent='';
   // 기존 폼 숨기기
@@ -6127,36 +6191,116 @@ async function submitOtp(){
   const code=document.getElementById('otp-code').value.trim();
   const err=document.getElementById('otp-err');
   const btn=document.getElementById('otp-submit-btn');
-  if(!code){err.textContent='인증번호를 입력해주세요';return;}
+  if(!/^[0-9]{6}$/.test(code)){err.style.color='#ff6b6b';err.textContent='6자리 인증번호를 입력해 주세요.';return;}
   btn.textContent='확인 중...';btn.disabled=true;err.textContent='';
   try{
     const{data,error}=await supabaseClient.auth.verifyOtp({email:_otpEmail,token:code,type:'signup'});
     if(error)throw error;
+    if(!data?.session || !data?.user)throw new Error('Session not created');
     hideOtpView();
     onAuthSuccess(data.user);
     closeAuth();
   }catch(e){
     err.style.color='#ff6b6b';
-    err.textContent=e.message==='Token has expired or is invalid'?'인증번호가 만료되었거나 올바르지 않아요':e.message;
+    err.textContent=otpErrorText(e);
     btn.textContent='인증 확인';btn.disabled=false;
   }
 }
 async function resendOtp(){
-  if(!_otpEmail)return;
+  if(!_otpEmail||_resendingOtp)return;
+  const email=_otpEmail;
   const err=document.getElementById('otp-err');
-  try{
-    await supabaseClient.auth.resend({type:'signup',email:_otpEmail});
-    err.style.color='var(--accent)';
-    err.textContent='인증번호를 다시 보냈어요';
-  }catch(e){
+  if(Date.now()-_lastOtpResend<60000){
     err.style.color='#ff6b6b';
-    err.textContent=e.message;
+    err.textContent='1분 뒤에 다시 요청해 주세요.';
+    return;
+  }
+  _resendingOtp=true;
+  try{
+    const {error}=await supabaseClient.auth.resend({type:'signup',email});
+    if(error)throw error;
+    _lastOtpResend=Date.now();
+    if(_otpEmail!==email)return;
+    err.style.color='var(--accent)';
+    err.textContent='인증번호를 다시 요청했어요. 받은편지함이나 스팸함을 확인해 주세요.';
+  }catch(e){
+    if(_otpEmail!==email)return;
+    err.style.color='#ff6b6b';
+    err.textContent=otpErrorText(e);
+  }finally{
+    _resendingOtp=false;
   }
 }
 
+// The preview never creates a second identity or authorizes access from a UI flag.
+const communityPreviewEnabled=new URLSearchParams(window.location.search).get('preview')==='community';
+document.getElementById('drawer-community').hidden=!communityPreviewEnabled;
+let communityPreviewPending=false, communityPreviewTick=0;
+function setCommunityPreviewState(state){
+  const status=document.getElementById('community-preview-state');
+  const login=document.getElementById('community-preview-login');
+  const retry=document.getElementById('community-preview-retry');
+  const messages={
+    loading:'계정 상태를 확인하고 있습니다.',
+    guest:'기존 바당때 이메일 계정으로 로그인하면 연결 상태를 확인할 수 있습니다.',
+    confirmed:'이메일 인증이 완료된 바당때 계정으로 연결됐습니다.',
+    unconfirmed:'이메일 인증을 마친 후 다시 로그인해 주세요.',
+    unavailable:'지금 계정 상태를 확인할 수 없습니다. 연결 상태를 확인한 뒤 다시 시도해 주세요.'
+  };
+  status.textContent=messages[state];
+  login.hidden=!(state==='guest'||state==='unconfirmed');
+  retry.hidden=state!=='unavailable';
+}
+async function refreshCommunityPreview(){
+  const dialog=document.getElementById('community-preview');
+  if(!communityPreviewEnabled||!dialog.open)return;
+  const tick=++communityPreviewTick;
+  setCommunityPreviewState('loading');
+  try{
+    const {data,error}=await supabaseClient.auth.getUser();
+    if(tick!==communityPreviewTick||!dialog.open)return;
+    if(error){
+      const noSession=error.name==='AuthSessionMissingError'||[401,403].includes(error.status)||error.code==='session_not_found';
+      return setCommunityPreviewState(noSession?'guest':'unavailable');
+    }
+    setCommunityPreviewState(!data?.user?'guest':data.user.email_confirmed_at?'confirmed':'unconfirmed');
+  }catch{
+    if(tick===communityPreviewTick&&dialog.open)setCommunityPreviewState('unavailable');
+  }
+}
+function openCommunityPreview(){
+  if(!communityPreviewEnabled)return;
+  closeDrawer();
+  const dialog=document.getElementById('community-preview');
+  if(!dialog.open)dialog.showModal();
+  void refreshCommunityPreview();
+}
+function communityPreviewLogin(){
+  document.getElementById('community-preview').close();
+  communityPreviewPending=true;
+  openAuth();
+}
+function communityPreviewAfterLogin(){
+  if(!communityPreviewPending||!communityPreviewEnabled)return;
+  communityPreviewPending=false;
+  // Avoid calling getUser from within the auth library's session callback.
+  setTimeout(openCommunityPreview,0);
+}
+if(communityPreviewEnabled){
+  supabaseClient.auth.onAuthStateChange((event)=>{
+    if(event==='SIGNED_OUT'){
+      communityPreviewTick++;
+      communityPreviewPending=false;
+      setCommunityPreviewState('guest');
+    }else if(event==='TOKEN_REFRESHED'){
+      setTimeout(refreshCommunityPreview,0);
+    }
+  });
+}
 function onAuthSuccess(user){
   currentUser=user;
   closeAuth();
+  communityPreviewAfterLogin();
   // 로그인 전 저장된 기록(tidelog_undefined) → 실제 user_id로 마이그레이션
   try{
     const badKey='tidelog_undefined';

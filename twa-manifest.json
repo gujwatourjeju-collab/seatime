@@ -17,7 +17,6 @@
   "shortcuts": [],
   "signing": {
     "keyStore": "keystore.jks",
-    "keyStorePassword": "badangttae2026",
     "alias": "badangttae",
     "fullName": "Badangttae Dev",
     "organization": "Badangttae",

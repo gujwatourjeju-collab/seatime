@@ -4664,7 +4664,7 @@ function windDir(deg){return WIND_DIRS[Math.round(deg/45)%8]||"북";}
 function wxEmoji(v,day=1){return v===0?(day?'☀️':'🌙'):v<=2?(day?'🌤':'☁️'):v===3?'☁️':v<=48?'🌫':v<=67?'🌧':v<=77||v===85||v===86?'❄️':v<=82?'🌧':'⛈';}
 function wxName(v){return v===0?'맑음':v<=2?'대체로 맑음':v===3?'흐림':v<=48?'안개':v<=57?'이슬비':v<=67?'비':v<=77||v===85||v===86?'눈':v<=82?'소나기':'뇌우';}
 function windLabel(v){return v<1.5?"잔잔":v<3.3?"약한":v<5.4?"산들":v<7.9?"건들":v<10.7?"흔들":"강풍";}
-let wxSeq=0, wxController, wxSnapshot;
+let wxSeq=0, wxController, wxSnapshot, wxStationSnapshot;
 const wxTTL=600000;
 function wxDate(offset=0){return new Date(Date.now()+32400000+offset*86400000).toISOString().slice(0,10);}
 function clearWx(label){
@@ -4676,14 +4676,15 @@ function clearWx(label){
   if(currentStation)applyTheme(getStation(currentStation)?.region,0,0);
   updateSkyObjects(0,0);
 }
-async function wxRequest(url,signal){
+async function wxRequest(url,signal,headers={}){
   for(let i=0;i<2&&!signal.aborted;i++){
     const ctrl=new AbortController(),cancel=()=>ctrl.abort();
     signal.addEventListener('abort',cancel);
     const timer=setTimeout(cancel,7000);
     try{
-      const res=await fetch(url,{cache:'no-store',signal:ctrl.signal});
+      const res=await fetch(url,{cache:'no-store',signal:ctrl.signal,headers,redirect:'error'});
       if(res.ok)return await res.json();
+      if(res.status<500)return null;
     }catch(e){if(signal.aborted)return null;}
     finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);}
   }
@@ -4695,19 +4696,49 @@ async function loadWeather(lat,lng,force=false){
   wxController?.abort();wxController=new AbortController();
   const signal=wxController.signal;
   if(wxSnapshot?.key!==key)clearWx('날씨 조회 중');
-  if(offset<0||offset>=7){clearWx(offset<0?'과거 날씨 조회 불가':'예보 기간 초과');return;}
+  if(offset<0||offset>=3){clearWx(offset<0?'과거 날씨 조회 불가':'예보 기간 초과');return;}
   try{
-    const url=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=is_day,wind_speed_10m,wind_direction_10m,weather_code,temperature_2m,relative_humidity_2m,apparent_temperature&hourly=is_day,weather_code,temperature_2m,wind_speed_10m,wind_direction_10m,precipitation,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&daily=weather_code,wind_speed_10m_max,wind_direction_10m_dominant,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max&wind_speed_unit=ms&timezone=Asia/Seoul`;
-    const marineUrl=`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lng}&current=sea_surface_temperature&hourly=wave_height&timezone=Asia/Seoul`;
+    // Scheduled public snapshot: selecting a built-in station cannot trigger upstream traffic.
     const reuse=!force&&wxSnapshot?.key===key&&Date.now()-wxSnapshot.at<wxTTL;
-    const data=reuse?wxSnapshot.data:await wxRequest(url,signal);
+    let data;
+    if(reuse)data=wxSnapshot.data;
+    else if(Object.hasOwn(STATIONS,station)){
+      const url=new URL(SUPABASE_URL+'/rest/v1/weather_station_cache_v1?select=payload&id=eq.1');
+      const fresh=!force&&wxStationSnapshot&&Date.now()-wxStationSnapshot.received<wxTTL;
+      const result=fresh?null:await wxRequest(url,signal,{apikey:SUPABASE_KEY});
+      const set=fresh?wxStationSnapshot.data:Array.isArray(result)?result[0]?.payload:null;
+      if(seq!==wxSeq||signal.aborted)return;
+      const generationAge=Date.now()-Date.parse(set?.generated);
+      if(set?.schema===1&&generationAge>=-60000&&generationAge<=70*60000){
+        wxStationSnapshot={received:Date.now(),data:set};
+        if(Object.hasOwn(set.stations||{},station))data=set.stations[station];
+      }
+    }else{
+      if(!currentUser?.id){clearWx('지정 포인트 날씨는 로그인 후 이용');return;}
+      const session=(await supabaseClient.auth.getSession()).data?.session;
+      if(seq!==wxSeq||signal.aborted)return;
+      if(!session?.access_token||session.user?.id!==currentUser.id){clearWx('지정 포인트 날씨는 로그인 후 이용');return;}
+      const ctrl=new AbortController(),cancel=()=>ctrl.abort();
+      signal.addEventListener('abort',cancel);
+      const timer=setTimeout(cancel,7000);
+      try{
+        const reply=await fetch(new URL(SUPABASE_URL+'/functions/v1/weather-v1/point'),{
+          method:'POST',cache:'no-store',redirect:'error',signal:ctrl.signal,
+          headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token,apikey:SUPABASE_KEY},
+          body:JSON.stringify({lat:Math.round(lat*100)/100,lon:Math.round(lng*100)/100})
+        });
+        if(seq!==wxSeq||signal.aborted)return;
+        if(reply.status===401||reply.status===403){clearWx('지정 포인트 날씨 이용 권한 확인');return;}
+        if(reply.ok)data=await reply.json();
+      }finally{clearTimeout(timer);signal.removeEventListener('abort',cancel);}
+    }
     if(seq!==wxSeq||station!==currentStation||offset!==selectedDateOffset)return;
     if(target!==wxDate(offset))return loadWeather(lat,lng,true);
     const c=data?.current,dailyDates=data?.daily?.time||[],di=dailyDates.indexOf(target);
     const age=Date.now()-Date.parse(c?.time+'+09:00');
-    if(di<0||(!offset&&c?.time?.slice(0,10)!==target)||!data.hourly?.time||!c||!(age>=-60000&&age<1800000)||
+    if(di<0||(!offset&&c?.time?.slice(0,10)!==target)||!data.hourly?.time||!c||data.provider!=='WeatherAPI.com'||!(age>=-60000&&age<=5400000)||
        ![c.temperature_2m,c.weather_code,c.wind_speed_10m,c.wind_direction_10m,
-         data.daily.temperature_2m_max[di],data.daily.temperature_2m_min[di]].every(Number.isFinite))
+         data.daily.temperature_2m_max[di],data.daily.temperature_2m_min[di],...(offset?[data.daily.weather_code[di],data.daily.wind_speed_10m_max[di],data.daily.wind_direction_10m_dominant[di]]:[])].every(Number.isFinite))
       throw Error('날씨 데이터 시각 또는 값 오류');
     const wx=$('wx-text'),wi=$('wx-icon');
     let wCode,wSpeed,wDir;
@@ -4715,13 +4746,14 @@ async function loadWeather(lat,lng,force=false){
     else{
       wCode=data.daily.weather_code[di];wSpeed=data.daily.wind_speed_10m_max[di];wDir=data.daily.wind_direction_10m_dominant[di];
     }
-    // 구름량 추출 (hourly 데이터에서 현재 시간)
-    let cloudData=null;
-    if(data.hourly&&data.hourly.cloud_cover){
-      const todayISO=target+'T'+c.time.slice(11,13)+':00';
-      const ci=data.hourly.time?data.hourly.time.indexOf(todayISO):-1;
-      if(ci>=0){cloudData={total:data.hourly.cloud_cover[ci]||0,low:data.hourly.cloud_cover_low?.[ci]||0,mid:data.hourly.cloud_cover_mid?.[ci]||0,high:data.hourly.cloud_cover_high?.[ci]||0};}
-    }
+    // Only total cloud is supplied; layer allocation below is for the visual effect only.
+    const hourIndex=data.hourly.time.indexOf(target+'T'+c.time.slice(11,13)+':00');
+    const total=offset?data.hourly.cloud_cover?.[hourIndex]:c.cloud_cover;
+    const wet=(wCode>=51&&wCode<=86)||wCode>=95;
+    const broad=wCode>=3&&wCode<=48;
+    const cloudData=Number.isFinite(total)?{
+      total,low:total*(wet?.70:broad?.50:.18),mid:total*(broad?.55:.23),high:total*(wet?.30:.55)
+    }:null;
     coastalCloudCover=selectedDateOffset===0&&Number.isFinite(cloudData?.total)?cloudData.total:null;
     currentWindDirection=Number.isFinite(wDir)?wDir:null;
     currentWeatherCode=wCode;if(currentStation)applyTheme(getStation(currentStation)?.region,wCode,wSpeed);updateSkyObjects(wCode,wSpeed,cloudData);checkWeatherAlert(wCode,wSpeed);
@@ -4731,12 +4763,13 @@ async function loadWeather(lat,lng,force=false){
       const di2=di;
       const d=data.daily;
       currentWeatherDetail={
-        icon:wxEmoji(wCode,offset?1:c.is_day),name:wxName(wCode),wCode,
+        icon:wxEmoji(wCode,offset?1:c.is_day),name:(offset?data.daily.korean_condition?.[di]:c.korean_condition)||wxName(wCode),wCode,
+        distance:Number.isFinite(data.forecast_distance_km)?data.forecast_distance_km:null,
         temp:selectedDateOffset===0?Math.round(data.current.temperature_2m):null,
-        feel:selectedDateOffset===0?Math.round(data.current.apparent_temperature):null,
-        humid:selectedDateOffset===0?Math.round(data.current.relative_humidity_2m):null,
+        feel:selectedDateOffset===0&&Number.isFinite(c.apparent_temperature)?Math.round(c.apparent_temperature):null,
+        humid:selectedDateOffset===0&&Number.isFinite(c.relative_humidity_2m)?Math.round(c.relative_humidity_2m):null,
         hi:Math.round(d.temperature_2m_max[di2]),lo:Math.round(d.temperature_2m_min[di2]),
-        rain:(d.precipitation_sum[di2]??0).toFixed(1),prob:d.precipitation_probability_max?.[di2]??'--',
+        rain:Number.isFinite(d.precipitation_sum[di2])?d.precipitation_sum[di2].toFixed(1):null,prob:d.precipitation_probability_max?.[di2]??'--',
         sunrise:d.sunrise?.[di2]?.slice(11,16)||'--',sunset:d.sunset?.[di2]?.slice(11,16)||'--',
         uv:d.uv_index_max?.[di2]??'--',
         wind:`${dir}풍 ${windLabel(wSpeed)} ${(wSpeed??0).toFixed(1)}m/s`,dir,wSpeed,wDeg:wDir
@@ -4757,14 +4790,8 @@ async function loadWeather(lat,lng,force=false){
     if(heroWxEl){heroWxEl.style.display='none';}}
     $('weather').classList.add('show');
     if($('wx-sheet').classList.contains('open'))openWeatherSheet();
-    if(reuse&&window.__app.marineData)return;
-    const detailed=station==='김녕'&&!offset;
-    const md=(detailed?await wxRequest(marineUrl.replace('hourly=wave_height','hourly=wave_height,swell_wave_height,swell_wave_period,swell_wave_direction'),signal):null)??await wxRequest(marineUrl,signal);
-    if(seq!==wxSeq||currentStation!==station||offset!==selectedDateOffset||!md?.hourly?.wave_height)return;
-    window.__app.marineData=md;
-    const i=md.hourly.time.indexOf(c.time.slice(0,13)+':00');
-    window.__app.currentWaveHeight=offset?null:md.hourly.wave_height[i]??null;
-    if($('wx-sheet').classList.contains('open'))openWeatherSheet();
+    // Free-plan preview: forecasts are not buoy readings and no unsupported marine values are rendered.
+    window.__app.marineData=null;window.__app.currentWaveHeight=null;
   }catch(e){
     if(seq!==wxSeq)return;
     console.error('날씨 오류:',e);clearWx('날씨 재시도');
@@ -4786,17 +4813,32 @@ function openWeatherSheet(){
   document.getElementById('wxs-icon').textContent=d.icon;
   document.getElementById('wxs-name').textContent=d.name;
   document.getElementById('wxs-temp').textContent=d.temp!=null?d.temp+'°':`${d.hi}° / ${d.lo}°`;
-  document.getElementById('wxs-sub').textContent=d.temp!=null?`체감 ${d.feel}° · 습도 ${d.humid}%`:'일간 예보';
+  document.getElementById('wxs-sub').textContent=d.temp!=null?[`${d.feel==null?'체감 —':'체감 '+d.feel+'°'}`,`${d.humid==null?'습도 —':'습도 '+d.humid+'%'}`].join(' · '):'일간 예보';
   document.getElementById('wxs-hi').textContent=d.hi+'°';
   document.getElementById('wxs-lo').textContent=d.lo+'°';
-  document.getElementById('wxs-rain').textContent=d.rain+'mm';
-  document.getElementById('wxs-prob').textContent=d.prob+'%';
+  document.getElementById('wxs-rain').textContent=d.rain==null?'—':d.rain+'mm';
+  document.getElementById('wxs-prob').textContent=Number.isFinite(d.prob)?d.prob+'%':'—';
   document.getElementById('wxs-sunrise').textContent='일출 '+d.sunrise;
   document.getElementById('wxs-sunset').textContent='일몰 '+d.sunset;
-  document.getElementById('wxs-uv').textContent=`UV ${d.uv} (${uvLabel(+d.uv)})`;
+  document.getElementById('wxs-uv').textContent=Number.isFinite(d.uv)?`UV ${d.uv} (${uvLabel(d.uv)})`:'UV —';
   document.getElementById('wxs-wind').textContent=d.wind;
+  if(!$('wx-source-safety-note')){
+    const note=document.createElement('p');
+    note.id='wx-source-safety-note';
+    note.style.cssText='color:#c8dce4;font-size:12px;line-height:1.55;margin:10px 0';
+    const link=document.createElement('a');
+    link.href='https://www.weatherapi.com/';
+    link.textContent='날씨 제공: WeatherAPI.com';
+    link.rel='noopener noreferrer';
+    link.style.color='inherit';
+    note.append(link,document.createElement('br'),document.createTextNode('날씨는 참고용이며 지점과 시각에 따라 실제와 다를 수 있습니다. 안전·항해 판단은 이 정보만으로 하지 말고 기상청 특보와 관계 기관 안내를 확인하세요.'));
+    $('wxs-wind').after(note);
+  }
+  let gridNote=$('wx-forecast-grid');
+  if(!gridNote){gridNote=document.createElement('p');gridNote.id='wx-forecast-grid';gridNote.style.cssText='color:#c8dce4;font-size:12px;margin:0 0 10px';$('wx-source-safety-note').before(gridNote);}
+  gridNote.textContent=d.distance==null?'주변 날씨 예보 · 현장 실측 아님':`요청 지점에서 약 ${d.distance.toFixed(1)}km 떨어진 예보 지점 · 현장 실측 아님`;
   // 히어로 풍향·풍속·파고·수온
-  const waveVal=window.__app.currentWaveHeight!=null?window.__app.currentWaveHeight.toFixed(2)+'m':'--';
+  const waveVal=window.__app.currentWaveHeight!=null?window.__app.currentWaveHeight.toFixed(2)+'m':'별도 관측 없음';
   const _wdRot=((d.wDeg||0)+180)%360;
   const heroSvg=`<svg style="width:12px;height:12px;vertical-align:-2px;color:rgba(255,255,255,.6);transform:rotate(${_wdRot}deg)" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.4L12 16l6.8 4.7.7-.4Z"/></svg>`;
   const md2=window.__app.marineData;

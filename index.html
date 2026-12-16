@@ -431,6 +431,8 @@ body:not([data-entry="main"]) #ocean :is(#ocean-water,#horizon,#sky-sun,#sky-moo
   max-height:85vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
 }
 .marine-observation{margin:9px auto 0;padding:8px 11px;border-top:1px solid #ffffff26;color:#d9edf6;line-height:1.4}.marine-observation-values{font-size:.78rem;font-weight:650}.marine-observation-source{font-size:.63rem;margin-top:3px;color:#b5d2df}.marine-observation-source a{color:inherit;text-decoration:underline}
+#wx-sheet.marine-only > :not(.wx-handle,.wx-hero){display:none}
+#wx-sheet.marine-only .wx-hero > :is(#wxs-icon,#wxs-temp,#wxs-sub,#wxs-hero-wind){display:none}
 #wx-sheet.open{transform:translateY(0)}
 .wx-handle{width:32px;height:3px;border-radius:2px;background:rgba(255,255,255,.1);margin:12px auto 16px}
 .wx-hero{text-align:center;margin-bottom:16px}
@@ -4691,7 +4693,8 @@ function clearWx(label){
   currentWeatherDetail=null;wxSnapshot=null;
   window.__app.marineData=null;window.__app.currentWaveHeight=null;
   $('hdr-wx').textContent=label;$('wx-text').textContent=label;$('wx-icon').style.display='none';
-  closeWeatherSheet();checkWeatherAlert(0,0);
+  if($('wx-sheet')?.classList.contains('open'))openWeatherSheet({retry:false});
+  checkWeatherAlert(0,0);
   coastalCloudCover=null;currentWindDirection=null;currentWeatherCode=0;
   if(currentStation)applyTheme(getStation(currentStation)?.region,0,0);
   updateSkyObjects(0,0);
@@ -4827,8 +4830,21 @@ document.addEventListener('visibilitychange',resumeWx);
 window.addEventListener('pageshow',e=>{if(e.persisted)resumeWx();});
 
 /* 날씨 상세 팝업 */
-function openWeatherSheet(){
-  const d=currentWeatherDetail;if(!d){if(currentStation&&$('hdr-wx').textContent==='날씨 재시도'){const s=getStation(currentStation);loadWeather(s.lat,s.lng,true);}return;}
+function openWeatherSheet({retry=true}={}){
+  const d=currentWeatherDetail,sheet=$('wx-sheet');
+  if(!d){
+    if(!currentStation)return;
+    sheet.classList.add('marine-only','open');
+    $('wxs-name').textContent='해양 관측';
+    $('wx-overlay').classList.add('open');
+    showMarineObservation();
+    if(retry&&$('hdr-wx').textContent==='날씨 재시도'){
+      const point=getStation(currentStation);
+      if(point)void loadWeather(point.lat,point.lng,true);
+    }
+    return;
+  }
+  sheet.classList.remove('marine-only');
   const uvLabel=v=>v>=11?'극도로 높음':v>=8?'매우 높음':v>=6?'높음':v>=3?'보통':'낮음';
   document.getElementById('wxs-icon').textContent=d.icon;
   document.getElementById('wxs-name').textContent=d.name;

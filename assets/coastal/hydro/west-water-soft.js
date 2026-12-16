@@ -10,12 +10,13 @@ function readImage(img,width){
  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(img,0,0,c.width,c.height);
  return {width:c.width,height:c.height,rgba:g.getImageData(0,0,c.width,c.height).data};
 }
-const shallowRGB=[119,133,122],shelfRGB=[74,101,106],oceanRGB=[36,62,78],waterMidRGB=[102,112,117],fogRGB=[31,37,38],shineRGB=[36,44,45],bedTint=[.79,.83,.82],cloudRGB=[24,34,42],foamRGB=[230,238,232];
+const shallowRGB=[120,146,144],shelfRGB=[82,120,132],oceanRGB=[50,87,109],waterMidRGB=[102,112,117],fogRGB=[31,37,38],shineRGB=[36,44,45],bedTint=[.79,.83,.82],cloudRGB=[24,34,42],foamRGB=[230,238,232];
 const sample=(buf,x,y)=>((clamp(y,0,.999999)*buf.height|0)*buf.width+(clamp(x,0,.999999)*buf.width|0))*4;
 window.createWestWaterSoft=(target,[land,water],cfg={})=>{
  const hzn=cfg.horizon??.230, shoreBase=cfg.shore??.266, tideReach=cfg.reach??.64;
  const palette=cfg.palette??[shallowRGB,shelfRGB,oceanRGB];
  const bankProfile=cfg.profile, south=!!bankProfile, basalt=!!cfg.photoBasalt, movingBasalt=!!cfg.movingBasalt;
+ const shineTone=south?shineRGB:[16,22,26];
  const bed=readImage(land,920),sea=readImage(water,610);
  const layer=document.createElement('canvas'),cx=layer.getContext('2d',{alpha:true}),angles=[0,0];
  const ground=document.createElement('canvas');
@@ -78,9 +79,11 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
      window.coastalWaveAt(x,q,t,angles,drive,drift);
      const wave=angles[0],chop=angles[1];
      const sa=Math.sin(wave),sb=Math.sin(chop), cb=Math.cos(chop);
-     const ripple=sa*(.43+.57*mid)+sb*(.44+.30*deep);
-     const sx=clamp(.085+.83*x+.011*sb+.010*Math.sin(x*19+q*15-t*1.8))*(sea.width-1.002);
-     const sy=clamp(.115+q*.31+.011*sa*(.28+.72*mid)+.007*sb)*(sea.height-1.002);
+     const longPhase=south?0:.68*wave-6*x,longWave=south?0:Math.sin(longPhase);
+     const ripple=south?sa*(.43+.57*mid)+sb*(.44+.30*deep):longWave*(.58+.34*mid)+sb*(.14+.11*deep);
+     const shift=Math.sin(x*19+q*15-t*1.8);
+     const sx=clamp(south?.085+.83*x+.011*sb+.010*shift:.18+.64*x+.005*sb+.004*shift)*(sea.width-1.002);
+     const sy=clamp(.115+q*.31+(south?.011*sa*(.28+.72*mid)+.007*sb:.010*longWave*(.28+.72*mid)+.003*sb))*(sea.height-1.002);
      const ux=sx|0,uy=sy|0,fx=sx-ux,fy=sy-uy;
      const sk=(uy*sea.width+ux)*4, below=sk+sea.width*4, tex=sea.rgba;
      const r0=(tex[sk]*(1-fx)+tex[sk+4]*fx)*(1-fy)+(tex[below]*(1-fx)+tex[below+4]*fx)*fy;
@@ -90,7 +93,7 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
      const far=south?1-smooth(.020,.13,y-hzn):0;
      const optic=.18+.80*(1-Math.exp(-(south?14.5:9.6)*depth)), bright=.6+.4*sine(x*8+.5);
      const lit=r0*.299+r1*.587+r2*.114;
-     const crest=Math.pow(sine(wave+.37*Math.sin(21*x)),15);
+     const crest=south?Math.pow(sine(wave+.37*Math.sin(21*x)),15):Math.pow(sine(longPhase+.24*Math.sin(8*x)),7);
      const shine=crest*mid*(.28+.62*smooth(89,150,lit))*(1-Math.max(0,occlusion-.10)*.59);
      let bubbles=0;
      if(foam&&depth<.13){
@@ -110,12 +113,13 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
        bubbles=gate*Math.min(.76,valid*(ribbon*.94*lace+veil)*life*(.42+.58*irregular)+remnant);
      }
      const originalSea=movingBasalt?1-smooth(col[i][4]-.018,col[i][4]+.035,y):0;
-     const strength=.34+.51*mid, rwave=ripple*(1.8+3.20*mid)*(1+drive*.72);
+     const strength=south?.34+.51*mid:.26+.28*mid;
+     const rwave=ripple*(south?1.8+3.2*mid:3.3+8.2*mid)*(1+drive*.72);
      const groundMix=cfg.overlayOnly?0:1-smooth(.008,.116,depth);
      for(let c=0;c<3;c++){
       const shallow=palette[0][c],shelf=palette[1][c],ocean=palette[2][c];
       const basis=(shallow+(shelf-shallow)*mid)*(1-deep)+ocean*deep;
-      const reflection=basis+((c===0?r0:c===1?r1:r2)-waterMidRGB[c])*strength+rwave+fogRGB[c]*fog*bright+shineRGB[c]*shine;
+      const reflection=basis+((c===0?r0:c===1?r1:r2)-waterMidRGB[c])*strength+rwave+fogRGB[c]*fog*bright+shineTone[c]*shine;
       const mix=(1-optic)*(south?1-Math.min(.96,deep):1);
       const moved=bed.rgba[bk+c]*bedTint[c]*mix+reflection*(1-mix);
       // Preserve the baked turquoise, submerged stone, and right-side sun

@@ -57,21 +57,22 @@ void main(){
  // change their normals instead of carrying the entire surface as a scrolling image.
  vec2 angles=coastalWaveAt(p.x+windDrift*windDrive*.038*q,q,t*(1.+windDrive*.64));
  float wavePhase=angles.x,chopPhase=angles.y;
- float ripple=sin(wavePhase)*(.43+.57*middle)+sin(chopPhase)*(.44+.30*deep);
- vec2 shift=vec2(.011*sin(chopPhase)+.010*sin(p.x*19.+q*15.-t*1.8),
-                 .011*sin(wavePhase)*(.28+.72*middle)+.007*sin(chopPhase));
- vec2 surfUV=vec2(.085+.83*p.x, .115+q*.31)+shift;
+ float longPhase=wavePhase*.68-p.x*6.;
+ float ripple=sin(longPhase)*(.58+.34*middle)+sin(chopPhase)*(.14+.11*deep);
+ vec2 shift=vec2(.005*sin(chopPhase)+.004*sin(p.x*19.+q*15.-t*1.8),
+                 .010*sin(longPhase)*(.28+.72*middle)+.003*sin(chopPhase));
+ vec2 surfUV=vec2(.18+.64*p.x, .115+q*.31)+shift;
  vec3 photo=texture2D(seaTex,surfUV).rgb;
  float lum=dot(photo,vec3(.299,.587,.114));
  vec2 refract=vec2(cos(chopPhase),sin(wavePhase))*vec2(.0015,.0027)*soft(.001,.026,depth);
  vec3 bed=texture2D(bedTex,p+refract).rgb*vec3(.79,.83,.82);
- vec3 shallow=vec3(.465,.520,.481), shelf=vec3(.290,.397,.414), offshore=vec3(.141,.244,.306);
+ vec3 shallow=vec3(.469,.574,.566), shelf=vec3(.322,.472,.516), offshore=vec3(.196,.343,.426);
  vec3 volume=mix(mix(shallow,shelf,middle),offshore,deep);
- vec3 reflected=volume+(photo-vec3(.40,.44,.46))*(.39+.62*middle)+ripple*(.009+.017*middle)*(1.+windDrive*.72)+rainfall*(.002*sin(wavePhase)+.0025*sin(chopPhase));
+ vec3 reflected=volume+(photo-vec3(.40,.44,.46))*(.26+.28*middle)+ripple*(.013+.034*middle)*(1.+windDrive*.72)+rainfall*(.002*sin(wavePhase)+.0025*sin(chopPhase));
  reflected+=vec3(.12,.145,.147)*exp(-25.*y)*(.6+.4*pulse(p.x*8.+.5));
  vec3 body=mix(bed,reflected,.18+.80*optic);
- float traveling=pow(pulse(wavePhase+.37*sin(21.*p.x)),15.);
- body+=vec3(.14,.171,.178)*traveling*middle*(.28+.62*soft(.35,.59,lum))*(1.-max(0.,cover-.10)*.59);
+ float traveling=pow(pulse(longPhase+.24*sin(8.*p.x)),7.);
+ body+=vec3(.062,.088,.103)*traveling*middle*(.28+.62*soft(.35,.59,lum))*(1.-max(0.,cover-.10)*.59);
  // Breaking lip plus disjoint sheets of lace. The distance-from-shore mask
  // confines the entire effect to water, including the fringe and anti-aliasing.
  vec3 adv=coastalFoamAdvance(t*(1.+windDrive*.39),p.x,tide);

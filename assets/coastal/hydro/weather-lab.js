@@ -57,12 +57,15 @@ window.paintCoastWeather=(c,w,h,t,light,wx,edge,kind,wet)=>{
   // scene already generates its own contact rings underneath masonry.
   if(!native&&wet&&wet[1]-wet[0]>.018){
    const [a,b]=wet.map(y=>clamp(y,0,1)*h);
-   for(let i=0;i<54;i++){
+   // Keep the rain readable without covering the West Sea in white rings.
+   const west=kind==='west';
+   for(let i=0;i<(west?12:54);i++){
     const phase=mod(t*1.54+hash(i+505),1);
     const x=hash(i+740)*w,y=a+(b-a)*hash(i+919);
     const size=(1+phase*6.2)*(.56+.44*hash(i+64));
     c.beginPath();c.ellipse(x,y,size,.28*size,0,0,Math.PI*2);
-    c.strokeStyle='rgba(214,237,240,'+(wx.rain*.37*(1-phase)**1.18)+')';c.lineWidth=.62;c.stroke();
+    const opacity=wx.rain*(west?.16:.37)*(1-phase)**1.18;
+    c.strokeStyle='rgba(214,237,240,'+opacity+')';c.lineWidth=west?.50:.62;c.stroke();
    }
   }
   const n=clamp(Math.round(w*h/3500),34,150);

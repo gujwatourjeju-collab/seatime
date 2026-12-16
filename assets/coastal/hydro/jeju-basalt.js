@@ -75,22 +75,25 @@ function cleanBed(photo){
  c.naturalWidth=w;c.naturalHeight=h;
  return c;
 }
-// Renderers and wildlife masks must agree about the moving waterline.
+// Conservative sea-connected effect bounds. A newly connected shallow pool
+// can appear behind a rock, but rain/wildlife should not jump from the front
+// edge into that pool. Bound effects on each column by its fixed reef relief.
+const rockGuard=Float64Array.from({length:65},(_,i)=>{
+ const x=i/64,first=Math.max(.52,trace(x));
+ let high=0;
+ for(let y=first;y<=.85;y+=.006)high=Math.max(high,relief(x,y));
+ return high+.012;
+});
 window.jejuBasaltCoastLine=(w,h,cm)=>{
- const H=w/366*792,Y=y=>(h-H)*.5+y*H;
- const tide=clamp(cm/250),advance=reach*tide**1.08;
- const contour=u=>{
-  const x=clamp(u),top=trace(x),edge=Math.min(.837,top+advance);
-  // Trace the sea-connected part; a pool behind a rock crest is not a path
-  // for nearshore wildlife or a source of another rectangular wave strip.
-  for(let y=Math.max(horizon,edge-.065);y<=Math.min(.837,edge+.065);y+=.0025)
-   if(y+relief(x,y)>=edge)return y;
-  return Math.min(.837,edge+.065);
+ const H=w/366*792,Y=y=>(h-H)*.5+y*H,advance=reach*clamp(cm/250)**1.08;
+ const safe=x=>{
+  const u=clamp(x)*64,i=Math.min(63,Math.floor(u)),f=u-i;
+  const g=rockGuard[i]+(rockGuard[i+1]-rockGuard[i])*f;
+  return Math.max(horizon,Math.min(.837,trace(x)+advance)-g);
  };
- let min=.837,max=.0;
- for(let i=0;i<=16;i++){const y=contour(i/16);min=Math.min(min,y);max=Math.max(max,y);}
- return {top:Y(horizon),bottom:Y(Math.max(horizon,min-.012)),
-  dry:Y(Math.min(.88,max+.038)),bottomAt:x=>Y(Math.max(horizon,contour(x/w)-.012))};
+ let min=.837,max=0;
+ for(let i=0;i<=24;i++){const x=i/24;min=Math.min(min,safe(x));max=Math.max(max,Math.min(.837,trace(x)+advance));}
+ return {top:Y(horizon),bottom:Y(min),dry:Y(Math.min(.88,max+.026)),bottomAt:x=>Y(safe(x/w))};
 };
 window.createJejuBasalt=(ctx,onReady)=>{
  for(const im of [ripple,bed])if(!im.complete)im.addEventListener('load',onReady,{once:true});

@@ -1,8 +1,10 @@
-const CACHE = 'badangttae-v110';
+const CACHE = 'badangttae-v111';
 const SHELL = '/seatime/index.html';
 const SHELL_MARKER = 'data-app-shell="coastal-modern"';
 const API_CACHE = 'badangttae-api-v2';
 const ASSETS = [
+  '/seatime/assets/marine/marine.js?v=1',
+  '/seatime/assets/marine/buoys.json',
   '/seatime/assets/brand/loader-dcb19861.png',
   '/seatime/assets/coastal/hydro/east-sand.js?v=tidecont1',
   '/seatime/assets/coastal/hydro/east/sandy-shore.webp',

@@ -430,6 +430,7 @@ body:not([data-entry="main"]) #ocean :is(#ocean-water,#horizon,#sky-sun,#sky-moo
   padding:0 20px env(safe-area-inset-bottom);
   max-height:85vh;overflow-y:auto;-webkit-overflow-scrolling:touch;
 }
+.marine-observation{margin:9px auto 0;padding:8px 11px;border-top:1px solid #ffffff26;color:#d9edf6;line-height:1.4}.marine-observation-values{font-size:.78rem;font-weight:650}.marine-observation-source{font-size:.63rem;margin-top:3px;color:#b5d2df}.marine-observation-source a{color:inherit;text-decoration:underline}
 #wx-sheet.open{transform:translateY(0)}
 .wx-handle{width:32px;height:3px;border-radius:2px;background:rgba(255,255,255,.1);margin:12px auto 16px}
 .wx-hero{text-align:center;margin-bottom:16px}
@@ -2437,6 +2438,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
     <div class="wx-hero-temp" id="wxs-temp"></div>
     <div class="wx-hero-sub" id="wxs-sub"></div>
     <div class="wx-hero-wind" id="wxs-hero-wind"></div>
+    <div id="wxs-marine" class="marine-observation" aria-live="polite"></div>
   </div>
   <div class="wx-grid">
     <div class="wx-card"><div class="wx-card-label">최고</div><div class="wx-card-val" id="wxs-hi"></div></div>
@@ -2552,6 +2554,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="assets/marine/marine.js?v=1"></script>
 <script>
 /* ═══ 전역 변수 네임스페이싱 ═══ */
 window.__app={
@@ -4854,18 +4857,31 @@ function openWeatherSheet(){
   let gridNote=$('wx-forecast-grid');
   if(!gridNote){gridNote=document.createElement('p');gridNote.id='wx-forecast-grid';gridNote.style.cssText='color:#c8dce4;font-size:12px;margin:0 0 10px';$('wx-source-safety-note').before(gridNote);}
   gridNote.textContent=d.distance==null?'주변 날씨 예보 · 현장 실측 아님':`요청 지점에서 약 ${d.distance.toFixed(1)}km 떨어진 예보 지점 · 현장 실측 아님`;
-  // 히어로 풍향·풍속·파고·수온
-  const waveVal=window.__app.currentWaveHeight!=null?window.__app.currentWaveHeight.toFixed(2)+'m':'별도 관측 없음';
+  // 일반 날씨와 별도로 기상청 파고부이 관측을 표시합니다.
   const _wdRot=((d.wDeg||0)+180)%360;
   const heroSvg=`<svg style="width:12px;height:12px;vertical-align:-2px;color:rgba(255,255,255,.6);transform:rotate(${_wdRot}deg)" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.4L12 16l6.8 4.7.7-.4Z"/></svg>`;
-  const md2=window.__app.marineData;
-  const seaTempStr=!selectedDateOffset&&md2&&md2.current&&md2.current.sea_surface_temperature!=null?` · 💧${Math.round(md2.current.sea_surface_temperature)}°`:'';
-  document.getElementById('wxs-hero-wind').innerHTML=`<span class="wxhw-dir">${heroSvg} ${d.dir}</span> ${(d.wSpeed??0).toFixed(1)}m/s <span class="wxhw-wave">파고 ${waveVal}${seaTempStr}</span>`;
+  document.getElementById('wxs-hero-wind').innerHTML=`<span class="wxhw-dir">${heroSvg} ${d.dir}</span> ${(d.wSpeed??0).toFixed(1)}m/s`;
+  showMarineObservation();
   // 3시간 단위 예보
   renderHourlyForecast();
   document.getElementById('wx-overlay').classList.add('open');
   document.getElementById('wx-sheet').classList.add('open');
 }
+
+async function readMarineSnapshot(){
+  const endpoint=SUPABASE_URL+'/rest/v1/marine_station_cache_v1?select=payload&id=eq.1';
+  const res=await fetch(endpoint,{headers:{apikey:SUPABASE_KEY},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(4000)});
+  if(!res.ok)return null;
+  const rows=await res.json();
+  return Array.isArray(rows)?rows[0]?.payload:null;
+}
+function showMarineObservation(){
+  const point=Object.hasOwn(STATIONS,currentStation)?{...STATIONS[currentStation],name:currentStation}:null;
+  window.BadangMarine?.render($('wxs-marine'),point,selectedDateOffset,readMarineSnapshot);
+}
+setInterval(()=>{
+  if(!document.hidden&&$('wx-sheet')?.classList.contains('open'))showMarineObservation();
+},60000);
 
 function renderHourlyForecast(){
   const el=document.getElementById('wxs-hourly');
@@ -4874,7 +4890,6 @@ function renderHourlyForecast(){
   const data=wxSnapshot?.data;
   if(!data||!data.hourly){el.innerHTML='<div style="font-size:.5rem;color:rgba(255,255,255,.2)">시간별 데이터 없음</div>';return;}
   const h=data.hourly;
-  const marine=window.__app.marineData;
   const tStr=wxDate(selectedDateOffset);
   const slots=Array.from({length:8},(_,i)=>({time:tStr+'T'+String(i*3).padStart(2,'0')+':00'}));
   const c=data.current;
@@ -4895,21 +4910,13 @@ function renderHourlyForecast(){
     const dir=windDir(wd);
     const precip=isNow?null:h.precipitation?.[idx];
     const precipStr=precip>0?`${precip.toFixed(1)}mm`:'';
-    // 파고
-    let waveStr=isNow&&window.__app.currentWaveHeight!=null?window.__app.currentWaveHeight.toFixed(2)+'m':'--';
-    if(!isNow&&marine&&marine.hourly&&marine.hourly.wave_height){
-      const mIdx=marine.hourly.time?.indexOf(timeKey);
-      if(mIdx>=0&&marine.hourly.wave_height[mIdx]!=null){
-        waveStr=marine.hourly.wave_height[mIdx].toFixed(2)+'m';
-      }
-    }
     const timeLabel=isNow?`<span class="now-tag">현재</span>${timeKey.slice(11,16)}`:timeKey.slice(11,13)+'시';
     rows+=`<div class="wx-hour-row${isNow?' is-now':''}">
       <div class="wx-hr-time">${timeLabel}</div>
       <div class="wx-hr-icon">${wxEmoji(wCode,val('is_day'))}</div>
       <div class="wx-hr-name">${wxName(wCode)}${precipStr?' '+precipStr:''}</div>
       <div class="wx-hr-temp">${temp}°</div>
-      <div class="wx-hr-windwave"><span class="wx-hr-ww-dir"><svg style="width:10px;height:10px;vertical-align:-1px;color:rgba(255,255,255,.5);transform:rotate(${(wd+180)%360}deg)" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.4L12 16l6.8 4.7.7-.4Z"/></svg> ${dir}</span><br>${ws}m/s<br><span class="wx-hr-ww-wave">${waveStr}</span></div>
+      <div class="wx-hr-windwave"><span class="wx-hr-ww-dir"><svg style="width:10px;height:10px;vertical-align:-1px;color:rgba(255,255,255,.5);transform:rotate(${(wd+180)%360}deg)" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L4.5 20.3l.7.4L12 16l6.8 4.7.7-.4Z"/></svg> ${dir}</span><br>${ws}m/s</div>
     </div>`;
   }
   el.innerHTML=rows;

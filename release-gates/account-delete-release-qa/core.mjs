@@ -1,3 +1,4 @@
+import {appleRevocation} from './apple-revocation.mjs';
 const PROJECT='https://zvpyqqrtljiuoswchlfu.supabase.co';
 const BUCKET='account-delete-qa';
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -14,6 +15,7 @@ function sessionId(access){
 }
 export function accountDelete(config,fetcher=fetch){
  const {url,enabled,fixtureUid,apiKey,serviceKey}=config;
+ const apple=appleRevocation(config.apple,fetcher);
  return async req=>{
   if(url!==PROJECT||enabled!=='isolated-fixture-v1'||typeof fixtureUid!=='string'||!uuid.test(fixtureUid)||!apiKey||!serviceKey)return unavailable();
   if(req.method!=='POST')return response('METHOD',405);
@@ -27,10 +29,13 @@ export function accountDelete(config,fetcher=fetch){
   const service=(path,method,body)=>call(path,serviceKey,serviceKey,method,body);
   try{
    const body=req.body?.getReader();if(!body)return response('CONFIRMATION_REQUIRED',400);
-   const buffer=new Uint8Array(100);let len=0;
+   const buffer=new Uint8Array(768);let len=0;
    for(;;){const {done,value}=await body.read();if(done)break;if(len+value.length>buffer.length){await body.cancel();return response('FORMAT',413);}buffer.set(value,len);len+=value.length;}
    let input;try{input=JSON.parse(new TextDecoder().decode(buffer.subarray(0,len)));}catch{return response('CONFIRMATION_REQUIRED',400);}
-   if(input?.confirm!=='DELETE_ACCOUNT'||Object.keys(input).length!==1)return response('CONFIRMATION_REQUIRED',400);
+   const wantsChallenge=input?.action==='APPLE_CHALLENGE'&&Object.keys(input).length===1;
+   const appleDelete=input?.confirm==='DELETE_ACCOUNT'&&typeof input.apple_challenge==='string'&&typeof input.apple_code==='string'&&Object.keys(input).length===3;
+   const plainDelete=input?.confirm==='DELETE_ACCOUNT'&&Object.keys(input).length===1;
+   if(!wantsChallenge&&!appleDelete&&!plainDelete)return response('CONFIRMATION_REQUIRED',400);
    // GoTrue validates the JWT before a decoded session ID is used; a separate RPC checks its live owner and age.
    const verified=await call('/auth/v1/user',apiKey,access);
    if(verified.status===401||verified.status===403)return response('AUTH_REQUIRED',401);
@@ -39,8 +44,10 @@ export function accountDelete(config,fetcher=fetch){
    if(uid!==fixtureUid||user.app_metadata?.account_delete_qa!==true)return response('FIXTURE_ONLY',403);
    const identities=user.identities?.map?.(x=>x?.provider),providers=user.app_metadata?.providers;
    if(!Array.isArray(identities)||!identities.length||!Array.isArray(providers)||!providers.length)return unavailable();
-   if([...identities,...providers,user.app_metadata?.provider].includes('apple'))return response('APPLE_REVOCATION_REQUIRED',409);
-   if([...identities,...providers].some(x=>x!=='email'))return response('FIXTURE_ONLY',403);
+   const appleLinked=[...identities,...providers,user.app_metadata?.provider].includes('apple');
+   if([...identities,...providers].some(x=>x!=='email'&&x!=='apple'))return response('FIXTURE_ONLY',403);
+   if(appleLinked&&(!apple||(!appleDelete&&!wantsChallenge)))return response('APPLE_REVOCATION_REQUIRED',409);
+   if(!appleLinked&&!plainDelete)return response('CONFIRMATION_REQUIRED',400);
    const manifest=async ()=>{
     const r=await service('/rest/v1/rpc/account_delete_release_qa_manifest','POST',{target:uid,session_id:sid});
     if(!r.ok)throw Error('manifest unavailable');return r.json();
@@ -54,6 +61,12 @@ export function accountDelete(config,fetcher=fetch){
     if(row?.bucket_id!==BUCKET||row.owner_id!==uid||(row.owner!==null&&row.owner!==uid)||typeof row.name!=='string'||!nameRx.test(row.name)||seen.has(row.name))return response('STORAGE_OWNERSHIP_UNRESOLVED',409);
     seen.add(row.name);
    }
+   // Resolve Apple ownership and token revocation after all read-only checks but before any mutation.
+   if(wantsChallenge){
+    const issued=await apple.issue(user,sid);
+    return issued?response('APPLE_CHALLENGE',200,issued):response('APPLE_REVOCATION_REQUIRED',409);
+   }
+   if(appleLinked&&!await apple.revoke({user,sid,challenge:input.apple_challenge,code:input.apple_code}))return response('APPLE_REVOCATION_FAILED',409);
    if(seen.size){
     const rm=await service('/storage/v1/object/'+BUCKET,'DELETE',{prefixes:[...seen]});if(!rm.ok)return unavailable();
     const remaining=await manifest();if(!Array.isArray(remaining)||remaining.length)return unavailable();

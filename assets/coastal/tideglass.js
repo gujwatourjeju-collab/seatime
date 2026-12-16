@@ -106,7 +106,7 @@ wall(32,u=>{
 },760,2);
 blocks.sort((a,b)=>a.y-b.y);
 const masonry=document.createElement('canvas');masonry.width=851;masonry.height=1848;
-const g=masonry.getContext('2d');let pattern,topPattern,previous=-1,previousActual=-1,previousOpening=false;
+const g=masonry.getContext('2d');let masonryRev=0,pattern,topPattern,previous=-1,previousActual=-1,previousOpening=false;
 function poly(points,color,texture,alpha){
  g.beginPath();for(const p of points)g.lineTo(...p);g.closePath();g.fillStyle=color;g.fill();g.globalAlpha=alpha;g.fillStyle=texture;g.fill();g.globalAlpha=1;
 }
@@ -207,7 +207,7 @@ function pathRelief(actual,opening){
 function smoothstepPath(t){t=clamp(t);return t*t*(3-2*t);}
 function stones(cm,actual,opening){
  if(previous===cm&&previousActual===actual&&previousOpening===opening)return;
- previous=cm;previousActual=actual;previousOpening=opening;
+ previous=cm;previousActual=actual;previousOpening=opening;masonryRev++;
  const relief=pathRelief(actual,opening);
  g.clearRect(0,900,851,340);
  const pathPlane=accessPathVisualPlane(cm),dividerPlane=dividerContactPlane(actual);
@@ -314,7 +314,9 @@ function life(L){
  c.fillStyle='rgba(255,241,209,'+v*.34*L.power+')';c.fillRect(x+sin(t+i)*4,y,1+v*5,v*2)}
 }
 function layer(w,h){const s=document.createElement('canvas');s.width=w;s.height=h;return s.getContext('2d')}
-let bank,skyPhoto,prevCm,heading='북동풍',dir=-.7;
+const litBank=document.createElement('canvas'),litWalls=document.createElement('canvas');
+ let bankTintKey='',wallTintKey='',bankSource=null,wallSource=null;
+ let bank,skyPhoto,prevCm,heading='북동풍',dir=-.7;
 function initCoast(photo,lava,relief){
  skyPhoto=photo;
  const h=layer(851,490);
@@ -354,14 +356,18 @@ function initCoast(photo,lava,relief){
  }
  bank=(cm,L)=>{
  if(cm>=130)return;
- if(cm!==prevCm){
+ const sameTide=cm===prevCm;
+ if(!sameTide){
  for(let i=3;i<rgb.length;i+=4){
  const z=heights[i-3]*.5+20-cm;
  rgb[i]=(255-crowns[i])*clamp((z+9)/10);
  }
  h.putImageData(pixels,0,0);prevCm=cm
  }
- c.drawImage(h.canvas,0,1020);
+ const key=L.terrain?.join(',')??'';
+ if(!key){bankSource=h.canvas;bankTintKey='';}
+ else if(!sameTide||key!==bankTintKey){bankSource=window.tintCoastTerrain(litBank,h.canvas,0,0,851,490,L.terrain,true);bankTintKey=key;}
+ c.drawImage(bankSource||h.canvas,0,1020);
  c.save();c.fillStyle='#cef9ff';
  for(const [x,y,j,i] of glints){
  const a=sin(t*(1.4+rand(i)*1.5)+i);
@@ -460,7 +466,14 @@ function shade(L,cm){
  c.save();
  c.shadowColor='rgba(0,17,23,'+L.power*.63+')';
  c.shadowOffsetX=(425-L.x)*.075;c.shadowOffsetY=4+L.gold*9;c.shadowBlur=6;
- c.drawImage(masonry,0,920,851,350,0,920,851,350);c.restore();
+ const key=L.terrain?.join(',')??'';
+ if(!key){c.drawImage(masonry,0,920,851,350,0,920,851,350);wallTintKey='';}
+ else {
+  const terrainKey=key+':'+masonryRev;
+  if(terrainKey!==wallTintKey){wallSource=window.tintCoastTerrain(litWalls,masonry,0,920,851,350,L.terrain,true);wallTintKey=terrainKey;}
+  c.drawImage(wallSource,0,920);
+ }
+ c.restore();
 }
 // Canvas fallback: attenuate baked direct sunlight on the photographic sea
 // separately from the neutral sky grade; dry rocks and masonry are not touched.
@@ -475,6 +488,25 @@ function indirectSeaPhoto(){
   d[k]+=(41-d[k])*weight;d[k+1]+=(92-d[k+1])*weight;d[k+2]+=(112-d[k+2])*weight;
  }
  g.putImageData(p,0,begin);diffuseSea=g.canvas;return diffuseSea;
+}
+// The bottom of the original plate contains a fixed stone wall and timber,
+ // outside the dynamic masonry cutout. Feather only its first few rows so the
+ // lighting follows the real foreground without drawing a line in the surf.
+const litForecourt=document.createElement('canvas');
+const forecourtY=1494;
+let forecourtTint='';
+function shadeForecourt(rgb){
+ if(!rgb||rgb.every(x=>x===1))return;
+ const key=rgb.join(',');
+ if(key!==forecourtTint){
+  forecourtTint=key;
+  const h=sceneHeight-forecourtY;
+  window.tintCoastTerrain(litForecourt,skyPhoto,0,forecourtY,851,h,rgb);
+  const ctx=litForecourt.getContext('2d'),fade=ctx.createLinearGradient(0,0,0,43);
+  fade.addColorStop(0,'transparent');fade.addColorStop(1,'white');
+  ctx.save();ctx.globalCompositeOperation='destination-in';ctx.fillStyle=fade;ctx.fillRect(0,0,851,h);ctx.restore();
+ }
+ c.drawImage(litForecourt,0,forecourtY);
 }
 let ready=false,failed=false;
 function image(name){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=new URL('gim/'+name,baseURL).href})}
@@ -502,10 +534,14 @@ window.paintGimnyeong=function(ctx,o){
  weather=w>=95?'뇌우':w>=85||w>=71&&w<80?'눈':w>=51?'비':w>=45?'안개':w===3?'흐림':w?'구름 조금':'맑음';
  rainy=w>=51&&weather!=='눈';
  const L=lightFrame(o);
+ if(!o.opening&&window.coastTerrainLight)L.terrain=window.coastTerrainLight('day',
+  {cover:L.cover,rain:rainy?.70:0,key:weather==='안개'?'fog':''},
+  {night:.67*L.night,gold:L.gold});
  const A=o.marine||{},i=o.i,read=(key,def)=>Number.isFinite(A[key]?.[i])?A[key][i]:def;
  const waves=min(5,read('wave_height',wind*.09)),swell=min(4,read('swell_wave_height',waves*.45));
  clock+=o.dt*(.57+wind*.055+.13*waves);
  c.drawImage(skyPhoto,0,0);
+ shadeForecourt(L.terrain);
  if(water){
  water(clock,min(1,wind/18),level,horizonY()/sceneHeight,(o.direction??45)*PI/180,waves,swell,max(2,read('swell_wave_period',8)),read('swell_wave_direction',o.direction??45)*PI/180,t,L.x/851,L.power,L.gold,L.night,rainy?1:0,L.gray,o.previewSharedWater?1:0);
  c.drawImage(sea,0,seaTop)

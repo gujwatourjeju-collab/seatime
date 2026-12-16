@@ -17,7 +17,8 @@ const pools=[
 window.createWestFlat=(ctx,onReady)=>{
  for(const img of [land,water])img.addEventListener('load',onReady,{once:true});
  const layer=document.createElement('canvas'),surface=layer.getContext('2d');
- let hydro, software, tried=false;
+ const ground=document.createElement('canvas');
+ let tone='',gradedLand=land,hydro,software,tried=false;
  return (w,h,cm,time,light,showFoam,wx)=>{
   if(!land.complete||!land.naturalWidth||!water.complete||!water.naturalWidth)return false;
   const scale=Math.max(w/land.naturalWidth,h/land.naturalHeight),pw=land.naturalWidth*scale,ph=land.naturalHeight*scale;
@@ -29,7 +30,9 @@ window.createWestFlat=(ctx,onReady)=>{
   if(software?.(w,h,flood,time,light,showFoam,[X(0)/w,Y(0)/h,pw/w,ph/h],wx)){ctx.canvas.dataset.westSurface='depth-wave-soft';return true;}
   ctx.canvas.dataset.westSurface='simple-fallback';
   const W=water.naturalWidth,H=water.naturalHeight,top=Y(horizon),bottom=Y(horizon+.78);
-  ctx.drawImage(land,X(0),Y(0),pw,ph);
+  const rgb=window.coastTerrainLight(light==='night'?'day':light,wx),key=rgb.join(',');
+  if(tone!==key){tone=key;gradedLand=window.tintCoastTerrain(ground,land,0,0,land.naturalWidth,land.naturalHeight,rgb);}
+  ctx.drawImage(gradedLand,X(0),Y(0),pw,ph);
   if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h;}
   surface.clearRect(0,0,w,h);
   // Project photographed ripples onto the sea plane. Perspective increases the

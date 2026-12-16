@@ -11,6 +11,7 @@ precision highp float;
 varying vec2 view;
 uniform vec4 framing;
 uniform vec2 pix;
+uniform vec3 terrainLight;
 uniform float tide, time, foam, dusk, night, windDrive, windDrift, cover, rainfall;
 uniform sampler2D bedTex, seaTex;
 const float horizon=.230;
@@ -45,7 +46,7 @@ void main(){
                       1.-soft(.52,1.,length((p-vec2(.105,.484))/vec2(.079,.019)))),
                       1.-soft(.5,1.,length((p-vec2(.894,.409))/vec2(.135,.016))));
    float glint=.009*sin(p.y*510.-t*.95+p.x*56.)*pool*(1.-tide);
-   gl_FragColor=vec4(grade(sand+glint),1.);return;
+   gl_FragColor=vec4((sand+glint)*terrainLight,1.);return;
  }
  float depth=max(0.,signedDepth);
  float middle=soft(.019,.133,depth), deep=soft(.147,.352,depth);
@@ -88,7 +89,8 @@ void main(){
  float veil=(1.-soft(adv.y*.29,adv.y*1.52,abs(stillDepth-adv.x-adv.y*.39)))*.19*lace;
  float bubbles=foam*seaGate*min(.76,valid*(ribbon*.94*lace+veil)*adv.z*(.42+.58*irregular)+remnant);
  body=mix(body,vec3(.90,.935,.91),bubbles);
- gl_FragColor=vec4(grade(mix(sand,body,wet)),1.);
+ vec3 waterLight=mix(terrainLight,grade(vec3(1.)),soft(.008,.116,depth));
+ gl_FragColor=vec4(mix(sand*terrainLight,body*waterLight,wet),1.);
 }
 `;
 window.createWestWater=function(target,assets){
@@ -106,7 +108,7 @@ window.createWestWater=function(target,assets){
   gl.useProgram(program);
   const q=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
   const point=gl.getAttribLocation(program,'point');gl.enableVertexAttribArray(point);gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
-  const names=['framing','pix','tide','time','foam','dusk','night','windDrive','windDrift','cover','rainfall','bedTex','seaTex'];
+  const names=['framing','pix','terrainLight','tide','time','foam','dusk','night','windDrive','windDrift','cover','rainfall','bedTex','seaTex'];
   const u=Object.fromEntries(names.map(n=>[n,gl.getUniformLocation(program,n)]));
   const textures=assets.map((img,i)=>{
    gl.activeTexture(gl.TEXTURE0+i);
@@ -125,6 +127,7 @@ window.createWestWater=function(target,assets){
    if(surface.width!==rw||surface.height!==rh){surface.width=rw;surface.height=rh;}
    gl.viewport(0,0,rw,rh);gl.uniform4f(u.framing,...box);
    gl.uniform2f(u.pix,1/rw,1/rh);
+   gl.uniform3f(u.terrainLight,...window.coastTerrainLight(light,wx));
    gl.uniform1f(u.tide,level);gl.uniform1f(u.time,time);gl.uniform1f(u.foam,foam?1:0);
    gl.uniform1f(u.dusk,light==='dusk'?1:0);gl.uniform1f(u.night,light==='night'?1:0);
    gl.uniform1f(u.windDrive,wx?.drive??0);gl.uniform1f(u.windDrift,wx?.drift??0);

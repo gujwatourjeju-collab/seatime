@@ -18,11 +18,15 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
  const bankProfile=cfg.profile, south=!!bankProfile, basalt=!!cfg.photoBasalt;
  const bed=readImage(land,920),sea=readImage(water,610);
  const layer=document.createElement('canvas'),cx=layer.getContext('2d',{alpha:true}),angles=[0,0];
+ const ground=document.createElement('canvas');
+ let groundKey='',gradedLand=land;
  let frame, px, py, row, col, last=null, lastTime=-Infinity, shape;
  return function(w,h,tide,t,light,foam,box,wx){
   const drive=wx?.drive??0,drift=wx?.drift??0,occlusion=wx?.cover??.1,rain=wx?.rain??0;
   const k=Math.min(1,(south?730:620)/w,(cfg.overlayOnly?862:south?440:360)/h),rw=Math.max(1,Math.round(w*k)),rh=Math.max(1,Math.round(h*k));
-  const key=[w,h,tide,light,+foam,wx?.token??""].join(';');
+  const groundRGB=cfg.overlayOnly?[1,1,1]:window.coastTerrainLight(light,wx);
+  const groundTone=groundRGB.join(',');
+  const key=[w,h,tide,light,+foam,wx?.token??"",groundTone].join(';');
   const nextShape=box.join(";");
   if(layer.width!==rw||layer.height!==rh||!frame||nextShape!==shape){
    shape=nextShape;
@@ -102,6 +106,7 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
        bubbles=gate*Math.min(.76,valid*(ribbon*.94*lace+veil)*life*(.42+.58*irregular)+remnant);
      }
      const strength=.34+.51*mid, rwave=ripple*(1.8+3.20*mid)*(1+drive*.72);
+     const groundMix=cfg.overlayOnly?0:1-smooth(.008,.116,depth);
      for(let c=0;c<3;c++){
       const shallow=palette[0][c],shelf=palette[1][c],ocean=palette[2][c];
       const basis=(shallow+(shelf-shallow)*mid)*(1-deep)+ocean*deep;
@@ -116,7 +121,8 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
       const water=basalt
        ?bed.rgba[bk+c]*(.84-.10*mid)+moved*(.16+.10*mid)+ripple*(2.4+3.2*mid)+shine*10
        :moved*(1-far*.85)+bed.rgba[bk+c]*far*.85;
-      a[k+c]=(water*(1-.54*cloudGlare)+cloudRGB[c]*cloudGlare+rainChop)*(1-bubbles)+foamRGB[c]*bubbles;
+      const lift=dark[c]+(groundRGB[c]-dark[c])*groundMix;
+      a[k+c]=((water*(1-.54*cloudGlare)+cloudRGB[c]*cloudGlare+rainChop)*(1-bubbles)+foamRGB[c]*bubbles)*lift;
      }
      a[k+3]=Math.round(wet*255);
     }
@@ -127,12 +133,12 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
    if(target.canvas.width!==rw||target.canvas.height!==rh){target.canvas.width=rw;target.canvas.height=rh;}
    target.clearRect(0,0,rw,rh);target.drawImage(layer,0,0);return true;
   }
-  target.drawImage(land,box[0]*w,box[1]*h,box[2]*w,box[3]*h);
-  target.drawImage(layer,0,0,w,h);
-  if(light!=='day'){
-   target.save();target.globalCompositeOperation='multiply';
-   target.fillStyle='rgb('+dark.map(x=>Math.round(Math.min(1,x)*255)).join(',')+')';target.fillRect(0,0,w,h);target.restore();
+  if(groundKey!==groundTone){
+   groundKey=groundTone;
+   gradedLand=window.tintCoastTerrain(ground,land,0,0,land.naturalWidth,land.naturalHeight,groundRGB);
   }
+  target.drawImage(gradedLand,box[0]*w,box[1]*h,box[2]*w,box[3]*h);
+  target.drawImage(layer,0,0,w,h);
   return true;
  };
 };

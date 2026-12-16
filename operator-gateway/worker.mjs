@@ -1,4 +1,5 @@
 const BASE='/seatime/', AUTH='/operator/', SESSION='__Host-badang-operator', PKCE='__Host-badang-pkce';
+const CALLBACK='/auth/callback';
 const enc=new TextEncoder(),dec=new TextDecoder();
 const b64=a=>btoa(String.fromCharCode(...a)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
@@ -63,10 +64,10 @@ export async function handle(req,env,fetcher=fetch){
   const provider=new URLSearchParams(body).get('provider');
   if(!['google','apple'].includes(provider))return resp('잘못된 요청입니다.',400);
   const verifier=b64(rng(32)),challenge=b64(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(verifier))));
-  const loc=new URL('authorize',SUPA);loc.search=new URLSearchParams({provider,redirect_to:c.origin+AUTH+'callback',code_challenge:challenge,code_challenge_method:'s256'});
+  const loc=new URL('authorize',SUPA);loc.search=new URLSearchParams({provider,redirect_to:c.origin+CALLBACK,code_challenge:challenge,code_challenge_method:'s256'});
   return go(loc.toString(),[cookie(PKCE,await seal(c,PKCE,{verifier,exp:now()+600}),600)]);
  }
- if(p===AUTH+'callback'&&req.method==='GET'){
+ if(p===CALLBACK&&req.method==='GET'){
   const flow=await open(c,PKCE,fromCookie(req,PKCE)),code=u.searchParams.get('code');
   const deny=()=>go(AUTH+'login?retry=1',[clear(PKCE),clear(SESSION)]);
   if(!flow||!code||code.length>512||u.searchParams.has('error'))return deny();

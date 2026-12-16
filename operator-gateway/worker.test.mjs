@@ -14,7 +14,7 @@ async function flow(userId,provider='google'){
  const auth=new URL(r.headers.get('location'));
  assert.equal(auth.hostname,'raykkfvchlfsjtlkbpji.supabase.co');
  assert.equal(auth.pathname,'/auth/v1/authorize');
- assert.equal(auth.searchParams.get('redirect_to'),origin+'/operator/callback');
+ assert.equal(auth.searchParams.get('redirect_to'),origin+'/auth/callback');
  assert.equal(auth.searchParams.get('provider'),provider);
  const mock=async (url,opt)=>{
   if(url.includes('grant_type=pkce')){
@@ -26,7 +26,7 @@ async function flow(userId,provider='google'){
   assert.equal(opt.headers.Authorization,'Bearer mock-token');
   return Response.json({id:userId});
  };
- const r2=await handle(req('/operator/callback?code=mock-code',{headers:{Cookie:pk}}),env,mock);
+ const r2=await handle(req('/auth/callback?code=mock-code',{headers:{Cookie:pk}}),env,mock);
  return {r2,mock};
 }
 test('default closed before any object read; direct asset alias denied',async()=>{

@@ -99,11 +99,19 @@ body.zen-mode #app #tide-view-toggle:focus-visible{outline:1px solid currentColo
 #coastal-gauge{position:fixed;top:0;bottom:0;right:22px;right:max(22px,env(safe-area-inset-right,0px));
   width:1px;z-index:23;pointer-events:none;color:#0a3047;font-family:system-ui,-apple-system,sans-serif}
 #gauge-scrub{
-  position:absolute;left:-17px;width:35px;z-index:1;
+  position:absolute;left:-22px;width:44px;z-index:1;
   top:var(--coastal-gauge-top,40%);bottom:var(--coastal-gauge-bottom,18%);
   pointer-events:none;touch-action:none;user-select:none;cursor:ns-resize;
 }
 body[data-entry="main"] #ocean.coastal-active:not(.coastal-welcome)~#coastal-gauge #gauge-scrub[data-ready]{pointer-events:auto}
+body[data-entry="main"] #ocean.coastal-active:not(.coastal-welcome)~#coastal-gauge:has(#gauge-scrub[data-ready]) > :is(#gauge-high-label,#gauge-low-label){
+  pointer-events:auto;touch-action:none;user-select:none;cursor:ns-resize;
+}
+#coastal-gauge > :is(#gauge-high-label,#gauge-low-label)::before{
+  content:"";position:absolute;right:0;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translateY(-50%);
+}
+
+#coastal-gauge[data-tide-error]{display:none}
 #coastal-gauge>#gauge-rail{position:absolute;inset:0 auto 0 0;width:1px;opacity:1!important}
 #coastal-gauge #gauge-track{top:var(--coastal-gauge-top,35%);bottom:var(--coastal-gauge-bottom,23%);width:1px;border-radius:1px;background:#effcffb3;box-shadow:0 0 2px #08314b49}
 #coastal-gauge #gauge-fill-bar{background:#b7f4e6b0}
@@ -3450,6 +3458,7 @@ function setOceanLevel(pct,isFalling,animate=true){
 
 
 const gaugeScrub=document.getElementById('gauge-scrub');
+const gaugeControls=[gaugeScrub,$('gauge-high-label'),$('gauge-low-label')];
 let gaugeInterval=null,gaugeDrag=null;
 function predictGaugePosition(percent,previous,next){
   const fraction=previous.level>next.level?1-percent/100:percent/100;
@@ -3476,28 +3485,32 @@ function moveGaugePreview(event){
 }
 function endGaugePreview(event){
   if(!gaugeDrag||(event?.pointerId!=null&&event.pointerId!==gaugeDrag.id))return;
-  const {id,percent,falling,level,label,time}=gaugeDrag;
+  const {id,owner,percent,falling,level,label,time}=gaugeDrag;
   gaugeDrag=null;
-  if(gaugeScrub.hasPointerCapture(id))gaugeScrub.releasePointerCapture(id);
+  if(owner.hasPointerCapture(id))owner.releasePointerCapture(id);
   document.getElementById('level-big').textContent=level;
   document.getElementById('level-label-text').textContent=label;
   document.getElementById('zen-next-tide').textContent=time;
   setOceanLevel(percent,falling,false);
 }
-gaugeScrub.addEventListener('pointerdown',event=>{
+function startGaugePreview(event){
   if(selectedDateOffset!==0||!gaugeInterval||gaugeDrag||!event.isPrimary||event.button!==0)return;
+  const owner=event.currentTarget;
   event.preventDefault();
   gaugeDrag={
-    id:event.pointerId,interval:gaugeInterval,percent:_lastPct,falling:_isFalling,
+    id:event.pointerId,owner,interval:gaugeInterval,percent:_lastPct,falling:_isFalling,
     level:document.getElementById('level-big').textContent,
     label:document.getElementById('level-label-text').textContent,
     time:document.getElementById('zen-next-tide').textContent
   };
-  gaugeScrub.setPointerCapture(event.pointerId);
+  owner.setPointerCapture(event.pointerId);
   moveGaugePreview(event);
-});
-gaugeScrub.addEventListener('pointermove',moveGaugePreview);
-for(const event of ['pointerup','pointercancel','lostpointercapture'])gaugeScrub.addEventListener(event,endGaugePreview);
+}
+for(const control of gaugeControls){
+  control.addEventListener('pointerdown',startGaugePreview);
+  control.addEventListener('pointermove',moveGaugePreview);
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])control.addEventListener(event,endGaugePreview);
+}
 window.addEventListener('blur',endGaugePreview);
 
 function updateGaugeLabels(data,current){
@@ -4334,6 +4347,7 @@ function coastalIcon(name){
   return '<svg class="coastal-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">'+icons[name]+'</svg>';
 }
 function renderTide(data,name,isToday,isRealToday){
+  $('coastal-gauge').removeAttribute('data-tide-error');
   endGaugePreview();
   gaugeInterval=null;
   gaugeScrub.removeAttribute('data-ready');
@@ -4594,7 +4608,11 @@ function showLoading(){
   </div>`).join('');
   document.getElementById('tide-list').innerHTML=rows;
 }
-function showError(msg){document.getElementById('tide-list').innerHTML=`<div class="err-msg">⚠ ${msg}<br><button class="retry-btn" onclick="refresh()">다시 시도</button></div>`;document.getElementById('hero-inner').style.display='none';}
+function showError(msg){
+  endGaugePreview();gaugeInterval=null;gaugeScrub.removeAttribute('data-ready');
+  $('coastal-gauge').setAttribute('data-tide-error','');
+  currentTideContext={};$('ocean-water').style.opacity='0';$('horizon').style.opacity='0';
+  document.getElementById('tide-list').innerHTML=`<div class="err-msg">⚠ ${msg}<br><button class="retry-btn" onclick="refresh()">다시 시도</button></div>`;document.getElementById('hero-inner').style.display='none';}
 
 /* 날씨 */
 const WIND_DIRS=["북","북동","동","남동","남","남서","서","북서"];
@@ -5648,7 +5666,7 @@ updateZenSwitch();
 
 /* 좌우 스와이프로 단순/디테일 전환 */
 {let _swX0=null,_swY0=null,_swActive=false;
-document.addEventListener('touchstart',e=>{if(e.touches.length===1){_swX0=e.touches[0].clientX;_swY0=e.touches[0].clientY;_swActive=true;}},{passive:true});
+document.addEventListener('touchstart',e=>{if(e.target.closest?.('#gauge-scrub,#gauge-high-label,#gauge-low-label')){_swActive=false;return;}if(e.touches.length===1){_swX0=e.touches[0].clientX;_swY0=e.touches[0].clientY;_swActive=true;}},{passive:true});
 document.addEventListener('touchmove',e=>{if(!_swActive||_swX0===null)return;const dx=e.touches[0].clientX-_swX0,dy=e.touches[0].clientY-_swY0;if(Math.abs(dy)>Math.abs(dx)){_swActive=false;return;}if(Math.abs(dx)>60){_swActive=false;if(dx<0&&zenMode)toggleZenMode();else if(dx>0&&!zenMode)toggleZenMode();}},{passive:true});
 document.addEventListener('touchend',()=>{_swX0=null;_swY0=null;_swActive=false;},{passive:true});
 }

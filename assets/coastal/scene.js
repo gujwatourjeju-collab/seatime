@@ -636,96 +636,6 @@ function swimWestCroakers(horizon,depth){
     c.restore();
   }
 }
-function drawSouthOctopus(x,y,size,phase,heading,depthFade,index,driftX,driftY){
-  const c=drawing;
-  c.save();c.translate(x,y);c.rotate(heading);
-  c.scale(size,size);c.globalAlpha=depthFade;
-  // The arms emerge around the head, with curled tips staggered in depth.
-  for(let arm=0;arm<8;arm++){
-    const fan=(arm-3.5)/3.5;
-    const seed=arm+index*31;
-    const beat=phase*(1.82+random(seed+30)*.66)+random(seed+58)*6.28;
-    const reach=21+random(seed+2)*9;
-    const density=18;
-    const points=[];
-    let px=fan*5,py=3+random(seed+91)*2;
-    for(let k=0;k<=density;k++){
-      points.push([px,py]);
-      const t=k/density;
-      const pulse=Math.sin(beat-t*5.5);
-      const tipCurl=t*t*(Math.sin(beat*.69-t*6.2)*1.95+fan*.59);
-      const angle=Math.PI*.5-fan*(1.00+.57*t)+pulse*(.13+.72*t)+tipCurl;
-      const follow=t*t;
-      px+=(Math.cos(angle)*reach-driftX*17*follow)/density;
-      py+=(Math.sin(angle)*reach-driftY*11*follow)/density;
-    }
-    const armLight=c.createLinearGradient(-29,12,-3,-7);
-    armLight.addColorStop(0,'#644440');
-    armLight.addColorStop(.53,index?'#a27761':'#a26655');
-    armLight.addColorStop(1,index?'#bd967b':'#c89273');
-    for(let side=0;side<2;side++)for(let k=0;k<=density;k++){
-      const position=side?density-k:k,t=position/density,[px,py]=points[position];
-      const d=(2.8*(1-t)**1.24+.22)*(side?-1:1);
-      const [nx,ny]=points[Math.min(density,position+1)],[bx,by]=points[Math.max(0,position-1)];
-      const length=Math.hypot(nx-bx,ny-by)||1;
-      const edgeX=px-(ny-by)*d/length,edgeY=py+(nx-bx)*d/length;
-      if(side===0&&k===0){c.beginPath();c.moveTo(edgeX,edgeY);}
-      else c.lineTo(edgeX,edgeY);
-    }
-    c.closePath();c.fillStyle=armLight;c.fill();
-    if(arm%2===1||arm===6){
-      for(let k=2;k<=7;k++){
-        const t=k/10,[px,py]=points[Math.round(t*density)];
-        const r=1.06*(1-t)+.22;
-        c.beginPath();c.ellipse(px,py+r*.54,r,r*.65,-.25,0,Math.PI*2);
-        c.fillStyle='#d6af91';c.fill();
-        c.beginPath();c.ellipse(px+.09,py+r*.51,r*.37,r*.27,0,0,Math.PI*2);
-        c.fillStyle='#946750';c.fill();
-      }
-    }
-  }
-  const breath=1+.087*Math.sin(phase*1.4);
-  const mantle=c.createRadialGradient(-8,-9,1,-3,-4,15);
-  mantle.addColorStop(0,index?'#d0a984':'#cb987b');
-  mantle.addColorStop(.58,index?'#a48068':'#9d6555');
-  mantle.addColorStop(1,'#573e40');
-  c.beginPath();c.ellipse(-2,-10,10.5*breath,12.3/breath,-.18,0,Math.PI*2);c.fillStyle=mantle;c.fill();
-  c.save();c.clip();
-  for(let i=0;i<27;i++){
-    const a=random(i+310)*Math.PI*2, r=Math.sqrt(random(i+448));
-    c.beginPath();c.ellipse(-2+Math.cos(a)*r*9,-10+Math.sin(a)*r*11,.32+random(i+640)*.9,.28+random(i+721)*.52,a,0,Math.PI*2);
-    c.fillStyle=i%3?'#553e3d70':'#ecc5a576';c.fill();
-  }
-  c.restore();
-  const head=c.createLinearGradient(0,-6,0,7);
-  head.addColorStop(0,'#b78c70');head.addColorStop(1,'#77534a');
-  const headShift=Math.sin(phase*1.4-.6);
-  c.beginPath();c.ellipse(.5+headShift*.45,.6+headShift*.65,9.1+headShift*.46,6.6-headShift*.38,.09+headShift*.045,0,Math.PI*2);c.fillStyle=head;c.fill();
-  for(const [eyeX,eyeY,scale] of [[-5.4,-.6,.8],[5.7,-.15,1]]){
-    c.beginPath();c.ellipse(eyeX+headShift*.45,eyeY+headShift*.65,2.15*scale,1.6*scale,.09,0,Math.PI*2);c.fillStyle='#ac947c';c.fill();
-    c.beginPath();c.ellipse(eyeX+.15+headShift*.45,eyeY+.07+headShift*.65,1.39*scale,.56*scale,0,0,Math.PI*2);c.fillStyle='#413a3a';c.fill();
-  }
-  c.restore();
-}
-function swimSouthOctopuses(horizon,depth,waterBottomAt=null){
-  // Restore a single, smaller octopus and keep arm tips submerged as the
-  // sloping rocky shelf emerges; use the scene's local water edge.
-  const clock=time*.29, horizontal=clock*.73+Math.sin(clock*.31)*.55;
-  const x=width*(.48+.26*Math.sin(horizontal)),v=Math.cos(horizontal);
-  const size=.60*Math.min(1.13,Math.max(.82,width/660));
-  const spread=49*size+4, above=15*size+6, below=39*size+8;
-  let floor=waterBottomAt?Math.min(waterBottomAt(x-spread),waterBottomAt(x),waterBottomAt(x+spread)):horizon+depth;
-  floor=Math.min(height*.94,floor);
-  const ceiling=horizon+above+9, bottom=floor-below;
-  if(bottom<=ceiling)return false;
-  const progress=Math.min(1,Math.max(0,.57+.34*Math.sin(clock*.91)+.072*Math.sin(clock*1.57)));
-  const y=ceiling+(bottom-ceiling)*progress;
-  drawing.save();drawing.translate(x,y);
-  const driftX=v*(.73+.17*Math.cos(clock*.31)),driftY=.34*.91*Math.cos(clock*.91)+.072*1.57*Math.cos(clock*1.57);
-  drawSouthOctopus(0,0,size,clock*2.1,v*.11+driftY*.16,.31,0,driftX,driftY);
-  drawing.restore();return true;
-}
-
 function swimSandfish(horizon,depth){
   const phase=(time*18+width*.6)%(width+100);
   drawing.save();drawing.translate(phase-50,horizon+depth*.65+Math.sin(time*1.2)*5);
@@ -767,7 +677,6 @@ function underwater(horizon,depth){
   }
   if(shore!=='east')swimSchool(horizon,depth,west||shore==='south');
   if(shore==='jeju')swimHairtail(horizon,depth);
-  if(shore==='south'&&!photoLife)swimSouthOctopuses(horizon,depth);
   if(west){swimFlatfish(horizon,depth);swimWestCroakers(horizon,depth);}
 
 }
@@ -932,13 +841,6 @@ return {ready, canOpen:true, renderPhotoLife(frame){
     drawing.globalAlpha=frame.light==='night'?.49:.82;
     underwater(top,floor-top);drawing.restore();
   }
-  if(shore==='south'){
-    drawing.save();
-    drawing.globalAlpha=frame.light==='night'?.59:.97;
-    const visible=swimSouthOctopuses(top,floor-top,frame.waterBottomAt);
-    drawing.restore();
-    drawing.canvas.dataset.southOctopus=visible?'1':'0';
-  }else delete drawing.canvas.dataset.southOctopus;
   if(shore==='east'){
     if(lastPhotoRegion!=='east'||!Number.isFinite(eastJumpAt))eastJumpAt=time;
     if(floor-top>60){

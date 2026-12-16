@@ -106,9 +106,87 @@ wall(32,u=>{
 },760,2);
 blocks.sort((a,b)=>a.y-b.y);
 const masonry=document.createElement('canvas');masonry.width=851;masonry.height=1848;
-const g=masonry.getContext('2d');let masonryRev=0,pattern,topPattern,previous=-1,previousActual=-1,previousOpening=false;
+const g=masonry.getContext('2d');let masonryRev=0,pattern,topPattern,previousDetail=false,previous=-1,previousActual=-1,previousOpening=false;
 function poly(points,color,texture,alpha){
  g.beginPath();for(const p of points)g.lineTo(...p);g.closePath();g.fillStyle=color;g.fill();g.globalAlpha=alpha;g.fillStyle=texture;g.fill();g.globalAlpha=1;
+}
+// Photo-derived material swatches only. All wall and tide geometry stays in
+// the original coordinates; the atlas contains no scenery or people.
+let materials=null,materialChanged=false;
+window.gimnyeongRockMaterialReady=()=>!!materials;
+function materialAtlas(im){
+ const tiles=[0,1,2].map(i=>{
+  const t=layer(192,192);t.drawImage(im,192*i,0,192,192,0,0,192,192);return t;
+ });
+ const scaled=(t,period)=>{
+  const pat=g.createPattern(t.canvas,'repeat');
+  pat.setTransform(new DOMMatrix().scale(period/192));return pat;
+ };
+ materials={cap:scaled(tiles[0],93),face:scaled(tiles[1],84),
+  algae:scaled(tiles[2],91),pixels:tiles[2].getImageData(0,0,192,192).data};
+ materialChanged=true;
+}
+// A fixed dark wet band and broken algae at the foot, not a green cap.
+// Course/mortar height is measured from the immutable crown, never from the moving water.
+function stoneFaceDetail(A,B,dz,top,id,edge){
+ const span=Math.hypot(A[0]-B[0],A[1]-B[1]);
+ if(span<3||dz<.8)return;
+ const mix=(a,b,x)=>a+(b-a)*x;
+ const point=(u,v)=>[mix(A[0],B[0],u),mix(A[1],B[1],u)+v];
+ const trace=points=>{g.beginPath();for(const p of points)g.lineTo(...p);g.closePath()};
+ const line=(points,color,width)=>{g.beginPath();g.moveTo(...points[0]);for(let i=1;i<points.length;i++)g.lineTo(...points[i]);g.strokeStyle=color;g.lineWidth=width;g.stroke()};
+ g.save();trace([A,B,point(1,dz),point(0,dz)]);g.clip();
+ g.fillStyle=materials.face;g.globalCompositeOperation='soft-light';g.globalAlpha=.70;
+ g.fillRect(Math.min(A[0],B[0])-1,Math.min(A[1],B[1])-1,Math.abs(B[0]-A[0])+2,Math.abs(B[1]-A[1])+dz+2);
+ g.globalCompositeOperation='source-over';g.globalAlpha=1;
+ const courses=[3.4,10.8,18.7,28.2,39.8,52.3,67.6].map((v,i)=>v+(rand(id*19+edge*3+i)-.5)*1.5);
+ const segment=(u,v,salt)=>point(u,v+(rand(id*149+edge*17+salt)-.5)*1.05);
+ for(let j=0;j<courses.length&&courses[j]<dz;j++){
+  const level=courses[j],below=courses[j+1]??(level+14);
+  const joint=[0,.28,.57,.78,1].map((u,i)=>segment(u,level,i+j*11));
+  line(joint,'rgba(16,20,17,.56)',j===0?.98:.79);
+  line(joint.map(([x,y])=>[x,y+.85]),'rgba(190,181,151,.38)',.52);
+  if(j===0||span<8)continue;
+  const count=Math.max(1,Math.round(span/(12+j*.75)));
+  for(let q=0;q<count;q++){
+   const u=(q+.20+.59*rand(id*47+j*19+q))/count;
+   const v=u+(rand(id*83+j*13+q)-.5)*Math.min(.11,2.8/span);
+   const n=id*639+edge*237+j*19+q,depth=Math.min(dz,below);
+   const a=Math.max(0,u-(.23+.23*rand(n))/count),b=Math.min(1,u+(.18+.24*rand(n+2))/count);
+   trace([point(a,level+1.6),point(u,level+.7),point(b,level+2.1),
+    point(b+.018,depth-1.8),point(v,depth-.55),point(a-.016,depth-1.3)]);
+   g.fillStyle=rand(n+3)>.31?'rgba(211,194,151,.13)':'rgba(12,20,17,.21)';g.fill();
+   const crack=[point(u,level+.5),point(v,(level+depth)/2),point(u+(v-u)*.65,depth)];
+   line(crack,'rgba(21,25,21,.43)',.65);
+   line(crack.map(([x,y])=>[x+.56,y]),'rgba(184,179,144,.22)',.41);
+   if(depth>level+2&&rand(n+5)>.61){
+    for(let k=0;k<4;k++){
+     const [x,y]=point(mix(a,b,rand(n+11+k)),mix(level+1,depth-1,rand(n+24+k)));
+     g.fillStyle=k%2?'#b7ad8170':'#7b805666';
+     g.beginPath();g.ellipse(x,y,.40+1.15*rand(n+25+k),.30+.50*rand(n+41+k),rand(n+88+k),0,PI*2);g.fill();
+    }
+   }
+  }
+ }
+ const wrack=(top-108)*.51;
+ if(wrack<dz&&wrack>6){
+  const base=(top-49)*.51;
+  for(let j=0;j<3;j++){
+   const c=id*91+edge*47+j*29,mid=(j+.22+.55*rand(c))/3;
+   if(rand(c+5)<.20)continue;
+   const width=(.055+.22*rand(c+1))*(span>18?1:.76);
+   const left=Math.max(0,mid-width),right=Math.min(1,mid+width);
+   const rim=wrack+13*rand(c+2)-4;
+   const heel=base+7*(rand(c+3)-.48);
+   if(rim>=dz||heel<=rim)continue;
+   trace([point(left,rim+4.2),point(mix(left,mid,.23),rim+2.3),point(mix(left,mid,.61),rim+3.4),
+    point(mid,rim-2.0),point(mix(mid,right,.30),rim-.35),point(mix(mid,right,.66),rim+2.1),
+    point(right,rim+7.4),point(mix(right,mid,.12),mix(rim,heel,.56)),
+    point(right-.012,heel),point(mid,heel+3),point(mix(left,mid,.13),heel-3)]);
+   g.globalAlpha=.50+.31*rand(c+9);g.fillStyle=materials.algae;g.fill();
+  }
+ }
+ g.restore();
 }
 const scaleZ=.51;
 function surfaceY(y,cm){return y+(134-cm)*scaleZ}
@@ -205,9 +283,9 @@ function pathRelief(actual,opening){
  return opening?0:smoothstepPath((actual-175)/20)*smoothstepPath((210-actual)/10);
 }
 function smoothstepPath(t){t=clamp(t);return t*t*(3-2*t);}
-function stones(cm,actual,opening){
- if(previous===cm&&previousActual===actual&&previousOpening===opening)return;
- previous=cm;previousActual=actual;previousOpening=opening;masonryRev++;
+function stones(cm,actual,opening,detailed){
+ if(previous===cm&&previousActual===actual&&previousOpening===opening&&previousDetail===detailed)return;
+ previous=cm;previousActual=actual;previousOpening=opening;previousDetail=detailed;masonryRev++;
  const relief=pathRelief(actual,opening);
  g.clearRect(0,900,851,340);
  const pathPlane=accessPathVisualPlane(cm),dividerPlane=dividerContactPlane(actual);
@@ -235,13 +313,32 @@ function stones(cm,actual,opening){
  let shadow=g.createLinearGradient(0,A[1],0,A[1]+dz);
  shadow.addColorStop(0,'hsl(28,8%,'+(17+l*14)+'%)');shadow.addColorStop(.68,'#282a29');shadow.addColorStop(1,'#333724');
  poly([A,B,[B[0],B[1]+dz+1],[A[0],A[1]+dz+1]],shadow,pattern,.35);
+ if(detailed)stoneFaceDetail(A,B,dz,top,id,i);
  }
  g.save();g.globalAlpha=wet;
  g.beginPath();for(const pt of pts)g.lineTo(...pt);g.closePath();
  g.fillStyle='hsl(31,13%,'+light+'%)';g.fill();g.globalAlpha=.39*wet;g.fillStyle=topPattern;g.fill();g.globalAlpha=wet;
- g.strokeStyle='#25211eac';g.lineWidth=1.15;g.stroke();
+ if(detailed){
+  g.save();g.clip();
+  g.globalAlpha=.54*wet;g.globalCompositeOperation='soft-light';g.fillStyle=materials.cap;g.fill();
+  g.globalCompositeOperation='source-over';
+  // Fine paving seams across the same curved crown, darker and tighter than the rock face.
+  const count=Math.max(1,Math.floor(Math.hypot(dx,dy/3.5)/9));
+  g.lineWidth=.57;g.strokeStyle='#302b24a8';g.globalAlpha=.82*wet;
+  for(let tile=1;tile<=count;tile++){
+   const seam=(tile-.37+.16*rand(id*227+tile))/(count+.38);
+   g.beginPath();g.moveTo(...p(seam,-1));g.lineTo(...p(seam+.019,1));g.stroke();
+  }
+  if(half>14.5){
+   const course=.07+.21*(rand(id*19)-.5);
+   g.beginPath();g.moveTo(...p(0,course));g.lineTo(...p(1,course+.04));g.stroke();
+  }
+  g.restore();
+  g.beginPath();for(const pt of pts)g.lineTo(...pt);g.closePath();
+ }
+ g.strokeStyle=detailed?'#25282186':'#25211eac';g.lineWidth=detailed?.72:1.15;g.stroke();
  if(dz<0){g.globalAlpha=wet;g.fillStyle='rgba(8,98,107,'+(.48+.46*(1-wet))+')';g.fill()}
- else{g.strokeStyle='#ffe0b489';g.beginPath();g.moveTo(...pts[0]);g.lineTo(...pts[1]);g.lineTo(...pts[2]);g.stroke()}
+ else{g.strokeStyle=detailed?'#cec4a47a':'#ffe0b489';g.beginPath();g.moveTo(...pts[0]);g.lineTo(...pts[1]);g.lineTo(...pts[2]);g.stroke()}
  g.restore();
  if(k>.46)footing(id+1000,m+px*Math.sign(py)*.85,y+abs(py)+30+6*l,cm-15);
  footing(id,m+px*Math.sign(py),y+abs(py)+41,cm);
@@ -348,21 +445,48 @@ function initCoast(photo,lava,relief){
  }
  const crowns=summits.getImageData(0,0,851,490).data;
  h.drawImage(lava,0,0);
- const pixels=h.getImageData(0,0,851,490),rgb=pixels.data;
+ const original=h.getImageData(0,0,851,490),baseRGB=original.data;
+ const enriched=h.createImageData(851,490);
+ let prevDetail=false;
+ // Patchy olive and dark green growth between crowns and low pockets. The exact
+ // surveyed relief alpha below still controls what is covered, including inland pools.
+ function detailBank(){
+  const a=enriched.data,m=materials.pixels;a.set(baseRGB);
+  for(let y=0;y<490;y++)for(let x=0;x<851;x++){
+   const i=(y*851+x)*4,z=heights[i]*.5+20;
+   if(z<37||z>126||crowns[i+3]>220)continue;
+   const r=a[i],g=a[i+1],b=a[i+2];
+   if(b-g>8&&g-r>17)continue;
+   const zones=.34*sin(x*.048+y*.071)+.22*sin(x*.105-y*.093)+.17*cos(x*.033+y*.12)+.13*sin(x*.267+y*.316);
+   const strata=.26+.74*smoothstepPath((y-13)/260);
+   const profile=smoothstepPath((z-37)/13)*smoothstepPath((127-z)/31);
+   const patch=smoothstepPath((zones+.20-(r+g+b)/1400)/.69)*profile*strata;
+   if(patch<.02)continue;
+   const u=((x+((y*.44)|0))%192),v=(y+((x*.14)|0))%192,j=(v*192+u)*4;
+   const luminance=.22*r+.66*g+.12*b;
+   const albedo=.80+.58*clamp(luminance/134);
+   const w=.88*patch*(.33+.67*(1-crowns[i+3]/255));
+   a[i]+=(m[j]*albedo-a[i])*w;
+   a[i+1]+=(m[j+1]*albedo-a[i+1])*w;
+   a[i+2]+=(m[j+2]*albedo-a[i+2])*w;
+  }
+ }
  const glints=[];
  for(let i=0;i<3000;i++){
  const x=Math.floor(rand(i)*842),y=Math.floor(rand(i+4000)*488),j=(y*851+x)*4;
- if(rgb[j+1]-rgb[j]>39&&rgb[j+2]>rgb[j+1])glints.push([x,y,j,i])
+ if(baseRGB[j+1]-baseRGB[j]>39&&baseRGB[j+2]>baseRGB[j+1])glints.push([x,y,j,i])
  }
- bank=(cm,L)=>{
+ bank=(cm,L,detailed)=>{
  if(cm>=130)return;
- const sameTide=cm===prevCm;
+ if(detailed&&materialChanged){detailBank();materialChanged=false;}
+ const pixels=detailed?enriched:original,rgb=pixels.data;
+ const sameTide=cm===prevCm&&detailed===prevDetail;
  if(!sameTide){
  for(let i=3;i<rgb.length;i+=4){
  const z=heights[i-3]*.5+20-cm;
  rgb[i]=(255-crowns[i])*clamp((z+9)/10);
  }
- h.putImageData(pixels,0,0);prevCm=cm
+ h.putImageData(pixels,0,0);prevCm=cm;prevDetail=detailed
  }
  const key=L.terrain?.join(',')??'';
  if(!key){bankSource=h.canvas;bankTintKey='';}
@@ -511,6 +635,7 @@ function shadeForecourt(rgb){
 let ready=false,failed=false;
 function image(name){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=new URL('gim/'+name,baseURL).href})}
 function start(){
+ image('cg-material-v1.webp').then(materialAtlas).catch(()=>{});
  Promise.all(['shore.webp','gim-basalt.webp','gim-stone.webp','lava.webp','relief.png'].map(image)).then(([photo,stone,top,lava,relief])=>{
  pattern=g.createPattern(stone,'repeat');topPattern=g.createPattern(top,'repeat');
  initCoast(photo,lava,relief);
@@ -551,7 +676,8 @@ window.paintGimnyeong=function(ctx,o){
   c.drawImage(diffuse,0,photoHorizon,851,join-photoHorizon,0,horizon,851,join-horizon);
   if(o.previewSharedWater)window.kimnyeongCanvasWater?.(c,diffuse,horizon/sceneHeight,cm,clock,L,o.previewWeather);
  }
- stones(cm,actual,!!o.opening);life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L,o.drawClouds);
+ const detailed=!!materials&&!o.opening&&o.nativeRockDetail!==false;
+ stones(cm,actual,!!o.opening,detailed);life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

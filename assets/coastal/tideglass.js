@@ -493,7 +493,7 @@ function stones(cm,actual,opening,detailed,plinth){
   g.beginPath();for(const pt of pts)g.lineTo(...pt);g.closePath();
  }
  g.strokeStyle=detailed?'#25282186':'#25211eac';g.lineWidth=detailed?.72:1.15;g.stroke();
- if(dz<0){g.globalAlpha=wet;g.fillStyle='rgba(8,98,107,'+(.48+.46*(1-wet))+')';g.fill()}
+ if(dz<0){g.globalAlpha=wet;g.fillStyle='rgba(8,98,107,'+(opening?.48+.46*(1-wet):.20+.41*(1-wet))+')';g.fill()}
  else{g.strokeStyle=detailed?'#cec4a47a':'#ffe0b489';g.beginPath();g.moveTo(...pts[0]);g.lineTo(...pts[1]);g.lineTo(...pts[2]);g.stroke()}
  g.restore();
  if(k>.46)footing(id+1000,m+px*Math.sign(py)*.85,y+abs(py)+30+6*l,cm-15);
@@ -526,6 +526,30 @@ function surf(cm,actual,opening){
    c.beginPath();c.moveTo(x-dx*size,py-dy*.29*size);
    c.quadraticCurveTo(x+nx*5,py+ny*2+sin(seed+clock)*1.7,x+dx*size,py+dy*.29*size);c.stroke();
   }
+ }
+}
+// A thin color transition on the projected wet side only; the wall and
+// the contact plane themselves stay exactly where the tide put them.
+function contactFilm(cm,actual,L){
+ const pathPlane=accessPathVisualPlane(cm),relief=pathRelief(actual,false);
+ for(const {a,b,m,y,id,top} of blocks){
+  const contact=contactTideAt(id,top,cm,actual,pathPlane,cm,relief),gap=top-contact;
+  if(gap<=0||id>=760)continue;
+  const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy);
+  if(len<1)continue;
+  const nx=dy/len,ny=-dx/len,facing=clamp(.18-.67*ny-.39*nx);
+  const alpha=.28*facing*smoothstepPath(gap/10)*(1-.20*L.gray);
+  if(alpha<.012)continue;
+  const y0=surfaceY(y,contact),n0=9,n1=35+3*sin(m*.06+y*.026);
+  const x0=m+nx*n0,Y0=y0+ny*.36*n0,x1=m+nx*n1,Y1=y0+ny*.36*n1;
+  const tone=c.createLinearGradient(x0,Y0,x1,Y1);
+  tone.addColorStop(0,'rgba(98,161,161,0)');
+  tone.addColorStop(.30,'rgba(98,161,161,'+alpha+')');
+  tone.addColorStop(1,'rgba(98,161,161,0)');
+  c.fillStyle=tone;
+  c.beginPath();c.moveTo(x0-dx*.48,Y0-dy*.141);
+  c.lineTo(x0+dx*.48,Y0+dy*.141);c.lineTo(x1+dx*.51,Y1+dy*.149);
+  c.lineTo(x1-dx*.51,Y1-dy*.149);c.closePath();c.fill();
  }
 }
 function sharedMasonryFoam(cm,actual,opening){
@@ -602,8 +626,8 @@ function initCoast(photo,lava,relief){
  const crowns=summits.getImageData(0,0,851,490).data;
  h.drawImage(lava,0,0);
  const original=h.getImageData(0,0,851,490),baseRGB=original.data;
- const enriched=h.createImageData(851,490);
- let prevDetail=false;
+ const enriched=h.createImageData(851,490),graded=h.createImageData(851,490);
+ let prevDetail=false,prevBankOpening;
  // Patchy olive and dark green growth between crowns and low pockets. The exact
  // surveyed relief alpha below still controls what is covered, including inland pools.
  function detailBank(){
@@ -632,17 +656,25 @@ function initCoast(photo,lava,relief){
  const x=Math.floor(rand(i)*842),y=Math.floor(rand(i+4000)*488),j=(y*851+x)*4;
  if(baseRGB[j+1]-baseRGB[j]>39&&baseRGB[j+2]>baseRGB[j+1])glints.push([x,y,j,i])
  }
- bank=(cm,L,detailed)=>{
+ bank=(cm,L,detailed,opening)=>{
  if(cm>=130)return;
  if(detailed&&materialChanged){detailBank();materialChanged=false;}
- const pixels=detailed?enriched:original,rgb=pixels.data;
- const sameTide=cm===prevCm&&detailed===prevDetail;
+ const source=(detailed?enriched:original).data,rgb=graded.data;
+ const sameTide=cm===prevCm&&detailed===prevDetail&&opening===prevBankOpening;
  if(!sameTide){
+ rgb.set(source);
+ const bankFilm=opening?0:smoothstepPath((130-cm)/10);
  for(let i=3;i<rgb.length;i+=4){
  const z=heights[i-3]*.5+20-cm;
- rgb[i]=(255-crowns[i])*clamp((z+9)/10);
+ const original=clamp((z+9)/10);
+ const thin=z<0?original+bankFilm*(.90*smoothstepPath((z+15)/15)-original):original;
+ rgb[i]=(255-crowns[i])*thin;
+ if(z<0&&thin>0&&bankFilm){
+  const tint=bankFilm*smoothstepPath(-z/3);
+  rgb[i-3]*=1-.16*tint;rgb[i-2]+=(10-.11*rgb[i-2])*tint;rgb[i-1]+=(16-.07*rgb[i-1])*tint;
  }
- h.putImageData(pixels,0,0);prevCm=cm;prevDetail=detailed
+ }
+ h.putImageData(graded,0,0);prevCm=cm;prevDetail=detailed;prevBankOpening=opening
  }
  const key=L.terrain?.join(',')??'';
  if(!key){bankSource=h.canvas;bankTintKey='';}
@@ -842,8 +874,9 @@ window.paintGimnyeong=function(ctx,o){
  }
  const detailed=!!materials&&!o.opening&&o.nativeRockDetail!==false;
  const plinth=!o.opening&&o.nativeWallFooting!==false&&(o.nativeWallFooting==='low'?'low':o.nativeWallFooting==='high'?'high':'bottom');
+ if(!o.opening)contactFilm(cm,actual,L);
  if(plinth==='bottom')lowerFootingContact(cm);
- stones(cm,actual,!!o.opening,detailed,plinth);boatAndGlints(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
+ stones(cm,actual,!!o.opening,detailed,plinth);boatAndGlints(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed,!!o.opening);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

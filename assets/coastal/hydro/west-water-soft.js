@@ -11,6 +11,7 @@ function readImage(img,width){
  return {width:c.width,height:c.height,rgba:g.getImageData(0,0,c.width,c.height).data};
 }
 const shallowRGB=[120,146,144],shelfRGB=[82,120,132],oceanRGB=[50,87,109],waterMidRGB=[102,112,117],fogRGB=[31,37,38],shineRGB=[36,44,45],bedTint=[.79,.83,.82],cloudRGB=[24,34,42],foamRGB=[230,238,232];
+const filmScale=[.79,.85,.86],filmTint=[5,15,19],filmSeam=[5,17,20];
 const sample=(buf,x,y)=>((clamp(y,0,.999999)*buf.height|0)*buf.width+(clamp(x,0,.999999)*buf.width|0))*4;
 window.createWestWaterSoft=(target,[land,water],cfg={})=>{
  const hzn=cfg.horizon??.230, shoreBase=cfg.shore??.266, tideReach=cfg.reach??.64;
@@ -116,6 +117,10 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
      const strength=south?.34+.51*mid:.26+.28*mid;
      const rwave=ripple*(south?1.8+3.2*mid:3.3+8.2*mid)*(1+drive*.72);
      const groundMix=cfg.overlayOnly?0:1-smooth(.008,.116,depth);
+     // The last stretch is clear water over the actual rock, sand, or mud.
+     // No film is added to the dry side, and the foam retains its own mask.
+     const film=(cfg.overlayOnly?0:.70)*(1-smooth(.004,basalt?.050:.057,depth));
+     const seam=(cfg.overlayOnly?0:basalt?.36:1)*smooth(0,.009,depth)*(1-smooth(.012,.047,depth));
      for(let c=0;c<3;c++){
       const shallow=palette[0][c],shelf=palette[1][c],ocean=palette[2][c];
       const basis=(shallow+(shelf-shallow)*mid)*(1-deep)+ocean*deep;
@@ -134,7 +139,8 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
        ?bed.rgba[bk+c]*(.84-.10*mid)+moved*(.16+.10*mid)+ripple*(2.4+3.2*mid)+shine*10
        :moved*(1-far*.85)+bed.rgba[bk+c]*far*.85;
       const lift=dark[c]+(groundRGB[c]-dark[c])*groundMix;
-      a[k+c]=((water*(1-.54*cloudGlare)+cloudRGB[c]*cloudGlare+rainChop)*(1-bubbles)+foamRGB[c]*bubbles)*lift;
+      const filmed=water*(1-film)+(bed.rgba[bk+c]*filmScale[c]+filmTint[c])*film+filmSeam[c]*seam;
+      a[k+c]=((filmed*(1-.54*cloudGlare)+cloudRGB[c]*cloudGlare+rainChop)*(1-bubbles)+foamRGB[c]*bubbles)*lift;
      }
      // An overlay over the original sea leaves its offshore exposure intact.
      a[k+3]=Math.round(wet*255*(1-.73*originalSea));

@@ -65,7 +65,8 @@ void main(){
  vec3 photo=texture2D(seaTex,surfUV).rgb;
  float lum=dot(photo,vec3(.299,.587,.114));
  vec2 refract=vec2(cos(chopPhase),sin(wavePhase))*vec2(.0015,.0027)*soft(.001,.026,depth);
- vec3 bed=texture2D(bedTex,p+refract).rgb*vec3(.79,.83,.82);
+ vec3 bottom=texture2D(bedTex,p+refract).rgb;
+ vec3 bed=bottom*vec3(.79,.83,.82);
  vec3 shallow=vec3(.469,.574,.566), shelf=vec3(.322,.472,.516), offshore=vec3(.196,.343,.426);
  vec3 volume=mix(mix(shallow,shelf,middle),offshore,deep);
  vec3 reflected=volume+(photo-vec3(.40,.44,.46))*(.26+.28*middle)+ripple*(.013+.034*middle)*(1.+windDrive*.72)+rainfall*(.002*sin(wavePhase)+.0025*sin(chopPhase));
@@ -89,6 +90,12 @@ void main(){
  float remnant=lip*.12*lace*churn*(.30+.70*soft(.05,.6,tide));
  float veil=(1.-soft(adv.y*.29,adv.y*1.52,abs(stillDepth-adv.x-adv.y*.39)))*.19*lace;
  float bubbles=foam*seaGate*min(.76,valid*(ribbon*.94*lace+veil)*adv.z*(.42+.58*irregular)+remnant);
+ // Shallow swash transmits the real sediment before it fades into blue water.
+ // Use the moving signed edge, never a fixed stroke or a separate tide plane.
+ float thin=1.-soft(.004,.057,depth);
+ vec3 film=bottom*vec3(.79,.85,.86)+vec3(.019,.059,.075);
+ float seam=soft(.0,.009,depth)*(1.-soft(.012,.047,depth));
+ body=mix(body,film,.70*thin)+seam*vec3(.020,.068,.077);
  body=mix(body,vec3(.90,.935,.91),bubbles);
  vec3 waterLight=mix(terrainLight,grade(vec3(1.)),soft(.008,.116,depth));
  gl_FragColor=vec4(mix(sand*terrainLight,body*waterLight,wet),1.);

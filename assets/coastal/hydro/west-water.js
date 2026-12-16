@@ -63,17 +63,22 @@ void main(){
                  .010*sin(longPhase)*(.28+.72*middle)+.003*sin(chopPhase));
  vec2 surfUV=vec2(.18+.64*p.x, .115+q*.31)+shift;
  vec3 photo=texture2D(seaTex,surfUV).rgb;
+ // Second displaced reflection breaks repeating photographic rings at high
+ // tide. The shallow edge keeps its own foreground grain and phase.
+ vec2 crossUV=vec2(.73-.48*p.x+.024*sin(q*3.1+t*.77),.18+q*.249+.015*sin(chopPhase*.83-p.x*6.));
+ photo=mix(photo,texture2D(seaTex,crossUV).rgb,.36*deep*tide);
  float lum=dot(photo,vec3(.299,.587,.114));
  vec2 refract=vec2(cos(chopPhase),sin(wavePhase))*vec2(.0015,.0027)*soft(.001,.026,depth);
  vec3 bottom=texture2D(bedTex,p+refract).rgb;
  vec3 bed=bottom*vec3(.79,.83,.82);
  vec3 shallow=vec3(.469,.574,.566), shelf=vec3(.322,.472,.516), offshore=vec3(.196,.343,.426);
  vec3 volume=mix(mix(shallow,shelf,middle),offshore,deep);
- vec3 reflected=volume+(photo-vec3(.40,.44,.46))*(.26+.28*middle)+ripple*(.013+.034*middle)*(1.+windDrive*.72)+rainfall*(.002*sin(wavePhase)+.0025*sin(chopPhase));
+ float gloss=1.-.36*tide*deep;
+ vec3 reflected=volume+(photo-vec3(.40,.44,.46))*(.25+.26*middle)*gloss+ripple*(.011+.025*middle)*gloss*(1.+windDrive*.72)+rainfall*(.002*sin(wavePhase)+.0025*sin(chopPhase));
  reflected+=vec3(.12,.145,.147)*exp(-25.*y)*(.6+.4*pulse(p.x*8.+.5));
  vec3 body=mix(bed,reflected,.18+.80*optic);
  float traveling=pow(pulse(longPhase+.24*sin(8.*p.x)),7.);
- body+=vec3(.062,.088,.103)*traveling*middle*(.28+.62*soft(.35,.59,lum))*(1.-max(0.,cover-.10)*.59);
+ body+=vec3(.060,.081,.092)*traveling*middle*gloss*(.28+.62*soft(.35,.59,lum))*(1.-max(0.,cover-.10)*.59);
  // Breaking lip plus disjoint sheets of lace. The distance-from-shore mask
  // confines the entire effect to water, including the fringe and anti-aliasing.
  vec3 adv=coastalFoamAdvance(t*(1.+windDrive*.39),p.x,tide);
@@ -95,7 +100,8 @@ void main(){
  float thin=1.-soft(.004,.057,depth);
  vec3 film=bottom*vec3(.79,.85,.86)+vec3(.019,.059,.075);
  float seam=soft(.0,.009,depth)*(1.-soft(.012,.047,depth));
- body=mix(body,film,.70*thin)+seam*vec3(.020,.068,.077);
+ float narrowShoal=soft(.003,.019,depth)*(1.-soft(.037,.104,depth));
+ body=mix(body,film,.70*thin)+seam*vec3(.020,.068,.077)+narrowShoal*vec3(.004,.027,.031)*(.68+.32*(1.-tide));
  body=mix(body,vec3(.90,.935,.91),bubbles);
  vec3 waterLight=mix(terrainLight,grade(vec3(1.)),soft(.008,.116,depth));
  gl_FragColor=vec4(mix(sand*terrainLight,body*waterLight,wet),1.);

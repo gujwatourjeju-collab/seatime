@@ -35,7 +35,7 @@ window.createWestFlat=(ctx,onReady)=>{
   const flood=clamp(cm/250), front=shore+.64*waterProgress(flood);
   if(!tried){tried=true;hydro=window.createWestWater?.(ctx,[land,water]);}
   if(hydro?.(w,h,flood,time,light,showFoam,[X(0)/w,Y(0)/h,pw/w,ph/h],wx)){ctx.canvas.dataset.westSurface='depth-wave';return true;}
-  software ||= window.createWestWaterSoft?.(ctx,[land,water]);
+  software ||= window.createWestWaterSoft?.(ctx,[land,water],{bedType:'westFlat'});
   if(software?.(w,h,flood,time,light,showFoam,[X(0)/w,Y(0)/h,pw/w,ph/h],wx)){ctx.canvas.dataset.westSurface='depth-wave-soft';return true;}
   ctx.canvas.dataset.westSurface='simple-fallback';
   const W=water.naturalWidth,H=water.naturalHeight,top=Y(horizon),bottom=Y(horizon+.78);

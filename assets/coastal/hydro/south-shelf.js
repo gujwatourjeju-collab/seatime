@@ -17,7 +17,7 @@ window.southShelfWaterline=(w,h,cm,x)=>{
  const u=(x-ox)/W,tide=Math.max(0,Math.min(1,cm/250));
  const still=shore+.205*tide**1.08+rockLip(u)*(1-.20*tide)
   -(.006+.014*tide)*Math.sin(11.7*u+.8)-(.002+.008*tide)*Math.sin(26*u+1.7)-.0025*Math.sin(61*u+2.4);
- return oy+(still-.019)*H;
+ return oy+(still-.039)*H;
 };
 window.createSouthShelf=(ctx,onReady)=>{
  for(const im of [bed,ripple])if(!im.complete)im.addEventListener('load',onReady,{once:true});
@@ -28,7 +28,7 @@ window.createSouthShelf=(ctx,onReady)=>{
   const W=bed.naturalWidth*scale,H=bed.naturalHeight*scale;
   const fit=[.50*(1-W/w),.61*(1-H/h),W/w,H/h];
   draw ||= window.createWestWaterSoft(ctx,[bed,ripple],{
-   horizon,shore,reach:.205,profile:rockLip,
+   horizon,shore,reach:.205,profile:rockLip,bedType:'southShelf',
    palette:[[91,131,128],[48,102,126],[28,75,110]]
   });
   const ok=draw(w,h,Math.max(0,Math.min(1,cm/250)),t,light,foam,fit,wx);

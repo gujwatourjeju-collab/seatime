@@ -11,7 +11,7 @@ const c={origin,sku,uid,mode:'play-licensed-fixture-v1',api:'fake-api',service:'
 const account=await playAccountId(uid);
 const authUser={id:uid,app_metadata:{play_purchase_qa:true}};
 const expiry=new Date(now+3600000).toISOString();
-const purchase={kind:'androidpublisher#subscriptionPurchaseV2',testPurchase:{},subscriptionState:'SUBSCRIPTION_STATE_ACTIVE',externalAccountIdentifiers:{obfuscatedExternalAccountId:account},lineItems:[{productId:sku,expiryTime:expiry}]};
+const purchase={kind:'androidpublisher#subscriptionPurchaseV2',testPurchase:{},subscriptionState:'SUBSCRIPTION_STATE_ACTIVE',externalAccountIdentifiers:{obfuscatedExternalAccountId:account},lineItems:[{productId:sku,expiryTime:expiry,offerDetails:{basePlanId:'monthly'},autoRenewingPlan:{autoRenewEnabled:true}}]};
 function request(body={purchase_token:token},auth='Bearer mock.zz.zzzzzzzzzzzzzzzzz'){
  return new Request(origin+'/functions/v1/google-receipt-release-qa',{method:'POST',headers:{authorization:auth,'content-type':'application/json'},body:JSON.stringify(body)});
 }
@@ -67,9 +67,9 @@ test('unmarked live, wrong owner, wrong SKU, linked and expired receipts never p
  const cases=[
   {...purchase,testPurchase:undefined},
   {...purchase,externalAccountIdentifiers:{obfuscatedExternalAccountId:'wrong'}},
-  {...purchase,lineItems:[{productId:'wrong',expiryTime:expiry}]},
+  {...purchase,lineItems:[{...purchase.lineItems[0],productId:'wrong'}]},
   {...purchase,linkedPurchaseToken:'older'},
-  {...purchase,lineItems:[{productId:sku,expiryTime:new Date(now-1).toISOString()}]},
+  {...purchase,lineItems:[{...purchase.lineItems[0],expiryTime:new Date(now-1).toISOString()}]},
   {...purchase,subscriptionState:'SUBSCRIPTION_STATE_PENDING'},
  ];
  for(const x of cases){const s=simulate({purchase:x});assert.equal((await s.run()).status,422);assert.equal(s.calls.length,3);}
@@ -82,5 +82,17 @@ test('only successful checked persistence returns a test entitlement; repeat is 
 test('receipt replay owned by another account and DB errors fail closed',async ()=>{
  for(const [opts,status] of [[{boundOther:other},409],[{rpc_status:500},503],[{google_status:403},503]]){
   const s=simulate(opts);assert.equal((await s.run()).status,status);assert.equal(s.ledger.size,0);
+ }
+});
+
+test('only the undiscounted monthly auto-renewing base plan can grant an isolated entitlement',async ()=>{
+ const line=purchase.lineItems[0];
+ for(const patch of [
+  {offerDetails:undefined}, {offerDetails:{basePlanId:'annual'}},
+  {offerDetails:{basePlanId:'monthly',offerId:'introductory'}},
+  {autoRenewingPlan:undefined,prepaidPlan:{}}, {autoRenewingPlan:{installmentDetails:{}}},
+ ]){
+  const s=simulate({purchase:{...purchase,lineItems:[{...line,...patch}]}});
+  assert.equal((await s.run()).status,422);assert.equal(s.calls.length,3);
  }
 });

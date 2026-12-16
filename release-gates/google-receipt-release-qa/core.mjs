@@ -1,6 +1,6 @@
 import { planPlay } from '../receipt-policy.mjs';
 const PROJECT='https://zvpyqqrtljiuoswchlfu.supabase.co';
-const PACKAGE='com.badangttae.app', PRODUCT='pro_monthly';
+const PACKAGE='com.badangttae.app', PRODUCT='pro_monthly', BASE_PLAN='monthly';
 const SCOPE='https://www.googleapis.com/auth/androidpublisher';
 const TOKEN='https://oauth2.googleapis.com/token';
 const TEST='play-licensed-fixture-v1';
@@ -59,7 +59,12 @@ export function verifyQA(c,fetcher=fetch,now=()=>Date.now()){
    const p=await res.json();
    if(p?.kind!=='androidpublisher#subscriptionPurchaseV2'||!p.testPurchase||typeof p.testPurchase!=='object'||Array.isArray(p.testPurchase))return result('TEST_RECEIPT_REQUIRED',422);
    if(p.linkedPurchaseToken!=null)return result('REPLACEMENT_UNSUPPORTED',422);
-   const plan=await planPlay(p,{uid:user.id,product:PRODUCT,now:now()});
+   const eligible=(Array.isArray(p.lineItems)?p.lineItems:[]).filter(item=>item?.productId===PRODUCT
+     &&item.offerDetails?.basePlanId===BASE_PLAN
+     &&!Object.hasOwn(item.offerDetails,'offerId')
+     &&item.autoRenewingPlan&&typeof item.autoRenewingPlan==='object'&&!Array.isArray(item.autoRenewingPlan)
+     &&!item.autoRenewingPlan.installmentDetails&&!item.prepaidPlan);
+   const plan=await planPlay({...p,lineItems:eligible},{uid:user.id,product:PRODUCT,now:now()});
    if(!plan)return result('RECEIPT_REJECTED',422);
    const claim=await fetcher(PROJECT+'/rest/v1/rpc/play_receipt_release_qa_claim',{method:'POST',headers:{apikey:c.service,Authorization:'Bearer '+c.service,'Content-Type':'application/json'},
     body:JSON.stringify({subject:user.id,receipt_hash:await hash('play:test:'+PACKAGE+':'+body.purchase_token),sku:PRODUCT,valid_until:new Date(plan.expiresAt).toISOString()}),redirect:'error',signal:AbortSignal.timeout(7000)});

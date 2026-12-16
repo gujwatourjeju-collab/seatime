@@ -192,16 +192,18 @@ const scaleZ=.51;
 function surfaceY(y,cm){return y+(134-cm)*scaleZ}
 // The larger stones in the field photo are the battered footing, not a taller
 // wall. Build them once from the existing centreline; each tide only clips them.
-const foundationFaces=[];
-function buildFoundation(count,trace,start,end,sign,radial,isRing){
- const edge=[21,12,3,0],sections=[];
+const foundationFaces=[],previousFoundationFaces=[];
+function buildFoundation(count,trace,start,end,sign,radial,isRing,raised){
+ const edge=raised?[21,7.5,3,0]:[21,12,3,0],sections=[];
  for(let i=0;i<=count;i++){
   const t=i/count,u=start+(end-start)*t,here=trace(u),pre=trace(u-.001),post=trace(u+.001);
   const dx=post[0]-pre[0],dy=(post[1]-pre[1])*3.5,n=Math.hypot(dx,dy)||1;
   const taper=smoothstepPath(t/.11)*smoothstepPath((1-t)/.14);
   const crag=.67+.14*sin(u*78)+.12*cos(u*163)+.055*sin(u*410);
   const nx=sign*dy/n,ny=sign*-dx/n, sill=(isRing?146:139)+6*sin(u*21)+taper*7;
-  const stages=[sill,sill-20-5*crag,sill-53-12*crag,sill-98-6*sin(u*69)];
+  // Pull just the shoulder upward. The bottom two rows, crown, and centreline stay fixed.
+  const stages=raised?[sill+23,sill-2-3*crag,sill-53-12*crag,sill-98-6*sin(u*69)]
+   :[sill,sill-20-5*crag,sill-53-12*crag,sill-98-6*sin(u*69)];
   sections.push(stages.map((height,j)=>{
    const width=15.1+taper*radial*crag*(1-edge[j]/22);
    return {x:here[0]+nx*width,y:here[1]+ny*(15.1*.36+(width-15.1)*.86)+(134-height)*scaleZ,h:height};
@@ -210,19 +212,25 @@ function buildFoundation(count,trace,start,end,sign,radial,isRing){
  for(let j=0;j<sections.length-1;j++){
   const t=(j+.5)/count;
   const strength=smoothstepPath(t/.13)*smoothstepPath((1-t)/.18);
-  if(strength>0)foundationFaces.push({a:sections[j],b:sections[j+1],seed:j+(isRing?6300:6790),strength});
+  if(strength>0)(raised?foundationFaces:previousFoundationFaces).push({a:sections[j],b:sections[j+1],seed:j+(isRing?6300:6790),strength});
  }
 }
 const outerRingPoint=u=>{const a=2*PI*u;return [281+216*cos(a)+5*sin(3*a),1084+62*sin(a)-6*cos(a)]};
 const approachPoint=u=>[448+442*u,1028-25*sin(PI*u)+22*u];
-buildFoundation(25,outerRingPoint,.014,.493,1,50,true);
-buildFoundation(10,approachPoint,.003,.55,-1,47,false);
+for(const raised of [false,true]){
+ buildFoundation(25,outerRingPoint,.014,.493,1,50,true,raised);
+ buildFoundation(10,approachPoint,.003,.55,-1,47,false,raised);
+}
 const sectionMix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,h:a.h+(b.h-a.h)*t});
-function footingContour(cm,detailed){
- if(cm>=166)return;
- for(const {a,b,seed,strength} of foundationFaces){
+function footingContour(cm,detailed,raised,frontPass=false){
+ if(cm>=(raised?189:166))return;
+ const faces=raised?foundationFaces:previousFoundationFaces;
+ for(const {a,b,seed,strength} of faces){
   const stone=rand(seed),sand=rand(seed+99);
   for(let course=0;course<3;course++){
+   // The ring's near shoulder owns the foreground pixels; its original flat
+   // wall mustn't cover the higher lip. Keep the entrance crown in front.
+   if(frontPass!==(raised&&seed<6790&&course===0))continue;
    const P=a[course],Q=b[course],p=a[course+1],q=b[course+1];
    if(cm>=P.h&&cm>=Q.h)continue;
    // Clip the four-point elevation polygon to the same rendered water level.
@@ -385,7 +393,7 @@ function stones(cm,actual,opening,detailed,plinth){
  const Y=surfaceY(y,contactCm)+max(0,-dz);
  g.fillStyle='rgba(0,24,31,'+(.29*wet)+')';g.beginPath();g.ellipse(m-4,Y+4,abs(px)+17,abs(py)+6,0,0,PI*2);g.fill()
  }
- if(plinth)footingContour(cm,detailed);
+ if(plinth)footingContour(cm,detailed,plinth!=='low');
  for(const {a,b,id,k,l,m,y,top} of blocks){
  const contactCm=contactTideAt(id,top,cm,actual,pathPlane,dividerPlane,relief);
  const dz=(top-contactCm)*scaleZ,wet=clamp(1+dz/11);if(!wet)continue;
@@ -431,6 +439,7 @@ function stones(cm,actual,opening,detailed,plinth){
  if(k>.46)footing(id+1000,m+px*Math.sign(py)*.85,y+abs(py)+30+6*l,cm-15);
  footing(id,m+px*Math.sign(py),y+abs(py)+41,cm);
  }
+ if(plinth==='high')footingContour(cm,detailed,true,true);
 }
 // Only the exposed, seaward faces shed foam. Project the outward normal
 // into the same compressed depth axis as the masonry.
@@ -765,7 +774,7 @@ window.paintGimnyeong=function(ctx,o){
   if(o.previewSharedWater)window.kimnyeongCanvasWater?.(c,diffuse,horizon/sceneHeight,cm,clock,L,o.previewWeather);
  }
  const detailed=!!materials&&!o.opening&&o.nativeRockDetail!==false;
- stones(cm,actual,!!o.opening,detailed,!o.opening&&o.nativeWallFooting!==false);life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
+ stones(cm,actual,!!o.opening,detailed,!o.opening&&o.nativeWallFooting!==false&&(o.nativeWallFooting==='low'?'low':'high'));life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

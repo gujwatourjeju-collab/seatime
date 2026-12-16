@@ -132,7 +132,10 @@ body.zen-mode #coastal-gauge>#gauge-high-label{transform:translate(-50%,-145%)}
 body.zen-mode #coastal-gauge>#gauge-low-label{transform:translate(-50%,145%)}
 #ocean.coastal-active~#coastal-gauge>#gauge-dot{visibility:hidden}
 
-#ad-banner[hidden]{display:none!important}
+.bt-detail-ad[hidden]{display:none!important}
+.bt-detail-ad{flex:none;display:flex;align-items:center;gap:.65rem;margin:8px auto 4px;padding:.65rem .8rem;width:min(calc(100% - 28px),420px);border:1px solid #a6cbd12d;border-radius:10px;background:#0d2330;color:#c9dee3;font-size:.77rem;line-height:1.35}
+.bt-detail-ad-label{flex:none;padding:.08rem .34rem;color:#eaf5f6;border:1px solid #b3d3da5c;border-radius:4px;font-weight:700}
+body:not([data-entry="main"]) .bt-detail-ad,body.zen-mode .bt-detail-ad{display:none!important}
 #ocean.coastal-welcome~#coastal-gauge{visibility:hidden}
 #app:has(#coastal-station[hidden]) #hero{margin:0;justify-content:flex-start;padding-top:clamp(58px,18dvh,160px)}
 /* Quiet shared typography and a separate right-hand gauge lane. */
@@ -1722,7 +1725,7 @@ body[data-entry="loading"] #splash-status::before{
 }
 body:not([data-entry="main"]) #app,
 body:not([data-entry="main"]) #app *,
-body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
+body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn){
   visibility:hidden!important;pointer-events:none
 }
 
@@ -1836,7 +1839,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 #header #fav-star:focus-visible{outline:2px solid currentColor;outline-offset:-5px;border-radius:9px}
 </style>
 <!-- AdSense -->
-<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6779126825041569" crossorigin="anonymous"></script>
+<script src="assets/ads/detail-placement.js?v=mock1"></script>
 
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" sizes="180x180" href="logo.png">
@@ -2109,6 +2112,10 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
       <button type="button" onclick="openTideGraph()">하루 조석</button>
       <button type="button" class="coastal-record" onclick="openLogSheet()">수위 기록</button>
     </div>
+    <aside class="bt-detail-ad" id="bt-detail-ad" data-ad-placement="coastal_detail_inline" hidden aria-labelledby="bt-detail-ad-label">
+      <span class="bt-detail-ad-label" id="bt-detail-ad-label">광고</span>
+      <span>테스트 자리 · 실제 광고 미노출</span>
+    </aside>
     <div id="footer">
       <div class="credit" id="last-update"></div>
     </div>
@@ -2579,18 +2586,24 @@ const VAPID_PUBLIC='BOjGmff0uphqOEfgGYezZ_gal5j-ZFp_Fu1Q8JFAgbi0yH05efGAV5aQR3BJ
 
 /* ═══ Pro 구독 관리 ═══ */
 let _userPlan='free'; // 'free' | 'pro'
+let _detailAdReady=false;
+function setDetailAdReady(ready){_detailAdReady=ready===true;window.__btAdPlacement?.sync();}
+function clearDetailAdPlan(){window.__btAdPlacement?.beginPlan();}
 function isPro(){return _userPlan==='pro';}
 
 async function loadUserPlan(userId){
+  const ticket=window.__btAdPlacement?.beginPlan();
   // localStorage 캐시 먼저 (즉시 반영)
   const cached=localStorage.getItem('plan_'+userId);
   if(cached==='pro')_userPlan='pro';
   // Supabase RPC로 최신 상태 확인
   try{
     const{data,error}=await supabaseClient.rpc('get_user_plan',{p_user_id:userId});
-    if(!error&&data){
+    if(currentUser?.id!==userId)return;
+    if(!error&&(data==='free'||data==='pro')){
       _userPlan=data;
       localStorage.setItem('plan_'+userId,data);
+      window.__btAdPlacement?.settlePlan(ticket,data);
     }
   }catch(e){console.warn('plan 조회 실패',e);}
   updateProUI();
@@ -2602,7 +2615,7 @@ function updateProUI(){
     el.style.display=isPro()?'none':'';
   });
   // 광고 표시/숨김
-  if(typeof syncAdBanner==='function')syncAdBanner();
+  window.__btAdPlacement?.sync();
   // 드로어 PRO 버튼 (Free면 보이기)
   const proBtn=document.getElementById('drawer-pro-btn');
   if(proBtn)proBtn.style.display=isPro()?'none':'';
@@ -3679,6 +3692,7 @@ async function purchasePro(){
       const verified=await verifyPurchase(result.purchaseToken);
       if(verified){
         _userPlan='pro';
+        clearDetailAdPlan();
         localStorage.setItem('plan_'+currentUser.id,'pro');
         updateProUI();
         closeProSheet();
@@ -4052,6 +4066,7 @@ async function selectStation(name,{restore=false}={}){
   gaugeScrub.removeAttribute('data-ready');
   const station=getStation(name);
   if(!station)return;
+  setDetailAdReady(false);
   const entering=document.body.dataset.entry!=='main';
   if(entering){
     document.getElementById('startup-station').hidden=true;
@@ -4177,6 +4192,7 @@ function renderStartupCachedTide(name){
   return true;
 }
 async function loadTide(name,{quiet=false}={}){
+  if(!quiet)setDetailAdReady(false);
   if(_tideAC)_tideAC.abort();
   _tideAC=new AbortController();
   const tideSignal=_tideAC.signal;
@@ -4531,6 +4547,7 @@ function renderTide(data,name,isToday,isRealToday){
       <div class="tr-alarm">${alarmBtn}</div>
     </div>`;
   }).join('');
+  setDetailAdReady(currentStation===name&&displayedTides.length>0);
 }
 
 const _tideAlarms={};
@@ -4584,6 +4601,7 @@ function toggleTideAlarm(btn,time,type,dateStr){
 }
 
 function showLoading(){
+  setDetailAdReady(false);
   const rows=Array.from({length:5},(_,i)=>`<div class="skel-row" style="animation-delay:${i*.1}s">
     <div class="skel-block" style="width:20px;height:20px;border-radius:50%"></div>
     <div style="flex:1;display:flex;flex-direction:column;gap:6px">
@@ -4594,7 +4612,7 @@ function showLoading(){
   </div>`).join('');
   document.getElementById('tide-list').innerHTML=rows;
 }
-function showError(msg){document.getElementById('tide-list').innerHTML=`<div class="err-msg">⚠ ${msg}<br><button class="retry-btn" onclick="refresh()">다시 시도</button></div>`;document.getElementById('hero-inner').style.display='none';}
+function showError(msg){setDetailAdReady(false);document.getElementById('tide-list').innerHTML=`<div class="err-msg">⚠ ${msg}<br><button class="retry-btn" onclick="refresh()">다시 시도</button></div>`;document.getElementById('hero-inner').style.display='none';}
 
 /* 날씨 */
 const WIND_DIRS=["북","북동","동","남동","남","남서","서","북서"];
@@ -4608,6 +4626,7 @@ const wxTTL=600000;
 function wxDate(offset=0){return new Date(Date.now()+32400000+offset*86400000).toISOString().slice(0,10);}
 function clearWx(label){
   currentWeatherDetail=null;wxSnapshot=null;
+  window.__btAdPlacement?.sync();
   window.__app.marineData=null;window.__app.currentWaveHeight=null;
   $('hdr-wx').textContent=label;$('wx-text').textContent=label;$('wx-icon').style.display='none';
   if($('wx-sheet')?.classList.contains('open'))openWeatherSheet({retry:false});
@@ -4729,6 +4748,7 @@ async function loadWeather(lat,lng,force=false){
     wx.textContent=d.name+' '+wxTemp;
     if(heroWxEl){heroWxEl.style.display='none';}}
     $('weather').classList.add('show');
+    window.__btAdPlacement?.sync();
     if($('wx-sheet').classList.contains('open'))openWeatherSheet();
     // Free-plan preview: forecasts are not buoy readings and no unsupported marine values are rendered.
     window.__app.marineData=null;window.__app.currentWaveHeight=null;
@@ -5854,6 +5874,7 @@ async function hardRefresh(){
 }
 function drawerLogout(){
   if(!confirm('로그아웃할까요?'))return;
+  clearDetailAdPlan();
   supabaseClient.auth.signOut().then(()=>{
     currentUser=null;
     _userPlan='free';
@@ -6256,6 +6277,7 @@ supabaseClient.auth.getSession().then(({data:{session}})=>{
 });
 supabaseClient.auth.onAuthStateChange((_,session)=>{
   if(session?.user){onAuthSuccess(session.user);if(_swReg)subscribePush(_swReg);}
+  else clearDetailAdPlan();
 });
 
 </script>
@@ -6291,33 +6313,27 @@ supabaseClient.auth.onAuthStateChange((_,session)=>{
   </svg>
 </button>
 
-<!-- AdSense 하단 배너 (Free 유저만) -->
-<div id="ad-banner" hidden style="
-  position:fixed;bottom:0;left:0;right:0;z-index:999;
-  text-align:center;background:rgba(0,0,0,.85);
-  padding:4px 0;height:50px;display:flex;align-items:center;justify-content:center;
-">
-  <ins class="adsbygoogle" id="ad-slot"
-    style="display:inline-block;width:320px;height:50px"
-    data-ad-client="ca-pub-6779126825041569"
-    data-ad-slot="XXXXXXXXXX"></ins>
-</div>
 <script>
-function syncAdBanner(){
-  const banner=document.getElementById('ad-banner');
-  const slot=document.getElementById('ad-slot');
-  if(!banner||!slot)return;
-  const filled=slot.dataset.adStatus==='filled'&&!(typeof isPro==='function'&&isPro());
-  banner.hidden=!filled;
-  document.documentElement.style.setProperty('--ad-h',filled?'58px':'0px');
-}
-function hideAdsForPro(){syncAdBanner();}
-const adSlot=document.getElementById('ad-slot');
-if(adSlot&&/^\d+$/.test(adSlot.dataset.adSlot||'')){
-  new MutationObserver(syncAdBanner).observe(adSlot,{attributes:true,attributeFilter:['data-ad-status']});
-  setTimeout(()=>{try{(window.adsbygoogle=window.adsbygoogle||[]).push({});}catch(e){}},2000);
-}
-syncAdBanner();
+(()=>{
+ const slot=document.getElementById('bt-detail-ad'),mini=document.getElementById('mini-loader'),sheet=document.getElementById('sheet');
+ const policy=window.BadangttaeAdPlacement;
+ if(!policy||!slot)return;
+ window.__btAdPlacement=policy.create({
+   enabled:policy.isLocalPreview(location.hostname,location.search),
+   readContext:()=>({
+     entry:document.body.dataset.entry,detail:!document.body.classList.contains('zen-mode'),
+     dataReady:_detailAdReady&&!!currentWeatherDetail&&!!wxSnapshot?.key.startsWith(currentStation+'|')&&wxSnapshot.key.endsWith('|'+wxDate(selectedDateOffset)),
+     loading:mini.classList.contains('show'),sheetOpen:sheet.classList.contains('open'),
+     viewerPresent:!!currentUser,proEntitlement:isPro(),foreground:!document.hidden
+   }),
+   render:visible=>{slot.hidden=!visible;}
+ });
+ const sync=()=>window.__btAdPlacement.sync(),observer=new MutationObserver(sync);
+ observer.observe(document.body,{attributes:true,attributeFilter:['class','data-entry']});
+ observer.observe(mini,{attributes:true,attributeFilter:['class']});
+ observer.observe(sheet,{attributes:true,attributeFilter:['class']});
+ document.addEventListener('visibilitychange',sync);
+})();
 </script>
 
 <script src="assets/coastal/hydro/coastal-wave.js?v=shorelight1"></script>

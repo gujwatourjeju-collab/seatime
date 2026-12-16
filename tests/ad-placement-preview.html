@@ -1,0 +1,27 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>바당때 광고 자리 검수</title>
+<style>
+*{box-sizing:border-box}body{background:#0a1720;color:#e6f0f3;font:16px/1.5 system-ui;margin:0;display:grid;justify-content:center;padding:20px}
+main{width:min(100%,440px)}section,aside{margin:8px 0;padding:12px 15px;border:1px solid #a6cbd131;border-radius:10px;background:#0d2330}
+aside[hidden],main[hidden]{display:none}aside{font-size:.77rem;color:#c9dee3}aside b{border:1px solid #b3d3da5c;border-radius:4px;padding:2px 5px;margin-inline-end:8px}
+label{display:inline-flex;align-items:center;gap:5px;margin:6px}select{font:inherit}h1,p{margin:8px 0}
+</style><main hidden><h1>광고 자리 검수</h1><p>아래는 테스트용 값입니다. 실제 광고나 광고 요청은 없습니다.</p>
+<label>이용권 <select id="plan"><option value="unknown">확인 중</option><option value="free">확인된 무료</option><option value="pro">PRO</option><option value="guest">로그아웃</option></select></label>
+<label>화면 <select id="view"><option value="detail">상세</option><option value="simple">단순</option><option value="startup">시작</option><option value="region">지역 전환</option></select></label>
+<section aria-label="예시 조건"><div>예상 수위 155cm</div><div>파고 0.4m · 수온 18.4°C</div></section>
+<aside hidden id="card" aria-label="광고"><b>광고</b>테스트 자리 · 실제 광고 미노출</aside></main>
+<p id="unavailable">로컬 주소에서 ?adPreview=1을 붙여 열어주세요.</p>
+<script src="../assets/ads/detail-placement.js"></script><script>
+(()=>{
+ const policy=window.BadangttaeAdPlacement;
+ if(!policy.isLocalPreview(location.hostname,location.search))return;
+ const $=id=>document.getElementById(id);
+ document.querySelector('main').hidden=false;$('unavailable').hidden=true;
+ const placement=policy.create({enabled:true,render:show=>{$('card').hidden=!show},readContext:()=>({
+  entry:$('view').value==='startup'?'loading':'main',detail:$('view').value==='detail',
+  dataReady:$('view').value==='detail',loading:$('view').value==='region',sheetOpen:false,
+  viewerPresent:$('plan').value!=='guest',proEntitlement:$('plan').value==='pro',foreground:!document.hidden
+ })});
+ $('plan').onchange=()=>placement.settlePlan(placement.beginPlan(),$('plan').value);
+ $('view').onchange=()=>placement.sync();document.addEventListener('visibilitychange',()=>placement.sync());
+})();
+</script></html>

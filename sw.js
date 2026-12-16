@@ -1,8 +1,9 @@
-const CACHE = 'badangttae-v115';
+const CACHE = 'badangttae-v115-admock1';
 const SHELL = '/seatime/index.html';
 const SHELL_MARKER = 'data-app-shell="coastal-modern"';
 const API_CACHE = 'badangttae-api-v2';
 const ASSETS = [
+  '/seatime/assets/ads/detail-placement.js?v=mock1',
   '/seatime/assets/marine/marine.js?v=3',
   '/seatime/assets/marine/buoys.json',
   '/seatime/assets/brand/loader-dcb19861.png',

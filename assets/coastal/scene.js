@@ -835,9 +835,20 @@ return {ready, canOpen:true, renderPhotoLife(frame){
   const oldW=width,oldH=height,oldShore=shore,ss=shellSeat,cs=companionSeat;
   width=frame.width;height=frame.height;shore=frame.region;time=frame.elapsed;
   displayedWind=frame.wind;waveDirection=frame.windDirection;photoLife=true;photoDryY=frame.dryY;
-  const top=Math.max(0,frame.waterTop),floor=Math.min(height,frame.waterBottom);
+  const top=Math.max(0,frame.waterTop),edge=frame.waterBottomAt;
+  let floor=Math.min(height,frame.waterBottom),contour=null;
+  if(typeof edge==='function'){
+    contour=[];
+    for(let i=0;i<=64;i++){
+      const x=width*i/64,y=Math.max(top,Math.min(height,edge(x)));
+      contour.push([x,y]);floor=Math.max(floor,y);
+    }
+  }
   if(floor-top>30){
-    drawing.save();drawing.beginPath();drawing.rect(0,top,width,floor-top);drawing.clip();
+    drawing.save();drawing.beginPath();
+    if(contour){drawing.moveTo(0,top);for(const [x,y] of contour)drawing.lineTo(x,y);drawing.lineTo(width,top);drawing.closePath();}
+    else drawing.rect(0,top,width,floor-top);
+    drawing.clip();
     drawing.globalAlpha=frame.light==='night'?.49:.82;
     underwater(top,floor-top);drawing.restore();
   }

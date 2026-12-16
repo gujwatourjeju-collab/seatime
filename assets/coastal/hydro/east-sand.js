@@ -10,6 +10,13 @@ function sandEdge(x){
  const q=Math.min(lip.length-1.0001,Math.max(0,x*(lip.length-1))),i=Math.floor(q);
  return lip[i]+(lip[i+1]-lip[i])*(q-i)-shore;
 }
+window.eastSandWaterline=(w,h,cm,x)=>{
+ const H=Math.max(w/1448,h/1086)*1086,W=H*(1448/1086),ox=.49*(w-W),oy=.58*(h-H);
+ const u=(x-ox)/W,tide=Math.max(0,Math.min(1,cm/250));
+ const still=shore+.161*tide**1.08+sandEdge(u)*(1-.20*tide)
+   -(.006+.014*tide)*Math.sin(11.7*u+.8)-(.002+.008*tide)*Math.sin(26*u+1.7)-.0025*Math.sin(61*u+2.4);
+ return oy+(still-.019)*H;
+};
 window.createEastSand=(ctx,onReady)=>{
  for(const im of [land,water])if(!im.complete)im.addEventListener('load',onReady,{once:true});
  let draw;

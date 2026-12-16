@@ -1,9 +1,9 @@
 (()=>{'use strict';
 const baseURL=document.currentScript.src,c=layer(851,1848),sea=document.createElement('canvas'),{cos,sin,PI,abs,max,min}=Math;
-let weather,wind,level,t,water,rainy,clock=0;
+let weather,wind,level,horizonLevel,t,water,rainy,clock=0;
 const clamp=x=>min(1,max(0,x)),rand=i=>{let q=sin(i*123.73+4)*43758.212;return q-Math.floor(q)};
 const sceneHeight=1848, seaTop=675, seaBottom=1515, photoHorizon=741;
-const horizonY=()=>photoHorizon+(0.5-level)*112;
+const horizonY=()=>photoHorizon+(0.5-horizonLevel)*112;
 function waterSurface(canvas,photo){
 const gl=canvas.getContext('webgl',{alpha:false,antialias:false});if(!gl)return null;
 const program=gl.createProgram();
@@ -811,7 +811,15 @@ window.paintGimnyeong=function(ctx,o){
  try{
  const actual=max(0,min(300,o.cm));
  const cm=renderTideCm(actual);
- level=clamp((cm-48)/172);t=o.elapsed;wind=o.wind;dir=-sin((o.direction??45)*PI/180);
+ level=clamp((cm-48)/172);horizonLevel=level;
+ // Preserve the calibrated range and the opening. Only the outer horizon
+ // continues to move; water-contact, cliffs and wall elevations are unchanged.
+ if(!o.opening){
+   const tail=d=>29/172*(1-Math.exp(-d/29));
+   if(actual<48)horizonLevel=-tail(48-actual);
+   else if(actual>220)horizonLevel=1+tail(actual-220);
+ }
+ t=o.elapsed;wind=o.wind;dir=-sin((o.direction??45)*PI/180);
  const w=o.code;
  weather=w>=95?'뇌우':w>=85||w>=71&&w<80?'눈':w>=51?'비':w>=45?'안개':w===3?'흐림':w?'구름 조금':'맑음';
  rainy=w>=51&&weather!=='눈';

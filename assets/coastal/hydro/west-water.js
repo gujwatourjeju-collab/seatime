@@ -24,7 +24,7 @@ void main(){
  vec2 p=(view-framing.xy)/framing.zw;
  vec3 land=texture2D(bedTex,p).rgb;
  float t=time;
- float front=.266+.64*pow(tide,1.44);
+ float front=.266+.64*(.18*tide+.82*pow(tide,1.44));
  float shoal=p.y-front
     +( .006+tide*.014 )*sin(p.x*11.7+.8)
     +( .002+tide*.008 )*sin(p.x*26.+1.7)

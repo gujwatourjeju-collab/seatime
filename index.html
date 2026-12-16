@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <link rel="preload" href="assets/coastal/jeju-west.webp" as="image" fetchpriority="high">
-<link rel="preload" href="assets/coastal/scene.js?v=hydro4" as="script">
+<link rel="preload" href="assets/coastal/scene.js?v=tidecont1" as="script">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="바당때">
 
@@ -3533,9 +3533,10 @@ function predictGaugePosition(percent,previous,next){
   const phase=Math.acos(1-2*fraction)/Math.PI;
   const start=toMins(previous),finish=toMins(next);
   const minutes=Math.round(start+(finish-start)*phase);
-  const level=Math.round(Math.min(previous.level,next.level)+Math.abs(next.level-previous.level)*percent/100);
+  const exactLevel=Math.min(previous.level,next.level)+Math.abs(next.level-previous.level)*percent/100;
+  const level=Math.round(exactLevel);
   const day=minutes<0?'어제 ':minutes>=1440?'내일 ':'';
-  return {level,time:day+minsToTime(minutes)};
+  return {level,exactLevel,time:day+minsToTime(minutes)};
 }
 function moveGaugePreview(event){
   if(!gaugeDrag||event.pointerId!==gaugeDrag.id)return;
@@ -4327,6 +4328,21 @@ function calcLive(data){
   return Math.round(past.level+(future.level-past.level)*(1-Math.cos(prog*Math.PI))/2);
 }
 
+// The illustration can move between displayed centimetres without changing any
+// tide numbers, alerts, or forecast calculations shown by the app.
+function coastalVisualLevel(context,ms){
+  const series=context.visualSeries;
+  if(!series?.length)return context.level;
+  const kst=new Date(ms+9*3600000);
+  const minute=kst.getUTCHours()*60+kst.getUTCMinutes()+kst.getUTCSeconds()/60+kst.getUTCMilliseconds()/60000;
+  const i=series.findIndex(e=>e[0]>minute);
+  if(i===0)return series[0][1];
+  if(i<0)return series[series.length-1][1];
+  const [a,lo]=series[i-1],[b,hi]=series[i];
+  if(b<=a)return lo;
+  const p=Math.max(0,Math.min(1,(minute-a)/(b-a)));
+  return lo+(hi-lo)*(1-Math.cos(p*Math.PI))*.5;
+}
 function blendTides(d1,d2,w1,w2,tc,isToday){
   const t1=d1.filter(d=>!d.isCurrent),t2=d2.filter(d=>!d.isCurrent),cur=d1.find(d=>d.isCurrent)||d2.find(d=>d.isCurrent);
   const used1=new Set(),used2=new Set(),bl=[];
@@ -4463,7 +4479,8 @@ function renderTide(data,name,isToday,isRealToday){
     updateGaugeLabels(data,cur);
     // 현재 조석 컨텍스트 저장
     currentTideContext={
-      level:cur.level,high:maxL,low:minL,isFalling,station:name,visualLow:dayMinL,
+      level:cur.level,high:maxL,low:minL,isFalling,station:name,visualLow:dayMinL,visualHigh:dayMaxL,
+      visualSeries:allTidesForGauge.filter(d=>Number.isFinite(d.level)).map(d=>[toMins(d),d.level]),
       highTime:nearHigh?nearHigh.time:'',lowTime:nearLow?nearLow.time:''
     };
     // 조류 인포 (오늘만)
@@ -6364,17 +6381,17 @@ syncAdBanner();
 
 <script src="assets/coastal/hydro/coastal-wave.js?v=terrain1"></script>
 <script src="assets/coastal/hydro/coastal-foam-motion.js?v=hydro1"></script>
-<script src="assets/coastal/hydro/west-water.js?v=terrain1"></script>
-<script src="assets/coastal/hydro/west-water-soft.js?v=terrain1"></script>
-<script src="assets/coastal/hydro/west-flat.js?v=terrain1"></script>
+<script src="assets/coastal/hydro/west-water.js?v=tidecont1"></script>
+<script src="assets/coastal/hydro/west-water-soft.js?v=tidecont1"></script>
+<script src="assets/coastal/hydro/west-flat.js?v=tidecont1"></script>
 <script src="assets/coastal/hydro/south-shelf.js?v=hydro2"></script>
-<script src="assets/coastal/hydro/east-sand.js?v=hydro2"></script>
-<script src="assets/coastal/hydro/jeju-basalt.js?v=hydro1"></script>
+<script src="assets/coastal/hydro/east-sand.js?v=tidecont1"></script>
+<script src="assets/coastal/hydro/jeju-basalt.js?v=tidecont1"></script>
 <script src="assets/coastal/hydro/weather-lab.js?v=hydro1"></script>
-<script src="assets/coastal/hydro/live-coast.js?v=hydro2"></script>
-<script src="assets/coastal/scene.js?v=hydro4"></script>
+<script src="assets/coastal/hydro/live-coast.js?v=tidecont1"></script>
+<script src="assets/coastal/scene.js?v=tidecont1"></script>
 <script src="assets/coastal/gimnyeong.js?v=7a32656f"></script>
-<script src="assets/coastal/tideglass.js?v=cgfoot4contact"></script>
+<script src="assets/coastal/tideglass.js?v=tidecont1"></script>
 <script>
 (() => {
 'use strict';
@@ -7488,10 +7505,12 @@ function paint(now) {
     return schedule(coastProgress<1);
   }
   if(welcome)return schedule(false);
+  const ms=Date.now();
+  const exactSceneLevel=gaugeDrag?predictGaugePosition(_lastPct,gaugeDrag.interval.previous,gaugeDrag.interval.next).exactLevel:coastalVisualLevel(currentTideContext,ms);
   if(kimnyeong&&currentTideContext.station==='김녕'&&window.paintGimnyeong){
-    const cm=gaugeDrag?predictGaugePosition(_lastPct,gaugeDrag.interval.previous,gaugeDrag.interval.next).level:currentTideContext.level;
+    const cm=Math.round(exactSceneLevel*8)/8;
     const marine=window.__app.marineData?.hourly;
-    const ms=Date.now(),key=new Date(ms+32400000).toISOString().slice(0,13)+':00';
+    const key=new Date(ms+32400000).toISOString().slice(0,13)+':00';
     const i=marine?.time?.indexOf(key)??-1;
     if(Number.isFinite(cm)&&window.paintGimnyeong(ctx,{cm,width,height,wind,dt,elapsed,ms,rise,set,hour,marine,i,
       direction:currentWindDirection,code:currentWeatherCode,cover:lighting.cover,
@@ -7525,7 +7544,7 @@ function paint(now) {
         const weatherShade=snow?'#697f983d':condition==='storm'?'#14213966':/rain|shower|drizzle/.test(condition)?'#233b5154':condition==='cloudy'?'#46617333':null;
         // Use only the tide values already resolved by the live app; do not feed the scene back into forecasts.
         const isGimnyeong=!welcome&&currentStation==='김녕'&&selectedDateOffset===0;
-        const sourceLevel=gaugeDrag?predictGaugePosition(_lastPct,gaugeDrag.interval.previous,gaugeDrag.interval.next).level:currentTideContext.level;
+        const sourceLevel=exactSceneLevel;
         const hasGimnyeongTide=isGimnyeong&&currentTideContext.station==='김녕'&&Number.isFinite(sourceLevel);
         if(hasGimnyeongTide&&!gimnyeongScene&&window.createGimnyeongCoast)gimnyeongScene=window.createGimnyeongCoast();
         const spot=hasGimnyeongTide?gimnyeongScene:null;
@@ -7538,7 +7557,12 @@ function paint(now) {
           if(gimnyeongWaterOffset===null||!moving)gimnyeongWaterOffset=offset;
           else gimnyeongWaterOffset+=(offset-gimnyeongWaterOffset)*(1-Math.exp(-dt*7));
         }else gimnyeongWaterOffset=null;
-        const visualLevel=Math.max(0,Math.min(1,(GAUGE_BOTTOM-horizon/height)/(GAUGE_BOTTOM-GAUGE_TOP)));
+        // The UI gauge uses its adjacent pair, but the coastal image uses one
+        // daily datum so switching to a new high/low pair cannot jump the water.
+        const {visualLow:visualFloor,visualHigh:visualCeiling}=currentTideContext;
+        const hasDatum=currentTideContext.station===currentStation&&visualCeiling>visualFloor&&Number.isFinite(sourceLevel);
+        const visualLevel=Math.max(0,Math.min(1,hasDatum?(sourceLevel-visualFloor)/(visualCeiling-visualFloor):
+          (GAUGE_BOTTOM-horizon/height)/(GAUGE_BOTTOM-GAUGE_TOP)));
         if(!welcome&&!spot&&hydWx&&window.createLiveCoast){
           try{
             liveHydro ||= window.createLiveCoast(ctx,()=>schedule(true));

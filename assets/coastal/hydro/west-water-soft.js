@@ -15,7 +15,7 @@ const sample=(buf,x,y)=>((clamp(y,0,.999999)*buf.height|0)*buf.width+(clamp(x,0,
 window.createWestWaterSoft=(target,[land,water],cfg={})=>{
  const hzn=cfg.horizon??.230, shoreBase=cfg.shore??.266, tideReach=cfg.reach??.64;
  const palette=cfg.palette??[shallowRGB,shelfRGB,oceanRGB];
- const bankProfile=cfg.profile, south=!!bankProfile, basalt=!!cfg.photoBasalt;
+ const bankProfile=cfg.profile, south=!!bankProfile, basalt=!!cfg.photoBasalt, movingBasalt=!!cfg.movingBasalt;
  const bed=readImage(land,920),sea=readImage(water,610);
  const layer=document.createElement('canvas'),cx=layer.getContext('2d',{alpha:true}),angles=[0,0];
  const ground=document.createElement('canvas');
@@ -26,7 +26,10 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
   const k=Math.min(1,(south?730:620)/w,(cfg.overlayOnly?862:south?440:360)/h),rw=Math.max(1,Math.round(w*k)),rh=Math.max(1,Math.round(h*k));
   const groundRGB=cfg.overlayOnly?[1,1,1]:window.coastTerrainLight(light,wx);
   const groundTone=groundRGB.join(',');
-  const key=[w,h,tide,light,+foam,wx?.token??"",groundTone].join(';');
+  // Invalidate below one render pixel, but do not repaint a still surface for
+  // imperceptible live changes between waves. Render using the real tide.
+  const tideKey=Math.round(tide*Math.max(256,rh*2));
+  const key=[w,h,tideKey,light,+foam,wx?.token??"",groundTone].join(';');
   const nextShape=box.join(";");
   if(layer.width!==rw||layer.height!==rh||!frame||nextShape!==shape){
    shape=nextShape;
@@ -46,25 +49,26 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
   const moving=t-lastTime>=.045||t<lastTime;
   if(last!==key||moving){
    last=key;lastTime=t;const a=frame.data;a.fill(0);
-   const front=shoreBase+tideReach*Math.pow(tide,south?1.08:1.44),AA=Math.max(.0018,1.02/rh/box[3]);
+   const shoreProgress=south?Math.pow(tide,1.08):.18*tide+.82*Math.pow(tide,1.44);
+   const front=shoreBase+tideReach*shoreProgress,AA=Math.max(.0018,1.02/rh/box[3]);
    const banks=col.map((c,i)=>{
     const x=px[i],phase=x*17-t*3*(1+drive*.42)+c[3]*.49;
     const group=.52+.25*Math.sin(x*22-t*.88)+.23*Math.sin(x*9+t*.44);
     const swash=(south?.0043+.0067*tide:.0022+.0067*tide)*group*(sine(phase)-.41)*(1+drive*.52);
-    const stillShore=basalt?c[4]-.0012:front+c[4]*(1-(south?.20:0)*tide)-(.006+tide*.014)*c[0]-(.002+tide*.008)*c[1]-.0025*c[2];
+    const stillShore=movingBasalt?Math.min(.837,c[4]+front):basalt?c[4]-.0012:front+c[4]*(1-(south?.20:0)*tide)-(.006+tide*.014)*c[0]-(.002+tide*.008)*c[1]-.0025*c[2];
     const churn=.16+.84*smooth(.29,.83,sine(phase-.4)*.67+group*.33);
-    return {shore:stillShore+(basalt?Math.min(0,swash*.55):swash),stillShore,group,churn,advance:foam?window.coastalFoamAdvance(t*(1+drive*.39),x,tide,!south):null};
+    return {shore:stillShore+(basalt&&!movingBasalt?Math.min(0,swash*.55):swash),stillShore,group,churn,advance:foam?window.coastalFoamAdvance(t*(1+drive*.39),x,tide,!south):null};
    });
    for(let j=0;j<rh;j++){
     const y=py[j],[q,fog,gate]=row[j];
-    if(y<hzn||y>(basalt?.813:front+(south?.145:.075)))continue;
+    if(y<hzn||y>(movingBasalt?.85:basalt?.813:front+(south?.145:.075)))continue;
     for(let i=0;i<rw;i++){
      const x=px[i],k=(j*rw+i)*4,{shore,stillShore,group,churn,advance}=banks[i];
      const fract=south?(.0015+.003*tide)*Math.sin(x*79+y*55)*Math.sin(x*39-y*66):0;
      const sd=shore-y-.0012*Math.sin(x*151+y*76)+fract;
      if(sd<-.026)continue;
      const wet=smooth(-AA,AA,sd)*gate;
-     const soaked=basalt?0:gate*smooth(-.024,-.002,sd)*(1-wet)*(.62+.38*group);
+     const soaked=basalt&&!movingBasalt?0:gate*smooth(-.024,-.002,sd)*(1-wet)*(.62+.38*group);
      if(wet<.001){
       if(soaked>.01){a[k]=26;a[k+1]=29;a[k+2]=26;a[k+3]=Math.round(49*soaked);}
       continue;
@@ -105,6 +109,7 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
        const veil=(1-smooth(width*.29,width*1.52,Math.abs(slowEdge-center-width*.39)))*.19*lace;
        bubbles=gate*Math.min(.76,valid*(ribbon*.94*lace+veil)*life*(.42+.58*irregular)+remnant);
      }
+     const originalSea=movingBasalt?1-smooth(col[i][4]-.018,col[i][4]+.035,y):0;
      const strength=.34+.51*mid, rwave=ripple*(1.8+3.20*mid)*(1+drive*.72);
      const groundMix=cfg.overlayOnly?0:1-smooth(.008,.116,depth);
      for(let c=0;c<3;c++){
@@ -118,13 +123,17 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
       const rainChop=rain*(.55*sa+.72*sb);
       const glint=bed.rgba[bk]*.21+bed.rgba[bk+1]*.72+bed.rgba[bk+2]*.07;
       const cloudGlare=basalt?smooth(112,216,glint)*smooth(.54,.92,x)*Math.max(0,occlusion-.10):0;
-      const water=basalt
+      // Preserve the offshore photograph. Only the newly flooded basalt uses
+      // the depth-aware tint/refraction, so dry rocks never jump or go flat.
+      const naturalWater=moved*(.70-originalSea*.48)+basis*(.30-originalSea*.26)+bed.rgba[bk+c]*originalSea*.74+ripple*(1.15+1.6*mid);
+      const water=movingBasalt?naturalWater:basalt
        ?bed.rgba[bk+c]*(.84-.10*mid)+moved*(.16+.10*mid)+ripple*(2.4+3.2*mid)+shine*10
        :moved*(1-far*.85)+bed.rgba[bk+c]*far*.85;
       const lift=dark[c]+(groundRGB[c]-dark[c])*groundMix;
       a[k+c]=((water*(1-.54*cloudGlare)+cloudRGB[c]*cloudGlare+rainChop)*(1-bubbles)+foamRGB[c]*bubbles)*lift;
      }
-     a[k+3]=Math.round(wet*255);
+     // An overlay over the original sea leaves its offshore exposure intact.
+     a[k+3]=Math.round(wet*255*(1-.73*originalSea));
     }
    }
    cx.putImageData(frame,0,0);

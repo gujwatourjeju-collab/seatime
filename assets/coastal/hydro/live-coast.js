@@ -23,44 +23,37 @@ window.kimnyeongCanvasWater=(ctx,photo,top,cm,t,light,wx)=>{
 };
 window.createLiveCoast=(ctx,signal)=>{
  const west=window.createWestFlat(ctx,signal),south=window.createSouthShelf(ctx,signal),east=window.createEastSand(ctx,signal),jeju=window.createJejuBasalt(ctx,signal);
- const prior=document.createElement('canvas'),stable=document.createElement('canvas');
- let recentKey='',blendStart=-99,priorReady=false,lastCopy=-99;
- function copy(bounds,buffer,src){
-  if(buffer.width!==bounds[0]||buffer.height!==bounds[1]){buffer.width=bounds[0];buffer.height=bounds[1];}
-  const q=buffer.getContext('2d');q.clearRect(0,0,buffer.width,buffer.height);q.drawImage(src,0,0);
- }
  return (region,w,h,visualFraction,t,light,wx)=>{
   const level=clamp(visualFraction),cm=250*level;
   let horizon,wetEnd,dryY,waterBottomAt,pass=false;
-  const dims=[ctx.canvas.width,ctx.canvas.height];
+  const waterBounds=(edge,fallbackWet,dryBase=0)=>{
+   if(typeof edge!=='function'){wetEnd=fallbackWet;dryY=Math.max(dryBase,wetEnd+h*.048);return;}
+   waterBottomAt=x=>clamp(edge(w,h,cm,x),0,h);
+   // Rain uses a rectangular band: choose a sea-side floor at every x.
+   let minimum=h,maximum=0;
+   for(let i=0;i<=24;i++){
+    const y=waterBottomAt(i*w/24);minimum=Math.min(minimum,y);maximum=Math.max(maximum,y);
+   }
+   wetEnd=minimum;
+   dryY=Math.max(dryBase,maximum+h*.048);
+  };
   if(region==='west'){
    pass=west(w,h,cm,t,light,true,wx);
    const ph=Math.max(w/1536,h/1024)*1024,Y=y=>(h-ph)*.34+y*ph;
-   horizon=Y(.230);wetEnd=Y(.25+.64*clamp((cm-12)/238)**1.44);dryY=Math.max(wetEnd+h*.048,h*.63);
+   horizon=Y(.230);waterBounds(window.westFlatWaterline,Y(.242+.64*(.18*level+.82*level**1.44)),h*.63);
   }else if(region==='south'){
    pass=south(w,h,cm,t,light,true,wx);
    const ph=Math.max(w/1448,h/1086)*1086,Y=y=>(h-ph)*.61+y*ph;
-   horizon=Y(.498);wetEnd=Y(.547+.205*level**1.08);dryY=wetEnd+h*.03;
-   waterBottomAt=x=>clamp(window.southShelfWaterline(w,h,cm,x),0,h);
+   horizon=Y(.498);waterBounds(window.southShelfWaterline,Y(.547+.205*level**1.08));
   }else if(region==='east'){
    pass=east(w,h,cm,t,light,true,wx);
    const ph=Math.max(w/1448,h/1086)*1086,Y=y=>(h-ph)*.58+y*ph;
-   horizon=Y(.405);wetEnd=Y(.62+.161*level**1.08);dryY=Y(.69+.161*level**1.08);
+   horizon=Y(.405);waterBounds(window.eastSandWaterline,Y(.62+.161*level**1.08),Y(.69+.161*level**1.08));
   }else if(region==='jeju'){
-   const plate=level<.32?18:level<.63?55:235,k=plate+':'+dims.join(':');
-   if(k!==recentKey&&recentKey&&stable.width===dims[0]&&stable.height===dims[1]){
-    copy(dims,prior,stable);priorReady=true;blendStart=t;
-   }
-   pass=jeju(w,h,plate,t,true,light,wx);
-   if(pass){
-    recentKey=k;
-    if((Math.abs(level-.32)<.035||Math.abs(level-.63)<.035)&&t-lastCopy>=.095){copy(dims,stable,ctx.canvas);lastCopy=t;}
-    const fade=clamp(1-(t-blendStart)/.28);
-    if(priorReady&&fade>0){ctx.save();ctx.globalAlpha=fade;ctx.drawImage(prior,0,0,w,h);ctx.restore();}
-    else priorReady=false;
-   }
-   const ph=w/366*792, Y=y=>(h-ph)*.5+y*ph;
-   horizon=Y({18:.431,55:.429,235:.370}[plate]);wetEnd=Y({18:.547,55:.574,235:.744}[plate]);dryY=Y({18:.665,55:.763,235:.840}[plate]);
+   pass=jeju(w,h,cm,t,true,light,wx);
+   const edge=window.jejuBasaltCoastLine(w,h,cm);
+   horizon=edge.top;wetEnd=edge.bottom;dryY=edge.dry;
+   waterBottomAt=x=>clamp(edge.bottomAt(x),0,h);
   }
   if(!pass)return null;
   // Use the app's astronomical sky, sun/moon and cloud field. A feathered

@@ -14,6 +14,15 @@ const pools=[
  [[.758,.407],[.804,.396],[.865,.396],[.948,.398],[.997,.401],[.999,.424],[.932,.427],[.857,.419],[.797,.416]],
  [[.364,.875],[.405,.862],[.447,.863],[.488,.859],[.542,.860],[.576,.851],[.615,.862],[.660,.871],[.681,.885],[.634,.894],[.588,.898],[.545,.904],[.486,.907],[.441,.909],[.403,.899],[.372,.891],[.340,.880]]
 ];
+const waterProgress=tide=>.18*tide+.82*tide**1.44;
+window.westFlatWaterline=(w,h,cm,x)=>{
+ const H=Math.max(w/1536,h/1024)*1024,W=1.5*H,ox=.48*(w-W),oy=.34*(h-H);
+ const u=(x-ox)/W,tide=clamp(cm/250);
+ const still=.266+.64*waterProgress(tide)-(.006+.014*tide)*Math.sin(11.7*u+.8)
+   -(.002+.008*tide)*Math.sin(26*u+1.7)-.0025*Math.sin(61*u+2.4);
+ // A sea-side margin accounts for the moving swash and software fallback.
+ return oy+(still-.024)*H;
+};
 window.createWestFlat=(ctx,onReady)=>{
  for(const img of [land,water])img.addEventListener('load',onReady,{once:true});
  const layer=document.createElement('canvas'),surface=layer.getContext('2d');
@@ -23,7 +32,7 @@ window.createWestFlat=(ctx,onReady)=>{
   if(!land.complete||!land.naturalWidth||!water.complete||!water.naturalWidth)return false;
   const scale=Math.max(w/land.naturalWidth,h/land.naturalHeight),pw=land.naturalWidth*scale,ph=land.naturalHeight*scale;
   const X=x=>(w-pw)*.48+x*pw,Y=y=>(h-ph)*.34+y*ph;
-  const flood=clamp((cm-12)/238), front=shore+.64*flood**1.46;
+  const flood=clamp(cm/250), front=shore+.64*waterProgress(flood);
   if(!tried){tried=true;hydro=window.createWestWater?.(ctx,[land,water]);}
   if(hydro?.(w,h,flood,time,light,showFoam,[X(0)/w,Y(0)/h,pw/w,ph/h],wx)){ctx.canvas.dataset.westSurface='depth-wave';return true;}
   software ||= window.createWestWaterSoft?.(ctx,[land,water]);

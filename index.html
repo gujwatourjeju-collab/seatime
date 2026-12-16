@@ -2564,7 +2564,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/marine/marine.js?v=3"></script>
+<script src="assets/marine/marine.js?v=wave-motion1"></script>
 <script>
 /* ═══ 전역 변수 네임스페이싱 ═══ */
 window.__app={
@@ -4621,11 +4621,11 @@ function windDir(deg){return WIND_DIRS[Math.round(deg/45)%8]||"북";}
 function wxEmoji(v,day=1){return v===0?(day?'☀️':'🌙'):v<=2?(day?'🌤':'☁️'):v===3?'☁️':v<=48?'🌫':v<=67?'🌧':v<=77||v===85||v===86?'❄️':v<=82?'🌧':'⛈';}
 function wxName(v){return v===0?'맑음':v<=2?'대체로 맑음':v===3?'흐림':v<=48?'안개':v<=57?'이슬비':v<=67?'비':v<=77||v===85||v===86?'눈':v<=82?'소나기':'뇌우';}
 function windLabel(v){return v<1.5?"잔잔":v<3.3?"약한":v<5.4?"산들":v<7.9?"건들":v<10.7?"흔들":"강풍";}
-let wxSeq=0, wxController, wxSnapshot, wxStationSnapshot;
+let wxSeq=0, wxController, wxSnapshot, wxStationSnapshot, visualWaveReading=null;
 const wxTTL=600000;
 function wxDate(offset=0){return new Date(Date.now()+32400000+offset*86400000).toISOString().slice(0,10);}
 function clearWx(label){
-  currentWeatherDetail=null;wxSnapshot=null;
+  currentWeatherDetail=null;wxSnapshot=null;visualWaveReading=null;
   window.__app.marineData=null;window.__app.currentWaveHeight=null;
   $('hdr-wx').textContent=label;$('wx-text').textContent=label;$('wx-icon').style.display='none';
   if($('wx-sheet')?.classList.contains('open'))openWeatherSheet({retry:false});
@@ -4748,8 +4748,16 @@ async function loadWeather(lat,lng,force=false){
     if(heroWxEl){heroWxEl.style.display='none';}}
     $('weather').classList.add('show');
     if($('wx-sheet').classList.contains('open'))openWeatherSheet();
-    // Free-plan preview: forecasts are not buoy readings and no unsupported marine values are rendered.
+    // The weather card still reports only labeled observations. The ocean may
+    // animate with fresh nearshore readings; no estimates are written to data.
     window.__app.marineData=null;window.__app.currentWaveHeight=null;
+    if(!document.hidden&&offset===0&&Object.hasOwn(STATIONS,station)){
+      const point={...STATIONS[station],name:station};
+      void window.BadangMarine?.readVisual?.(point,offset,readMarineSnapshot).then(reading=>{
+        if(seq===wxSeq&&!signal.aborted&&currentStation===station&&selectedDateOffset===0&&target===wxDate())
+          visualWaveReading=reading;
+      }).catch(()=>{});
+    }
   }catch(e){
     if(seq!==wxSeq)return;
     console.error('날씨 오류:',e);clearWx('날씨 재시도');
@@ -6340,18 +6348,18 @@ syncAdBanner();
 
 <script src="assets/coastal/hydro/coastal-wave.js?v=shorelight1"></script>
 <script src="assets/coastal/hydro/coastal-foam-motion.js?v=hydro1"></script>
-<script src="assets/coastal/hydro/west-water.js?v=coastfix20261216b"></script>
-<script src="assets/coastal/hydro/west-water-soft.js?v=coastfix20261216b"></script>
+<script src="assets/coastal/hydro/west-water.js?v=wave-motion1"></script>
+<script src="assets/coastal/hydro/west-water-soft.js?v=wave-motion1"></script>
 <script src="assets/coastal/hydro/west-flat.js?v=coastfix20261216b"></script>
 <script src="assets/coastal/hydro/south-shelf.js?v=coastfix20261216b"></script>
 <script src="assets/coastal/hydro/east-sand.js?v=coastfix20261216b"></script>
 <script src="assets/coastal/hydro/jeju-basalt.js?v=coastfix20261216b"></script>
-<script src="assets/coastal/hydro/weather-lab.js?v=westroll1"></script>
+<script src="assets/coastal/hydro/weather-lab.js?v=wave-motion1"></script>
 <script src="assets/coastal/hydro/live-coast.js?v=tidecont1"></script>
 <script src="assets/coastal/scene.js?v=shorelight1"></script>
 <script src="assets/coastal/gimnyeong.js?v=7a32656f"></script>
 <script src="assets/coastal/moon-depth.js?v=1"></script>
-<script src="assets/coastal/tideglass.js?v=coastfix20261216b"></script>
+<script src="assets/coastal/tideglass.js?v=wave-motion1"></script>
 <script>
 (() => {
 'use strict';
@@ -7453,7 +7461,8 @@ function paint(now) {
   const markerX=ruler.getBoundingClientRect().left-sceneBox.left;
   const wind=welcome?0:Math.max(0,Number(currentWindSpeed)||0);
   const strength=smoothstep(6.5,15,wind);
-  const hydWx=window.coastWeatherFromApp?.(condition,wind,currentWindDirection,lighting.cover,lighting.daylight,lighting.openness);
+  const observedWave=welcome?null:window.BadangMarine?.visualHeight?.(visualWaveReading,currentStation,region,selectedDateOffset)??null;
+  const hydWx=window.coastWeatherFromApp?.(condition,wind,currentWindDirection,lighting.cover,lighting.daylight,lighting.openness,observedWave);
   const direction=windWaveDirection(currentWindDirection);
   const span=Math.max(24,Math.min(66,width*.082));
   windWavePhase+=dt*direction*(17+Math.min(22,wind)*2.35)/span;

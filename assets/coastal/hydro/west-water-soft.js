@@ -75,7 +75,7 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
    const banks=col.map((c,i)=>{
     const x=px[i],phase=x*17-t*3*(1+drive*.42)+c[3]*.49;
     const group=.52+.25*Math.sin(x*22-t*.88)+.23*Math.sin(x*9+t*.44);
-    const swash=(south?.0043+.0067*tide:.0022+.0067*tide)*group*(sine(phase)-.41)*(1+drive*.52);
+    const swash=(south?.0043+.0067*tide:.0022+.0067*tide)*group*(sine(phase)-.41)*(1+drive*.52)*(wx?.longWaveGain??1);
     const stillShore=movingBasalt?Math.min(.837,c[4]+front):basalt?c[4]-.0012:front+c[4]*(1-(south?.20:0)*tide)-(.006+tide*.014)*c[0]-(.002+tide*.008)*c[1]-.0025*c[2];
     const churn=.16+.84*smooth(.29,.83,sine(phase-.4)*.67+group*.33);
     return {shore:stillShore+(basalt&&!movingBasalt?Math.min(0,swash*.55):swash),stillShore,group,churn,advance:foam?window.coastalFoamAdvance(t*(1+drive*.39),x,tide,!south):null};
@@ -101,7 +101,8 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
      const wave=angles[0],chop=angles[1];
      const sa=Math.sin(wave),sb=Math.sin(chop), cb=Math.cos(chop);
      const longPhase=south?0:.68*wave-6*x,longWave=south?0:Math.sin(longPhase);
-     const ripple=south?sa*(.43+.57*mid)+sb*(.44+.30*deep):longWave*(.58+.34*mid)+sb*(.14+.11*deep);
+     const longRipple=south?sa*(.43+.57*mid):longWave*(.58+.34*mid);
+     const ripple=longRipple*(wx?.longWaveGain??1)+sb*(south?(.44+.30*deep):(.14+.11*deep));
      const shift=Math.sin(x*19+q*15-t*1.8);
      const sx=clamp(south?.085+.83*x+.011*sb+.010*shift:.18+.64*x+.005*sb+.004*shift)*(sea.width-1.002);
      const sy=clamp(.115+q*.31+(south?.011*sa*(.28+.72*mid)+.007*sb:.010*longWave*(.28+.72*mid)+.003*sb))*(sea.height-1.002);

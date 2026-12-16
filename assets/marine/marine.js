@@ -80,7 +80,29 @@ function draw(node,record,message){
  note.append(link);
  node.replaceChildren(values,note);
 }
-window.BadangMarine=Object.freeze({select,render(node,point,offset,remote,offshoreRemote){
+// Visual motion accepts only validated, same-day nearshore measurements.
+// It never falls back to regional-reference or distant offshore entries.
+const todayStamp=(stamp,now)=>ageOK(stamp,now)&&now-Date.parse(stamp)>=0&&
+ now-Date.parse(stamp)<=60*60000&&kst(Date.parse(stamp)).slice(0,10)===kst(now).slice(0,10);
+function visualReading(data,cat,point,offset,now=Date.now()){
+ if(offset!==0||!valid(data,now)||!todayStamp(data.observedAt,now))return null;
+ const rows=data.rows.filter(r=>Array.isArray(r)&&isNum(r[3],0,25));
+ const best=select({...data,rows},cat,point,now);
+ if(!best||!isNum(best.km,0,35)||!basin[point.region].includes(best.sea))return null;
+ return {meters:best.wave,at:best.at,source:'KMA',station:point.name,region:point.region};
+}
+function visualHeight(reading,station,region,offset,now=Date.now()){
+ return offset===0&&reading?.source==='KMA'&&reading.station===station&&reading.region===region&&
+  isNum(reading.meters,0,25)&&todayStamp(reading.at,now)?reading.meters:null;
+}
+async function readVisual(point,offset,remote){
+ if(offset!==0||!point||!basin[point.region])return null;
+ const [seed,cat]=await Promise.all([snapshot(remote),catalogue()]);
+ if(networkRequest)await networkRequest;
+ const data=valid(networkData)&&(!valid(seed)||Date.parse(networkData.observedAt)>=Date.parse(seed.observedAt))?networkData:seed;
+ return visualReading(data,cat,point,offset);
+}
+window.BadangMarine=Object.freeze({select,visualReading,visualHeight,readVisual,render(node,point,offset,remote,offshoreRemote){
  const id=++epoch;
  if(offset!==0){draw(node,null,'현재 관측만 제공');return;}
  if(!point){draw(node,null,'주변 부이 자료 없음');return;}

@@ -12,7 +12,7 @@ varying vec2 view;
 uniform vec4 framing;
 uniform vec2 pix;
 uniform vec3 terrainLight;
-uniform float tide, time, foam, dusk, night, windDrive, windDrift, cover, rainfall;
+uniform float tide, time, foam, dusk, night, windDrive, windDrift, cover, rainfall, longWaveGain;
 uniform sampler2D bedTex, seaTex;
 const float horizon=.230;
 float pulse(float a){return .5+.5*sin(a);}
@@ -32,7 +32,7 @@ void main(){
     +.0012*sin(p.x*151.+p.y*76.);
  float phase=p.x*17.-t*3.0*(1.+windDrive*.42)+sin(p.x*15.+1.3)*.49;
  float group=.52+.25*sin(p.x*22.-t*.88)+.23*sin(p.x*9.+t*.44);
- float swash=(.0022+.0067*tide)*group*(pulse(phase)-.41)*(1.+windDrive*.52);
+ float swash=(.0022+.0067*tide)*group*(pulse(phase)-.41)*(1.+windDrive*.52)*longWaveGain;
  float signedDepth=swash-shoal;
  float AA=max(.0013,pix.y/framing.w*.94);
  float seaGate=soft(horizon+.001,horizon+.006,p.y);
@@ -58,7 +58,7 @@ void main(){
  vec2 angles=coastalWaveAt(p.x+windDrift*windDrive*.038*q,q,t*(1.+windDrive*.64));
  float wavePhase=angles.x,chopPhase=angles.y;
  float longPhase=wavePhase*.68-p.x*6.;
- float ripple=sin(longPhase)*(.58+.34*middle)+sin(chopPhase)*(.14+.11*deep);
+ float ripple=sin(longPhase)*(.58+.34*middle)*longWaveGain+sin(chopPhase)*(.14+.11*deep);
  vec2 shift=vec2(.005*sin(chopPhase)+.004*sin(p.x*19.+q*15.-t*1.8),
                  .010*sin(longPhase)*(.28+.72*middle)+.003*sin(chopPhase));
  vec2 surfUV=vec2(.18+.64*p.x, .115+q*.31)+shift;
@@ -122,7 +122,7 @@ window.createWestWater=function(target,assets){
   gl.useProgram(program);
   const q=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,q);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
   const point=gl.getAttribLocation(program,'point');gl.enableVertexAttribArray(point);gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
-  const names=['framing','pix','terrainLight','tide','time','foam','dusk','night','windDrive','windDrift','cover','rainfall','bedTex','seaTex'];
+  const names=['framing','pix','terrainLight','tide','time','foam','dusk','night','windDrive','windDrift','cover','rainfall','longWaveGain','bedTex','seaTex'];
   const u=Object.fromEntries(names.map(n=>[n,gl.getUniformLocation(program,n)]));
   const textures=assets.map((img,i)=>{
    gl.activeTexture(gl.TEXTURE0+i);
@@ -144,7 +144,7 @@ window.createWestWater=function(target,assets){
    gl.uniform3f(u.terrainLight,...window.coastTerrainLight(light,wx));
    gl.uniform1f(u.tide,level);gl.uniform1f(u.time,time);gl.uniform1f(u.foam,foam?1:0);
    gl.uniform1f(u.dusk,light==='dusk'?1:0);gl.uniform1f(u.night,light==='night'?1:0);
-   gl.uniform1f(u.windDrive,wx?.drive??0);gl.uniform1f(u.windDrift,wx?.drift??0);
+   gl.uniform1f(u.windDrive,wx?.drive??0);gl.uniform1f(u.windDrift,wx?.drift??0);gl.uniform1f(u.longWaveGain,wx?.longWaveGain??1);
    gl.uniform1f(u.cover,wx?.cover??.10);gl.uniform1f(u.rainfall,wx?.rain??0);
    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);target.drawImage(surface,0,0,w,h);
    return true;

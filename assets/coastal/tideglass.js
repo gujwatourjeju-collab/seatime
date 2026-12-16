@@ -910,7 +910,11 @@ window.paintGimnyeong=function(ctx,o){
   {cover:L.cover,rain:rainy?.70:0,key:weather==='안개'?'fog':''},
   {night:.67*L.night,gold:L.gold});
  const A=o.marine||{},i=o.i,read=(key,def)=>Number.isFinite(A[key]?.[i])?A[key][i]:def;
- const waves=min(5,read('wave_height',wind*.09)),swell=min(4,read('swell_wave_height',waves*.45));
+ const windWaves=min(5,read('wave_height',wind*.09));
+ const measured=o.previewWeather?.waveHeight;
+ const waves=Number.isFinite(measured)&&measured>=0?min(5,measured):windWaves;
+ // A significant-height reading is not an observed swell height/direction.
+ const swell=min(4,read('swell_wave_height',windWaves*.45));
  clock+=o.dt*(.57+wind*.055+.13*waves);
  c.drawImage(skyPhoto,0,0);
  shadeForecourt(L.terrain);

@@ -4,14 +4,17 @@
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const mod=(v,m)=>((v%m)+m)%m;
 const hash=n=>mod(Math.sin(82.627*n+1.243)*42816.487,1);
-window.coastWeatherFromApp=(condition,wind,bearing,cover,daylight,openness)=>{
+window.coastWeatherFromApp=(condition,wind,bearing,cover,daylight,openness,observedWave=null)=>{
  wind=clamp(Number(wind)||0,0,45);bearing=Number.isFinite(bearing)?bearing:52;
  cover=clamp(Number(cover)||0,0,1);
  const levels={drizzle:.33,rain:.64,shower:.74,storm:.86};
  const rain=Object.hasOwn(levels,condition)?levels[condition]:0;
- return {key:condition,cover,rain,wind,bearing,drift:Math.sin((bearing+180)*Math.PI/180),
+ const waveHeight=Number.isFinite(observedWave)&&observedWave>=0&&observedWave<=25?observedWave:null;
+ // Bounded visual gain for longer wave crests only. Wind still owns drift/chop.
+ const longWaveGain=waveHeight===null?1:.69+.65*waveHeight/(waveHeight+1.55);
+ return {key:condition,cover,rain,wind,bearing,waveHeight,longWaveGain,drift:Math.sin((bearing+180)*Math.PI/180),
   drive:clamp((wind-4)/10,0,1),daylight,openness,
-  token:[condition,Math.round(wind*5),Math.round(bearing),Math.round(cover*100)].join('-')};
+  token:[condition,Math.round(wind*5),Math.round(bearing),Math.round(cover*100),waveHeight??'wind'].join('-')};
 };
 window.paintCoastWeather=(c,w,h,t,light,wx,edge,kind,wet)=>{
  const horizon=clamp(edge,.12,.84)*h, native=kind==='kim';

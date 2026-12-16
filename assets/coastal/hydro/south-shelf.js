@@ -11,6 +11,14 @@ function rockLip(x){
  const u=Math.max(0,Math.min(lip.length-1.001,x*(lip.length-1))),i=Math.floor(u),t=u-i;
  return lip[i]+(lip[i+1]-lip[i])*t-shore;
 }
+// Conservative water limit, matched to the same projected shelf and swash.
+window.southShelfWaterline=(w,h,cm,x)=>{
+ const W=Math.max(w/1448,h/1086)*1448,H=W*.75,ox=.50*(w-W),oy=.61*(h-H);
+ const u=(x-ox)/W,tide=Math.max(0,Math.min(1,cm/250));
+ const still=shore+.205*tide**1.08+rockLip(u)*(1-.20*tide)
+  -(.006+.014*tide)*Math.sin(11.7*u+.8)-(.002+.008*tide)*Math.sin(26*u+1.7)-.0025*Math.sin(61*u+2.4);
+ return oy+(still-.019)*H;
+};
 window.createSouthShelf=(ctx,onReady)=>{
  for(const im of [bed,ripple])if(!im.complete)im.addEventListener('load',onReady,{once:true});
  let draw;

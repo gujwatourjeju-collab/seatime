@@ -22,7 +22,7 @@ window.kimnyeongCanvasWater=(ctx,photo,top,cm,t,light,wx)=>{
  return true;
 };
 window.createLiveCoast=(ctx,signal)=>{
- const west=window.createWestFlat(ctx,signal),south=window.createSouthShelf(ctx,signal),jeju=window.createJejuBasalt(ctx,signal);
+ const west=window.createWestFlat(ctx,signal),south=window.createSouthShelf(ctx,signal),east=window.createEastSand(ctx,signal),jeju=window.createJejuBasalt(ctx,signal);
  const prior=document.createElement('canvas'),stable=document.createElement('canvas');
  let recentKey='',blendStart=-99,priorReady=false,lastCopy=-99;
  function copy(bounds,buffer,src){
@@ -31,7 +31,7 @@ window.createLiveCoast=(ctx,signal)=>{
  }
  return (region,w,h,visualFraction,t,light,wx)=>{
   const level=clamp(visualFraction),cm=250*level;
-  let horizon,wetEnd,dryY,pass=false;
+  let horizon,wetEnd,dryY,waterBottomAt,pass=false;
   const dims=[ctx.canvas.width,ctx.canvas.height];
   if(region==='west'){
    pass=west(w,h,cm,t,light,true,wx);
@@ -41,6 +41,11 @@ window.createLiveCoast=(ctx,signal)=>{
    pass=south(w,h,cm,t,light,true,wx);
    const ph=Math.max(w/1448,h/1086)*1086,Y=y=>(h-ph)*.61+y*ph;
    horizon=Y(.498);wetEnd=Y(.547+.205*level**1.08);dryY=wetEnd+h*.03;
+   waterBottomAt=x=>clamp(window.southShelfWaterline(w,h,cm,x),0,h);
+  }else if(region==='east'){
+   pass=east(w,h,cm,t,light,true,wx);
+   const ph=Math.max(w/1448,h/1086)*1086,Y=y=>(h-ph)*.58+y*ph;
+   horizon=Y(.405);wetEnd=Y(.62+.161*level**1.08);dryY=Y(.69+.161*level**1.08);
   }else if(region==='jeju'){
    const plate=level<.32?18:level<.63?55:235,k=plate+':'+dims.join(':');
    if(k!==recentKey&&recentKey&&stable.width===dims[0]&&stable.height===dims[1]){
@@ -65,7 +70,7 @@ window.createLiveCoast=(ctx,signal)=>{
    g.addColorStop(0,'transparent');g.addColorStop(.65,'rgba(0,0,0,.32)');g.addColorStop(1,'black');
    ctx.save();ctx.globalCompositeOperation='destination-in';ctx.fillStyle=g;ctx.fillRect(0,0,w,h);ctx.restore();
   }
-  return {top:clamp(horizon+.018*h,0,h),bottom:clamp(wetEnd,0,h),dryY};
+  return {top:clamp(horizon+.018*h,0,h),bottom:clamp(wetEnd,0,h),dryY,waterBottomAt};
  };
 };
 })();

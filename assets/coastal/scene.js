@@ -707,28 +707,23 @@ function drawSouthOctopus(x,y,size,phase,heading,depthFade,index,driftX,driftY){
   }
   c.restore();
 }
-function swimSouthOctopuses(horizon,depth){
-  if(depth<108)return;
-  const c=drawing;
-  const controlsTop=height*.94;
-  const maxZ=Math.min(.9,(controlsTop-horizon-25)/depth);
-  if(maxZ<.28)return;
-  for(let i=0;i<2;i++){
-    const clock=time*(i?.36:.29)+i*13.7;
-    const horizontal=clock*.73+Math.sin(clock*.31+i)*.55;
-    const x=width*(.50+.30*Math.sin(horizontal));
-    const v=Math.cos(horizontal);
-    const progress=.50+.40*Math.sin(clock*.91+i)+.085*Math.sin(clock*1.57);
-    const z=.34+Math.max(0,maxZ-.34)*progress;
-    if(z>maxZ)continue;
-    const size=Math.min(1.13,Math.max(.82,width/660))*(i?.85:1);
-    const y=horizon+depth*z;
-    c.save();c.translate(x,y);
-    const driftX=v*(.73+.17*Math.cos(clock*.31+i));
-    const driftY=.40*.91*Math.cos(clock*.91+i)+.085*1.57*Math.cos(clock*1.57);
-    drawSouthOctopus(0,0,size,clock*2.1,v*.11+driftY*.16,.43-z*.20,i,driftX,driftY);
-    c.restore();
-  }
+function swimSouthOctopuses(horizon,depth,waterBottomAt=null){
+  // Restore a single, smaller octopus and keep arm tips submerged as the
+  // sloping rocky shelf emerges; use the scene's local water edge.
+  const clock=time*.29, horizontal=clock*.73+Math.sin(clock*.31)*.55;
+  const x=width*(.48+.26*Math.sin(horizontal)),v=Math.cos(horizontal);
+  const size=.60*Math.min(1.13,Math.max(.82,width/660));
+  const spread=49*size+4, above=15*size+6, below=39*size+8;
+  let floor=waterBottomAt?Math.min(waterBottomAt(x-spread),waterBottomAt(x),waterBottomAt(x+spread)):horizon+depth;
+  floor=Math.min(height*.94,floor);
+  const ceiling=horizon+above+9, bottom=floor-below;
+  if(bottom<=ceiling)return false;
+  const progress=Math.min(1,Math.max(0,.57+.34*Math.sin(clock*.91)+.072*Math.sin(clock*1.57)));
+  const y=ceiling+(bottom-ceiling)*progress;
+  drawing.save();drawing.translate(x,y);
+  const driftX=v*(.73+.17*Math.cos(clock*.31)),driftY=.34*.91*Math.cos(clock*.91)+.072*1.57*Math.cos(clock*1.57);
+  drawSouthOctopus(0,0,size,clock*2.1,v*.11+driftY*.16,.31,0,driftX,driftY);
+  drawing.restore();return true;
 }
 
 function swimSandfish(horizon,depth){
@@ -772,7 +767,7 @@ function underwater(horizon,depth){
   }
   swimSchool(horizon,depth,west||shore==='south');
   if(shore==='jeju')swimHairtail(horizon,depth);
-  if(shore==='south')swimSouthOctopuses(horizon,depth);
+  if(shore==='south'&&!photoLife)swimSouthOctopuses(horizon,depth);
   if(west){swimFlatfish(horizon,depth);swimWestCroakers(horizon,depth);}
   if(shore==='east')swimSandfish(horizon,depth);
 
@@ -941,6 +936,7 @@ function paintDeck(d,W,H,wet){
 const ready=()=>fishSprites.slice(0,4).filter(Boolean).length===4
   && terrainSprites.slice(0,2).filter(Boolean).length===2
   && extraShore.slice(0,2).filter(Boolean).length===2 && Boolean(sprites[2]);
+let lastPhotoRegion=null;
 return {ready, canOpen:true, renderPhotoLife(frame){
   if(!ready())return;
   const oldW=width,oldH=height,oldShore=shore,ss=shellSeat,cs=companionSeat;
@@ -952,12 +948,27 @@ return {ready, canOpen:true, renderPhotoLife(frame){
     drawing.globalAlpha=frame.light==='night'?.49:.82;
     underwater(top,floor-top);drawing.restore();
   }
+  if(shore==='south'){
+    drawing.save();
+    drawing.globalAlpha=frame.light==='night'?.59:.97;
+    const visible=swimSouthOctopuses(top,floor-top,frame.waterBottomAt);
+    drawing.restore();
+    drawing.canvas.dataset.southOctopus=visible?'1':'0';
+  }else delete drawing.canvas.dataset.southOctopus;
+  if(shore==='east'){
+    if(lastPhotoRegion!=='east'||!Number.isFinite(eastJumpAt))eastJumpAt=time;
+    if(floor-top>60){
+      const takeoff=top+(floor-top)*.37;
+      drawing.save();drawing.beginPath();drawing.rect(0,Math.max(0,top-(floor-top)*.29),width,floor-Math.max(0,top-(floor-top)*.29));drawing.clip();
+      eastRockfishJump(x=>takeoff+1.8*Math.sin(x*.026-time*1.1),takeoff);drawing.restore();
+    }
+  }
   if(shore==='west'&&photoDryY<height-36)drawShoreLife(()=>height);
   if(shore==='jeju'&&photoDryY<height-25){
    shellSeat={x:width*.21,y:photoDryY};companionSeat={x:width*.32,y:photoDryY+height*.022};
    drawShoreLife(()=>height);shellSeat=ss;companionSeat=cs;
   }
-  photoLife=false;width=oldW;height=oldH;shore=oldShore;
+  lastPhotoRegion=shore;photoLife=false;width=oldW;height=oldH;shore=oldShore;
 },render(frame){
   const changed=width!==frame.width||height!==frame.height||shore!==frame.region;
   const enteringEast=shore!==frame.region&&frame.region==='east';

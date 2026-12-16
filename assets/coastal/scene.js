@@ -350,7 +350,7 @@ function drawWave(horizon){
     if(displayedWind>.45&&crest>.13)foam(x,now);
   }
   movingBeachFoam(surface);
-  if(!opening)eastRockfishJump(surface,horizon);
+  if(!opening)drawDistantEastRockfish(horizon+10);
   return markerX>=0&&markerX<=width?surface(markerX):null;
 }
 function drawTurbanShell(c,size){
@@ -765,11 +765,10 @@ function underwater(horizon,depth){
     drawing.fillStyle='rgba(211,246,231,'+(.17*(1-z))+')';
     drawing.beginPath();drawing.arc(x,y,.34+random(seed+3)*.88,0,Math.PI*2);drawing.fill();
   }
-  swimSchool(horizon,depth,west||shore==='south');
+  if(shore!=='east')swimSchool(horizon,depth,west||shore==='south');
   if(shore==='jeju')swimHairtail(horizon,depth);
   if(shore==='south'&&!photoLife)swimSouthOctopuses(horizon,depth);
   if(west){swimFlatfish(horizon,depth);swimWestCroakers(horizon,depth);}
-  if(shore==='east')swimSandfish(horizon,depth);
 
 }
 
@@ -833,40 +832,25 @@ function paintBreachingRockfish(surface,x,y,tilt,length,kick,visibility){
     c.restore();
   }
 }
-function eastRockfishJump(surface,horizon){
-  if(shore!=='east'||motion.matches)return;
-  const elapsed=time-eastJumpAt;
-  if(elapsed<0)return;
-  const clock=elapsed%12, flight=.77, dive=1.05;
-  const takeoff=1.30, landing=takeoff+flight;
-  const startX=width*.49,span=Math.min(width*.27,167),endX=startX+span;
-  if(clock<=landing+dive){
-    const fraction=Math.max(0,Math.min(1,(clock-takeoff)/flight));
-    const approach=Math.min(1,clock/takeoff), descent=Math.max(0,Math.min(1,(clock-landing)/dive));
-    const x=startX+(clock<takeoff?-Math.min(91,width*.23)*(1-approach):clock>landing?span+58*descent:span*fraction);
-    const arc=Math.min(horizon*.65,Math.max(29,Math.min(89,width*.13)));
-    const reach=Math.min(124,(height-horizon)*.53);
-    const dy=clock<takeoff?reach*(1-approach**1.28):clock>landing?reach*(1-(1-descent)**1.6):-4*arc*fraction*(1-fraction);
-    const tilt=clock<takeoff?-.59:clock>landing?.69:Math.atan2(4*arc*(2*fraction-1),span);
-    const length=Math.min(69,Math.max(42,width*.104));
-    const visible=Math.min(1,approach/.76,(1-descent)/.86);
-    const visibility=visible*visible*(3-2*visible);
-    paintBreachingRockfish(surface,x,surface(x)+dy,tilt,length,Math.sin(clock*36)*2.5,visibility);
-    if(clock>takeoff&&clock<landing){
-      const age=clock-takeoff;
-      for(let i=0;i<6;i++){
-        const px=x-8-(7+i*2)*age,py=surface(x)+dy+9+i*2.8+age*age*43;
-        if(py<surface(px))waterDrop(px,py,.52+random(i+911)*1.15,1.08,-.31,(1-age/flight)*.72);
-      }
-    }
-  }
-  jumpSpray(startX,surface,clock-takeoff,.66);
-  jumpSpray(endX,surface,clock-landing,1.05);
-  const drag=clock-landing;
-  if(drag>0&&drag<1.1)for(let i=0;i<10;i++){
-    const bx=endX+drag*(15+random(i+180)*35)+(random(i+160)-.5)*14;
-    const by=surface(bx)+7+random(i+105)*20-Math.max(0,drag-.23)*8;
-    waterDrop(bx,by,.42+random(i+360)*.9,1.04,0,(1-drag/1.1)*.37);
+// One distant rockfish, at half the previous length. Wake is deliberately local.
+function drawDistantEastRockfish(line){
+  if(shore!=='east'||motion.matches||!Number.isFinite(line)||line<12||line>height-16)return;
+  if(!Number.isFinite(eastJumpAt)||time<eastJumpAt)eastJumpAt=time;
+  const age=time-eastJumpAt,cycle=Math.floor(age/14),clock=age-cycle*14;
+  const onset=2.25,flight=.78,p=(clock-onset)/flight;
+  if(p<0||p>1.7)return;
+  const c=drawing,x0=width*(.43+.16*random(841+cycle)),span=Math.min(42,width*.078);
+  const size=.50*Math.min(69,Math.max(42,width*.104)),arc=Math.min(13,Math.max(7,width*.023));
+  if(p<=1){
+    const fade=Math.min(1,p*7,(1-p)*8),x=x0+span*p,y=line-4*arc*p*(1-p);
+    c.save();c.translate(x,y);c.rotate(Math.atan2(4*arc*(2*p-1),span)*.69);
+    c.globalAlpha*=.79*fade;
+    drawRockfish(c,size,Math.sin(clock*32)*1.7);
+    c.restore();
+  }else{
+    const q=(p-1)/.7,x=x0+span;
+    c.save();c.beginPath();c.ellipse(x,line,1.5+6*q,.65+1.05*q,0,0,Math.PI*2);
+    c.lineWidth=.56;c.strokeStyle='rgba(222,243,246,'+((1-q)*.39)+')';c.stroke();c.restore();
   }
 }
 
@@ -958,9 +942,7 @@ return {ready, canOpen:true, renderPhotoLife(frame){
   if(shore==='east'){
     if(lastPhotoRegion!=='east'||!Number.isFinite(eastJumpAt))eastJumpAt=time;
     if(floor-top>60){
-      const takeoff=top+(floor-top)*.37;
-      drawing.save();drawing.beginPath();drawing.rect(0,Math.max(0,top-(floor-top)*.29),width,floor-Math.max(0,top-(floor-top)*.29));drawing.clip();
-      eastRockfishJump(x=>takeoff+1.8*Math.sin(x*.026-time*1.1),takeoff);drawing.restore();
+      drawDistantEastRockfish(Math.max(18,top)+Math.min(7,(floor-top)*.045));
     }
   }
   if(shore==='west'&&photoDryY<height-36)drawShoreLife(()=>height);

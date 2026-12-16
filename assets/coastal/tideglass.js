@@ -224,6 +224,55 @@ for(const raised of [false,true,'bottom']){
  buildFoundation(10,approachPoint,.003,.55,-1,47,false,raised);
 }
 const sectionMix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,h:a.h+(b.h-a.h)*t});
+// The earlier dry elevation clip remains unchanged. Continue only the dark,
+// low foundation into the shallows, with continuous depth attenuation rather
+// than a row of disconnected shadow panels or a new ledge.
+const lowerContact=layer(851,350),lowerContactTop=920;
+let lowerContactLevel=NaN;
+function lowerFootingContact(cm){
+ if(cm>=129)return;
+ if(lowerContactLevel!==cm){
+  lowerContactLevel=cm;
+  const atWater=section=>{
+   if(cm>=section[0].h)return section[0];
+   for(let i=1;i<section.length;i++){
+    const a=section[i-1],b=section[i];
+    if(cm>=b.h)return sectionMix(a,b,(a.h-cm)/(a.h-b.h));
+   }
+   return section.at(-1);
+  };
+  const edge=new Float64Array(851).fill(-Infinity),softness=new Float64Array(851),gain=new Float64Array(851);
+  for(const {a,b,strength} of bottomFoundationFaces){
+   const A=atWater(a),B=atWater(b),dx=B.x-A.x;
+   if(abs(dx)<.01)continue;
+   const x0=max(0,Math.ceil(min(A.x,B.x))),x1=min(850,Math.floor(max(A.x,B.x)));
+   for(let x=x0;x<=x1;x++){
+    const f=(x-A.x)/dx,y=A.y+(B.y-A.y)*f;
+    if(y<=edge[x])continue;
+    const top=a[0].h+(b[0].h-a[0].h)*f;
+    edge[x]=y;gain[x]=(.53+.47*strength)*smoothstepPath((top-cm)/11);
+    softness[x]=19+8*strength+3*sin(x*.065);
+   }
+  }
+  const wet=lowerContact.createImageData(851,350),d=wet.data;
+  for(let x=0;x<851;x++){
+   if(!Number.isFinite(edge[x])||gain[x]<=0)continue;
+   const e=edge[x]-lowerContactTop,span=softness[x];
+   // Ease the ends into open water. Adjacent sections use shared endpoints.
+   let ends=1;
+   for(let k=1;k<=6;k++)if(!Number.isFinite(edge[x-k])||!Number.isFinite(edge[x+k])){ends=k/6;break;}
+   for(let y=max(0,Math.floor(e-2));y<min(350,Math.ceil(e+span));y++){
+    const z=clamp((y-e)/span),fade=(1-z)**1.8;
+    const detail=.49+.22*sin(x*.21+y*.30)+.18*cos(x*.37-y*.59)+.11*sin(y*.86+x*.78);
+    const a=smoothstepPath(ends)*gain[x]*fade*(.68+.21*detail);
+    const i=(y*851+x)*4;
+    d[i]=19+17*detail;d[i+1]=30+19*detail;d[i+2]=29+13*detail;d[i+3]=Math.round(a*255);
+   }
+  }
+  lowerContact.putImageData(wet,0,0);
+ }
+ c.drawImage(lowerContact.canvas,0,lowerContactTop);
+}
 function footingContour(cm,detailed,raised,frontPass=false){
  const bottom=raised==='bottom';
  if(cm>=(bottom?129:raised?189:166))return;
@@ -785,7 +834,9 @@ window.paintGimnyeong=function(ctx,o){
   if(o.previewSharedWater)window.kimnyeongCanvasWater?.(c,diffuse,horizon/sceneHeight,cm,clock,L,o.previewWeather);
  }
  const detailed=!!materials&&!o.opening&&o.nativeRockDetail!==false;
- stones(cm,actual,!!o.opening,detailed,!o.opening&&o.nativeWallFooting!==false&&(o.nativeWallFooting==='low'?'low':o.nativeWallFooting==='high'?'high':'bottom'));life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
+ const plinth=!o.opening&&o.nativeWallFooting!==false&&(o.nativeWallFooting==='low'?'low':o.nativeWallFooting==='high'?'high':'bottom');
+ if(plinth==='bottom')lowerFootingContact(cm);
+ stones(cm,actual,!!o.opening,detailed,plinth);life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

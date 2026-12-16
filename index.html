@@ -65,7 +65,7 @@ body:not(.zen-mode) #app #tide-panel .tr-time{grid-row:1;grid-column:3;font-size
 #coastal-sky{position:absolute;inset:0;width:100%;height:100%;display:none;pointer-events:none}
 #ocean.coastal-active #coastal-sky{display:block}
 #ocean.coastal-active #sky-sun,#ocean.coastal-active .sky-cloud{visibility:hidden}
-#ocean.coastal-active #sky-moon{filter:brightness(.91) saturate(.74)}
+#ocean:is(.coastal-active,.coastal-forecast) #sky-moon{visibility:hidden}
 #ocean.coastal-active #night-stars{clip-path:inset(0 0 var(--coastal-star-bottom,0px) 0)}
 
 /* Alarms occupy a reserved column, even when a row has no alarm action. */
@@ -3177,71 +3177,8 @@ function getMoonPhase(lunarDay){
   return result;
 }
 
-let _lastMoonDay=-1;
-function drawMoon(lunarDay){
-  const el=document.getElementById('sky-moon');
-  if(!el)return;
-  if(lunarDay===_lastMoonDay)return;
-  _lastMoonDay=lunarDay;
-  const phase=getMoonPhase(lunarDay);
-  const size=36, r=size/2, ri=r-2;
-  const fill='rgba(255,248,210,.92)';
-
-  // SVG path로 달 위상 정확하게 그리기
-  // 밝은 면을 path로 직접 계산
-  // illum: 0=삭, 0.5=반달, 1=보름
-  // dir: right=오른쪽 밝음(상현), left=왼쪽 밝음(하현)
-
-  function moonPath(illum, dir){
-    // 달을 수직으로 반으로 나누는 기준선 기준
-    // 밝은 반원 + 타원 arc 조합
-    // illum 0~0.5: crescent (초승/그믐)
-    // illum 0.5: half
-    // illum 0.5~1: gibbous
-    // illum 1: full
-
-    if(illum<=0) return '';
-    if(illum>=1) return `<circle cx="${r}" cy="${r}" r="${ri}" fill="${fill}"/>`;
-
-    // 타원의 x반경: illum=0.5이면 0(직선), illum=0이면 ri(원), illum=1이면 ri(원)
-    // illum < 0.5: 어두운 쪽에 타원 bulge
-    // illum > 0.5: 밝은 쪽에 타원 bulge
-    const ex = Math.abs(1 - illum*2) * ri; // 타원 x반경
-    const sweep_ellipse = illum > 0.5 ? 0 : 1; // 타원 호 방향
-
-    let path;
-    if(dir === 'right'){
-      // 오른쪽 밝음 (상현 계열)
-      // 위→아래 오른쪽 반원 + 타원으로 돌아옴
-      if(illum >= 0.5){
-        // gibbous right: 오른쪽 반원(밝) + 왼쪽 타원(밝은쪽으로 bulge)
-        path = `M ${r} ${r-ri} A ${ri} ${ri} 0 0 1 ${r} ${r+ri} A ${ex} ${ri} 0 0 1 ${r} ${r-ri} Z`;
-      } else {
-        // crescent right: 오른쪽 반원(밝) + 왼쪽 타원(어두운쪽으로 bulge)
-        path = `M ${r} ${r-ri} A ${ri} ${ri} 0 0 1 ${r} ${r+ri} A ${ex} ${ri} 0 0 0 ${r} ${r-ri} Z`;
-      }
-    } else {
-      // 왼쪽 밝음 (하현 계열)
-      if(illum >= 0.5){
-        // gibbous left: 왼쪽 반원(밝) + 오른쪽 타원(밝은쪽으로 bulge)
-        path = `M ${r} ${r-ri} A ${ri} ${ri} 0 0 0 ${r} ${r+ri} A ${ex} ${ri} 0 0 0 ${r} ${r-ri} Z`;
-      } else {
-        // crescent left
-        path = `M ${r} ${r-ri} A ${ri} ${ri} 0 0 0 ${r} ${r+ri} A ${ex} ${ri} 0 0 1 ${r} ${r-ri} Z`;
-      }
-    }
-    return `<path d="${path}" fill="${fill}"/>`;
-  }
-
-  const lit=moonPath(phase.illum,phase.dir);
-  el.innerHTML=lit?`<svg class="moon-svg" aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${lit}</svg>`:'';
-
-}
-
+let coastalMoonFrame=null;
 function updateMoon(tod, wcat, lunarDay){
-  const el=document.getElementById('sky-moon');
-  if(!el)return;
-
   // 날씨별 투명도: 흐림/비도 살짝 보이게
   const opByWcat={clear:1, mostlyclear:.9, partly:.7, cloudy:.3, drizzle:.15, rain:.1, shower:.1, storm:.05};
   const wop=opByWcat[wcat]||0.5;
@@ -3261,32 +3198,13 @@ function updateMoon(tod, wcat, lunarDay){
     moonUp = (tod==='night'||tod==='evening'||tod==='dusk');
   }
 
-  let show=moonUp, baseOp=0.9, posStyle='';
-  if(tod==='night'){
-    baseOp=0.92*wop;
-    posStyle='position:absolute;top:6%;right:22%;';
-  }else if(tod==='evening'||tod==='dusk'){
-    baseOp=0.75*wop;
-    posStyle='position:absolute;top:8%;right:18%;';
-  }else if(tod==='morning'||tod==='dawn'){
-    baseOp=0.45*wop;
-    posStyle='position:absolute;top:10%;left:20%;';
-  }else{
-    baseOp=0.22*wop;
-    posStyle='position:absolute;top:7%;right:25%;';
-  }
-
-  // 항상 달 모양 업데이트 (캐시 stale 방지)
-  drawMoon(lunarDay);
-
-  if(!show || baseOp < 0.04){
-    el.style.opacity='0';
-    return;
-  }
-
-  // 위치 설정
-  el.style.cssText='position:absolute;z-index:5;pointer-events:none;transition:opacity 2s ease;'+posStyle;
-  el.style.opacity=String(baseOp);
+  const phase=getMoonPhase(lunarDay), dark=tod==='night'||tod==='evening'||tod==='dusk';
+  const op=(tod==='night'?.96:dark?.79:tod==='morning'||tod==='dawn'?.40:.22)*wop;
+  if(!moonUp||op<.04||phase.illum<.025){coastalMoonFrame=null;return;}
+  const rside=tod==='evening'||tod==='dusk'?.82:tod==='night'?.78:.75;
+  const x=tod==='morning'||tod==='dawn'?.20:rside;
+  coastalMoonFrame={illum:phase.illum,sign:phase.dir==='left'?-1:1,op,x,
+    top:tod==='night'?.065:dark?.085:.096};
 }
 
 function buildShimmers(color){
@@ -4555,7 +4473,6 @@ function renderTide(data,name,isToday,isRealToday){
     tp.textContent=`▼ 간조 ${minLv2}cm`;
 
     // 달 모양
-    drawMoon(futureLd);
     updateMoon('night', getWeatherCat(currentWeatherCode), futureLd);
     // 미래에도 조류 카드 표시
     renderCurrentInfo(tn);
@@ -6415,7 +6332,8 @@ syncAdBanner();
 <script src="assets/coastal/hydro/live-coast.js?v=tidecont1"></script>
 <script src="assets/coastal/scene.js?v=shorelight1"></script>
 <script src="assets/coastal/gimnyeong.js?v=7a32656f"></script>
-<script src="assets/coastal/tideglass.js?v=coastfilm1"></script>
+<script src="assets/coastal/moon-depth.js?v=1"></script>
+<script src="assets/coastal/tideglass.js?v=skydepth1"></script>
 <script>
 (() => {
 'use strict';
@@ -7256,7 +7174,7 @@ function coastalSkyMode(tod,condition){
  return dark&&wet?'wetNight':dark?'night':storm?'storm':wet?'rain':condition==='cloudy'?'overcast':
    tod==='dusk'?'dusk':tod==='dawn'?'dawn':'day';
 }
-function drawCoastalClouds(target,viewWidth,skyBand,tod,condition,cover){
+function drawCoastalClouds(target,viewWidth,skyBand,tod,condition,cover,opening=false){
  const mode=coastalSkyMode(tod,condition);
  const thick=/^(overcast|rain|storm|wetNight)$/.test(mode)||condition==='cloudy';
  const coverage=Math.max(1,Math.round(1+cover*7));
@@ -7264,10 +7182,11 @@ function drawCoastalClouds(target,viewWidth,skyBand,tod,condition,cover){
  for(let i=0;i<coverage;i++){
   const far=i%3===0,seed=i*53+5;
   const span=viewWidth*(thick?.76+noise(seed)*.42:.31+noise(seed)*.48);
-  const cloudH=Math.min(span*(far?.18:thick?.35:.27),skyBand*(far?.31:.47));
+  const cloudH=Math.min(span*(far?.18:thick?.35:.27),skyBand*(opening?(far?.31:.47):(far?.25:.35)));
   const roam=viewWidth+span*1.55;
   const x=(viewWidth*(i*.39+.03)+cloudDrift*(far?.44:1)+span*.75)%roam-span*.75;
-  const y=skyBand*(.19+noise(seed+4)*.32);
+  // Keep detached cloud bases above the bright horizon band.
+  const y=skyBand*(opening?.19+noise(seed+4)*.32:(far?.065:.115)+noise(seed+4)*.19);
   target.globalAlpha=(.26+cover*.60)*(far?.65:1);
   target.drawImage(cloudTile(mode,i%3),x,y,span,cloudH);
  }
@@ -7313,7 +7232,11 @@ function drawSky(tod,condition,lighting,opening=null){
    if(sunVisible){sky.fillStyle=edge;sky.fillRect(sunX-disc*1.2,sunY-disc*1.2,disc*2.4,disc*2.4);}
  }
  const thick=wet||condition==='cloudy';
- drawCoastalClouds(sky,width,skyBand,tod,condition,cover);
+ if(!intro&&coastalMoonFrame){
+   const m=coastalMoonFrame,r=Math.min(17,Math.max(12,width*.039));
+   window.CoastalMoon?.paint(sky,width*m.x+(m.x<.5?r:-r),height*m.top+r,r,m.illum,m.sign,m.op);
+ }
+ drawCoastalClouds(sky,width,skyBand,tod,condition,cover,intro);
  const hazeStart=skyDepth*.61;
  const haze=sky.createLinearGradient(0,hazeStart,0,height);
  haze.addColorStop(0,'transparent');

@@ -710,18 +710,14 @@ function atmosphere(L,drawClouds){
  wash(skyGradient('#101b2e','#1b2b42','#35495a'),night);
  wash(skyGradient('#1d2534','#2c3747','#435260'),night*gray);
  if(night>.3)for(let i=0;i<145;i++)washStar(i,night*(1-gray));
- let radius=moon?19:23;
- let halo=c.createRadialGradient(x,y,0,x,y,136);
- halo.addColorStop(0,moon?'#d9edffbe':'#fffdef');halo.addColorStop(.26,moon?'#9ccaff33':'#ffe3a96a');halo.addColorStop(1,'#ffebce00');
- c.globalAlpha=L.power;c.fillStyle=halo;c.fillRect(x-136,y-136,272,272);c.fillStyle=moon?'#deedfd':'#fffbe5';if(!moon){c.beginPath();c.arc(x,y,radius,0,PI*2);c.fill()}
- else if(orb.alt>0){
- c.globalAlpha=night*(1-gray)**2*clamp(orb.alt*16);
- for(let j=-18;j<=18;j++){
- const r=Math.sqrt(361-j*j),s=sin(orb.phase)>0?1:-1;
- c.fillRect(x+s*r*cos(orb.phase),y+j,s*r*(1-cos(orb.phase)),1)
+ if(moon){
+  if(orb.alt>0)window.CoastalMoon?.paint(c,x,y,24,orb.lit,sin(orb.phase)>0?1:-1,night*(1-gray)**2*clamp(orb.alt*16));
+ }else{
+  const halo=c.createRadialGradient(x,y,0,x,y,136);
+  halo.addColorStop(0,'#fffdef');halo.addColorStop(.26,'#ffe3a96a');halo.addColorStop(1,'#ffebce00');
+  c.globalAlpha=L.power;c.fillStyle=halo;c.fillRect(x-136,y-136,272,272);
+  c.fillStyle='#fffbe5';c.beginPath();c.arc(x,y,23,0,PI*2);c.fill();c.globalAlpha=1;
  }
- }
- c.globalAlpha=1;
  drawClouds?.(c,851,sceneHeight,horizon);
  c.restore();
  wash('#e6804a',gold*.29*(1-gray),horizon-1);wash('#314758',gray*(.30-.16*night),horizon-1);wash('#20394e',night*.22,horizon-1);

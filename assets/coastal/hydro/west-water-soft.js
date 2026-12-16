@@ -22,7 +22,7 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
  const layer=document.createElement('canvas'),cx=layer.getContext('2d',{alpha:true}),angles=[0,0];
  const ground=document.createElement('canvas');
  let groundKey='',gradedLand=land;
- let frame, px, py, row, col, last=null, lastTime=-Infinity, shape;
+ let frame, px, py, row, col, last=null, lastTime=-Infinity, shape, basaltHeight;
  return function(w,h,tide,t,light,foam,box,wx){
   const drive=wx?.drive??0,drift=wx?.drift??0,occlusion=wx?.cover??.1,rain=wx?.rain??0;
   const k=Math.min(1,(south?730:620)/w,(cfg.overlayOnly?862:south?440:360)/h),rw=Math.max(1,Math.round(w*k)),rh=Math.max(1,Math.round(h*k));
@@ -44,6 +44,12 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
    for(let j=0;j<rh;j++){
     const y=((j+.5)/rh-box[1])/box[3],d=Math.max(0,y-hzn);
     py[j]=y;row[j]=[Math.log(1+12*d),Math.exp(-25*d),smooth(hzn+(cfg.overlayOnly?.018:basalt?.006:south?.0015:.001),hzn+(cfg.overlayOnly?.10:south?.042:.006),y)];
+   }
+   basaltHeight=null;
+   if(movingBasalt&&typeof cfg.basaltRelief==='function'){
+     basaltHeight=new Float32Array(rw*rh);
+     for(let j=0;j<rh;j++)for(let i=0;i<rw;i++)
+       if(py[j]>.52&&py[j]<.865)basaltHeight[j*rw+i]=cfg.basaltRelief(px[i],py[j]);
    }
    last=null;
   }
@@ -67,7 +73,8 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
     for(let i=0;i<rw;i++){
      const x=px[i],k=(j*rw+i)*4,{shore,stillShore,group,churn,advance}=banks[i];
      const fract=south?(.0015+.003*tide)*Math.sin(x*79+y*55)*Math.sin(x*39-y*66):0;
-     const sd=shore-y-.0012*Math.sin(x*151+y*76)+fract;
+     const rockRelief=basaltHeight?basaltHeight[j*rw+i]:0;
+     const sd=shore-y-rockRelief-.0012*Math.sin(x*151+y*76)+fract;
      if(sd<-.026)continue;
      const wet=smooth(-AA,AA,sd)*gate;
      const soaked=basalt&&!movingBasalt?0:gate*smooth(-.024,-.002,sd)*(1-wet)*(.62+.38*group);
@@ -102,7 +109,7 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
       const lip=valid*(1-smooth(.0032,south?.0108:.0088,depth));
       const granule=south?.10*Math.sin(x*824+y*736+t*3):0;
       const chip=smooth(.22,.72,sine(x*129+y*83-t*1.57)*.54+sine(x*59-y*51+t*1.1)*.46+granule);
-       const [center,width,life]=advance, slowEdge=stillShore-y;
+       const [center,width,life]=advance, slowEdge=stillShore-y-rockRelief;
        const filaments=(.0008+.0013*chip)*Math.sin(x*193+y*116);
        const gap=Math.abs(slowEdge-center+filaments);
        const ribbon=1-smooth(width*.23,width,gap);
@@ -111,7 +118,14 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
        const irregular=smooth(.17,.81,sine(x*41+t*.44)*.56+sine(x*16-t*.33)*.44);
        const remnant=lip*.12*lace*churn*(south?1:.30+.70*smooth(.05,.6,tide));
        const veil=(1-smooth(width*.29,width*1.52,Math.abs(slowEdge-center-width*.39)))*.19*lace;
-       bubbles=gate*Math.min(.76,valid*(ribbon*.94*lace+veil)*life*(.42+.58*irregular)+remnant);
+       let basaltBreak=1;
+       if(basaltHeight){
+        const j0=j*rw,side=Math.abs(basaltHeight[j0+Math.min(rw-1,i+1)]-basaltHeight[j0+Math.max(0,i-1)])*rw*.5;
+        // Narrow, subdued foam on the steep side of a rock rather than a
+        // bright standing outline; retain the more visible foam in troughs.
+        basaltBreak=(.66-.38*smooth(.16,.93,side))*(.64+.36*smooth(.26,.74,chip*irregular+.2))*(light==='night'?.66:1);
+       }
+       bubbles=gate*Math.min(.76,valid*(ribbon*.94*lace+veil)*life*(.42+.58*irregular)+remnant)*basaltBreak;
      }
      const originalSea=movingBasalt?1-smooth(col[i][4]-.018,col[i][4]+.035,y):0;
      const strength=south?.34+.51*mid:.26+.28*mid;

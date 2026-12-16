@@ -528,6 +528,60 @@ function surf(cm,actual,opening){
   }
  }
 }
+// Only the existing right-hand access wall gets this submerged continuation.
+ // Anchor the top to the same projected front face drawn by stones(). With
+ // daylight, waves and viewing conditions changed, its geometry stays fixed.
+ // 215 cm and the opening are outside this low/mid-tide visual adjustment.
+const approachWetX=405,approachWetY=955,approachWetW=446,approachWetH=210;
+const approachWet=layer(approachWetW,approachWetH);
+const approachPixels=approachWet.createImageData(approachWetW,approachWetH);
+let approachKey='';
+function approachWeight(actual){
+ return smoothstepPath((actual-64)/22)*smoothstepPath((180-actual)/25);
+}
+function submergedApproach(cm,actual){
+ const weight=approachWeight(actual);
+ if(!weight)return;
+ const key=cm+':'+actual;
+ if(approachKey!==key){
+  approachKey=key;
+  const pathPlane=accessPathVisualPlane(cm),relief=pathRelief(actual,false);
+  const edges=new Float64Array(approachWetW).fill(-Infinity),visibility=new Float64Array(approachWetW);
+  for(const {a,b,id,k,top} of blocks){
+   if(id<548||id>=579)continue;
+   const contact=contactTideAt(id,top,cm,actual,pathPlane,cm,relief);
+   const standing=top-contact;
+   if(standing<=0)continue;
+   const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy);
+   if(len<1)continue;
+   const half=14+3*k,px=-dy/len*half,py=dx/len*half*.36;
+   const A=a[0]+px,B=b[0]+px,x0=max(0,Math.ceil(min(A,B)-approachWetX)),x1=min(approachWetW-1,Math.floor(max(A,B)-approachWetX));
+   const edge=surfaceY(a[1],contact)+py+(k-.5)*1.7+1;
+   for(let i=x0;i<=x1;i++){
+    const f=clamp((i+approachWetX-A)/(B-A)),y=edge+(b[1]-a[1])*f-approachWetY;
+    if(!Number.isFinite(y)||y<=edges[i])continue;
+    edges[i]=y;visibility[i]=weight*smoothstepPath(standing/13);
+   }
+  }
+  const d=approachPixels.data;d.fill(0);
+  for(let i=0;i<approachWetW;i++){
+   if(visibility[i]<=0||!Number.isFinite(edges[i]))continue;
+   let ends=1;
+   for(let s=1;s<=7;s++)if(!Number.isFinite(edges[i-s])||!Number.isFinite(edges[i+s])){ends=s/7;break;}
+   const strength=smoothstepPath(ends)*visibility[i];
+   const y=edges[i],reach=26+7*sin(i*.039)+4*cos(i*.11);
+   for(let j=max(0,Math.floor(y-1.5));j<min(approachWetH,Math.ceil(y+reach));j++){
+    const depth=clamp((j-y)/reach),graze=(1-depth)**1.65;
+    const aggregate=.52+.23*cos(i*.28-j*.49)+.12*sin(i*.87+j*.51)+.10*sin(i*.16+j*.19);
+    const l=(j*approachWetW+i)*4;
+    d[l]=20+14*aggregate; d[l+1]=38+16*aggregate; d[l+2]=38+12*aggregate;
+    d[l+3]=Math.round(255*graze*strength*(.63+.19*aggregate));
+   }
+  }
+  approachWet.putImageData(approachPixels,0,0);
+ }
+ c.drawImage(approachWet.canvas,approachWetX,approachWetY);
+}
 // A thin color transition on the projected wet side only; the wall and
 // the contact plane themselves stay exactly where the tide put them.
 function contactFilm(cm,actual,L){
@@ -538,7 +592,8 @@ function contactFilm(cm,actual,L){
   const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy);
   if(len<1)continue;
   const nx=dy/len,ny=-dx/len,facing=clamp(.18-.67*ny-.39*nx);
-  const alpha=.28*facing*smoothstepPath(gap/10)*(1-.20*L.gray);
+  const approachFade=id>=548&&id<579?1-.79*approachWeight(actual):1;
+  const alpha=.28*facing*smoothstepPath(gap/10)*(1-.20*L.gray)*approachFade;
   if(alpha<.012)continue;
   const y0=surfaceY(y,contact),n0=9,n1=35+3*sin(m*.06+y*.026);
   const x0=m+nx*n0,Y0=y0+ny*.36*n0,x1=m+nx*n1,Y1=y0+ny*.36*n1;
@@ -870,7 +925,7 @@ window.paintGimnyeong=function(ctx,o){
  }
  const detailed=!!materials&&!o.opening&&o.nativeRockDetail!==false;
  const plinth=!o.opening&&o.nativeWallFooting!==false&&(o.nativeWallFooting==='low'?'low':o.nativeWallFooting==='high'?'high':'bottom');
- if(!o.opening)contactFilm(cm,actual,L);
+ if(!o.opening){submergedApproach(cm,actual);contactFilm(cm,actual,L);}
  if(plinth==='bottom')lowerFootingContact(cm);
  stones(cm,actual,!!o.opening,detailed,plinth);boatAndGlints(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed,!!o.opening);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);

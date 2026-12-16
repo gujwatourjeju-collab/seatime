@@ -10,17 +10,20 @@ const offshore = [
  ['22183','신안','서해남부',34+44/60,126+14/60+30/3600]
 ];
 const offshoreSource='https://www.weather.go.kr/w/weather/ocean/buoy-obs.do';
+// Explicit same-area reference, not a measurement at the selected beach.
+const regionalBuoy=Object.freeze({'연평도':'22525'});
 
 const isNum = (x,a,b)=>Number.isFinite(x)&&x>=a&&x<=b;
 const ageOK = (stamp,now=Date.now())=>typeof stamp==='string'&&Number.isFinite(Date.parse(stamp))&&now-Date.parse(stamp)>=-120000&&now-Date.parse(stamp)<=90*60000;
 const valid = (o,now)=>o?.schema===1&&o.source==='KMA'&&Array.isArray(o.rows)&&o.rows.length<=120&&ageOK(o.observedAt,now);
 const distance=(a,b,c,d)=>{const r=Math.PI/180,h=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,h)));};
-function select(data,catalog,point,now){
+function select(data,catalog,point,now,regional=false){
  if(!valid(data,now)||!point||!basin[point.region]||!isNum(point.lat,30,40)||!isNum(point.lng,120,135)||!Array.isArray(catalog))return null;
  const rows=new Map(data.rows.filter(Array.isArray).map(r=>[r[0],r]));
  const name=Object.hasOwn(exactAlias,point.name)?exactAlias[point.name]:point.name;
  const choices=[];
  for(const [id,label,sea,lat,lon] of catalog){
+  if(regional&&(!Object.hasOwn(regionalBuoy,point.name)||regionalBuoy[point.name]!==id))continue;
   const r=rows.get(id);
   if(!r||r[1]!==label||r[2]!==sea)continue;
   const exact=label===name;
@@ -28,10 +31,10 @@ function select(data,catalog,point,now){
   // The old app coordinates put 추자도 far east of the island. Prefer its exact,
   // independently verified, same-name buoy; do not display a synthetic distance.
   const km=exact&&point.name==='추자도'?null:distance(point.lat,point.lng,lat,lon);
-  if(km!==null&&(!Number.isFinite(km)||km>35))continue;
+  if(km!==null&&(!Number.isFinite(km)||km>(regional?55:35)))continue;
   const wave=isNum(r[3],0,25)?r[3]:null,temp=isNum(r[4],-4,45)?r[4]:null;
   if(wave===null&&temp===null)continue;
-  choices.push({label,sea,km,exact,wave,temp,at:data.observedAt});
+  choices.push({label,sea,km,exact,wave,temp,at:data.observedAt,regional});
  }
  return choices.sort((a,b)=>Number(b.exact)-Number(a.exact)||a.km-b.km)[0]??null;
 }
@@ -64,23 +67,24 @@ async function snapshot(remote){
  if(networkRequest)await networkRequest;
  return valid(networkData)?networkData:null;
 }
-const format=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const kst=t=>new Date(t+32400000).toISOString();
+const obsTime=t=>{const iso=kst(Date.parse(t));return (iso.slice(0,10)===kst(Date.now()).slice(0,10)?'':iso.slice(5,10).replace('-','/')+' ')+iso.slice(11,16);};
 let epoch=0;
 function draw(node,record,message){
  if(!node?.isConnected)return;
  const values=document.createElement('div'),note=document.createElement('div'),link=document.createElement('a');
  values.className='marine-observation-values';note.className='marine-observation-source';
- values.textContent=record?'유의파고 '+(record.wave==null?'관측 없음':record.wave.toFixed(1)+' m')+' · 수온 '+(record.temp==null?'관측 없음':record.temp.toFixed(1)+'℃'):message;
- link.href=record?.offshore?offshoreSource:source;link.rel='noopener noreferrer';link.target='_blank';link.textContent=record?.offshore?'기상청 해양기상부이':'기상청 파고부이';
- if(record)note.append(document.createTextNode(record.label+' 부이 · '+(record.km==null?'':'약 '+record.km.toFixed(1)+' km · ')+format.format(new Date(record.at))+' 관측 · '));
+ values.textContent=record?[record.wave==null?'':'파고 '+record.wave.toFixed(1)+' m',record.temp==null?'':'수온 '+record.temp.toFixed(1)+'℃'].filter(Boolean).join(' · '):message;
+ link.href=record?.offshore?offshoreSource:source;link.rel='noopener noreferrer';link.target='_blank';link.textContent='기상청';
+ if(record)note.append(document.createTextNode((record.regional?'해역 참고 · ':'')+record.label+' 부이'+(record.regional?' ('+Math.round(record.km)+' km)':'')+' · '+obsTime(record.at)+' · '));
  note.append(link);
  node.replaceChildren(values,note);
 }
 window.BadangMarine=Object.freeze({select,render(node,point,offset,remote,offshoreRemote){
  const id=++epoch;
- if(offset!==0){draw(node,null,'파고·수온은 현재 관측만 제공');return;}
- if(!point){draw(node,null,'이 지점의 파고·수온 관측 없음');return;}
- draw(node,null,'주변 부이 관측 확인 중');
+ if(offset!==0){draw(node,null,'현재 관측만 제공');return;}
+ if(!point){draw(node,null,'주변 부이 자료 없음');return;}
+ draw(node,null,'부이 자료 확인 중');
  const compute=async()=>{
   const [data,cat]=await Promise.all([snapshot(remote),catalogue()]);
   let r=select(data,cat,point);
@@ -88,8 +92,9 @@ window.BadangMarine=Object.freeze({select,render(node,point,offset,remote,offsho
    const o=select(await offshoreSnapshot(offshoreRemote),offshore,point);
    if(o)r={...o,offshore:true};
   }
-  if(id===epoch)draw(node,r,valid(data)?'같은 해역 35 km 안에 유효 관측 없음':'최신 부이 관측이 아직 들어오지 않았습니다');
+  if(!r)r=select(data,cat,point,undefined,true);
+  if(id===epoch)draw(node,r,valid(data)?'주변 부이 자료 없음':'최신 부이 자료 없음');
  };
- void compute().then(async()=>{if(networkRequest){await networkRequest;await compute();}}).catch(()=>{if(id===epoch)draw(node,null,'최신 파고·수온 관측 없음');});
+ void compute().then(async()=>{if(networkRequest){await networkRequest;await compute();}}).catch(()=>{if(id===epoch)draw(node,null,'최신 부이 자료 없음');});
 }});
 })();

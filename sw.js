@@ -1,4 +1,4 @@
-const CACHE = 'badangttae-v102';
+const CACHE = 'badangttae-v103';
 const SHELL = '/seatime/index.html';
 const SHELL_MARKER = 'data-app-shell="coastal-modern"';
 const API_CACHE = 'badangttae-api-v2';
@@ -16,8 +16,9 @@ const ASSETS = [
   '/seatime/assets/coastal/hydro/weather-lab.js?v=hydro1',
   '/seatime/assets/coastal/hydro/live-coast.js?v=hydro2',
   '/seatime/assets/coastal/scene.js?v=hydro4',
-  '/seatime/assets/coastal/tideglass.js?v=cgfoot2',
+  '/seatime/assets/coastal/tideglass.js?v=cgrubble1',
   '/seatime/assets/coastal/gim/cg-material-v1.webp',
+  '/seatime/assets/coastal/gim/cg-rubble-v1.webp',
   '/seatime/assets/coastal/hydro/west/marine-ripple-v5.webp',
   '/seatime/assets/coastal/hydro/west/mudflat-ebb-v5.webp',
   '/seatime/assets/coastal/hydro/south/rock-shelf.webp',

@@ -10,7 +10,8 @@ const program=gl.createProgram();
 function shader(type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));gl.attachShader(program,sh)}
 shader(gl.VERTEX_SHADER,`attribute vec2 position;varying highp vec2 uv;void main(){uv=vec2(.5+.5*position.x,.5-.5*position.y);gl_Position=vec4(position,0.,1.);}`);
 shader(gl.FRAGMENT_SHADER,`precision highp float;
-varying highp vec2 uv;uniform sampler2D base;uniform float time,wind,level,horizon,bearing,waves,swellH,period,swellDir,seconds,lx,power,gold,night,rain,gray;
+varying highp vec2 uv;uniform sampler2D base;uniform float time,wind,level,horizon,bearing,waves,swellH,period,swellDir,seconds,lx,power,gold,night,rain,gray,common;
+${window.coastalWaveShader}
 vec2 swell(vec2 p,vec2 k,float freq,float phase,float a){
 float x=dot(p,k)*freq+phase*sqrt(freq);
 return a*k*(cos(x)+.31*cos(x*2.+.6));}
@@ -32,12 +33,16 @@ vec2 windP=vec2(dot(p,heading),dot(p,vec2(-heading.y,heading.x)));
 p=windP;
 amp*=.78+.24*waves;
 vec2 slope=swell(p,vec2(.35,-.94),2.,t*1.31,.44)+swell(p,vec2(-.42,-.91),3.7,t*1.24,.34)+swell(p,vec2(.8,.6),6.,t*1.5,.24)+swell(p,vec2(.18,-.98),14.,t*1.2,.2)+swell(p,vec2(.55,-.83),33.,t,.17)+swell(p,vec2(-.6,-.8),51.,t*1.36,.12);
-slope+=heading*.54*wind*sin(4.*p.x+2.7*t)+swellAxis*.42*swellH*sin(dot(vec2(x,z*2.),swellAxis)*48./period+seconds*6.28318/period);
+float waveQ=log(1.+12.*max(0.,q.y-line));
+vec2 sharedAngles=coastalWaveAt(x+.028*heading.x*z,waveQ,t);
+vec2 sharedSlope=vec2(.52*cos(sharedAngles.x)-.37*cos(sharedAngles.y),.71*sin(sharedAngles.x)+.43*sin(sharedAngles.y));
+slope=mix(slope,sharedSlope,common);
+slope+=heading*.54*wind*sin(4.*p.x+2.7*t)*(1.-common*.74)+swellAxis*.42*swellH*sin(dot(vec2(x,z*2.),swellAxis)*48./period+seconds*6.28318/period);
 // Stretch only the distant water to the tide line; the shore stays anchored.
 float join=.54;
 float srcY=.402+(q.y-horizon)*(join-.402)/(join-horizon);
 vec2 source=vec2(x,mix(srcY,q.y,smoothstep(.49,join,q.y)));
-float motion=wind*edge*(1.-.65*bay)*(1.-smoothstep(.57,.635,q.y));
+float motion=mix(wind,.23+.77*wind,common)*edge*(1.-.65*bay)*(1.-smoothstep(.57,.635,q.y));
 source+=vec2(slope.x*.0025,slope.y*.0035)*motion;
 source.y=max(.402,source.y);
 vec3 original=texture2D(base,source).rgb;
@@ -61,7 +66,7 @@ vec3 col=mix(original,vec3(.15,.29,.34),filmedLight*lowLight*.82*open*shore);
 col=mix(col,vec3(.025,.265,.345),max(0.,level-.5)*edge*.78);
 col+=vec3(.06,.13,.09)*max(0.,.5-level)*edge;
 col+=vec3(.47,.76,.85)*open*amp*(.095*slope.y+.043*slope.x);
-float crest=sin(dot(windP,vec2(.94,.24))*5.-t*3.);
+float crest=mix(sin(dot(windP,vec2(.94,.24))*5.-t*3.),sin(sharedAngles.x)*.53+sin(sharedAngles.y)*.27,common);
 col+=vec3(.38,.64,.74)*motion*.16*crest;
 col+=vec3(.38,.68,.49)*caustic*amp*.35*open*smoothstep(.29,.66,z)*directLight;
 col+=mix(vec3(1.,.88,.62),vec3(.65,.82,1.),night)*spec*open*edge*(.25+wind*.35)*directLight;
@@ -82,7 +87,7 @@ const a=gl.getAttribLocation(program,'position');gl.enableVertexAttribArray(a);g
 gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,photo);
 for(const i of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,i,gl.CLAMP_TO_EDGE);
 for(const i of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,i,gl.LINEAR);
-const loc=['time','wind','level','horizon','bearing','waves','swellH','period','swellDir','seconds','lx','power','gold','night','rain','gray'].map(k=>gl.getUniformLocation(program,k));
+const loc=['time','wind','level','horizon','bearing','waves','swellH','period','swellDir','seconds','lx','power','gold','night','rain','gray','common'].map(k=>gl.getUniformLocation(program,k));
 return (...params)=>{params.forEach((v,i)=>gl.uniform1f(loc[i],v));gl.drawArrays(gl.TRIANGLES,0,3)}
 }
 const blocks=[];
@@ -269,6 +274,34 @@ function surf(cm,actual,opening){
   }
  }
 }
+function sharedMasonryFoam(cm,actual,opening){
+ const pathPlane=accessPathVisualPlane(cm),relief=pathRelief(actual,opening),power=min(1,wind/18);
+ c.save();c.lineCap='round';
+ for(const {a,b,m,y,id,top} of blocks){
+  const contactCm=contactTideAt(id,top,cm,actual,pathPlane,cm,relief),gap=top-contactCm;
+  if(gap<=0||id>=760)continue;
+  const dx=b[0]-a[0],dy=(b[1]-a[1])*3.5,len=Math.hypot(dx,dy);
+  if(len<1)continue;
+  const nx=dy/len,ny=-dx/len,facing=clamp(.18-.67*ny-.39*nx);
+  if(facing<.12)continue;
+  const [advance,width,life]=window.coastalFoamAdvance(clock,m/851+.29*y/1848,level);
+  const run=16.5+advance*792, strength=(.20+.73*power)*life*facing*clamp(gap/8);
+  if(strength<.025)continue;
+  const base=surfaceY(y,contactCm);
+  for(let i=0;i<4;i++){
+   const seed=id*17+i,k=rand(seed+5);
+   if(k<.24)continue;
+   const drift=(rand(seed+38)-.5)*1.35,off=run+(rand(seed+87)-.45)*width*850;
+   const x=m+dx*drift+nx*off,py=base+dy*.29*drift+ny*.36*off;
+   const span=.19+k*.38;
+   c.strokeStyle='rgba(230,250,248,'+min(.78,strength*(.48+.52*k))+')';
+   c.lineWidth=.7+1.75*strength;
+   c.beginPath();c.moveTo(x-dx*span,py-dy*.29*span);
+   c.quadraticCurveTo(x+nx*1.4,py+sin(seed+clock)*1.2,x+dx*span,py+dy*.29*span);c.stroke();
+  }
+ }
+ c.restore();
+}
 function life(L){
  c.save();c.translate((t*5+570)%1000-70,horizonY()+8+sin(t*3)*.7);
  c.fillStyle='#f4efdd';c.fillRect(-5,-9,10,7);c.fillRect(-3,-16,1,10);c.fillStyle='#233c4b';c.fillRect(-4,-8,7,3);c.beginPath();c.moveTo(-15,-4);c.lineTo(16,-5);c.lineTo(11,1);c.lineTo(-11,1);c.fill();
@@ -429,6 +462,20 @@ function shade(L,cm){
  c.shadowOffsetX=(425-L.x)*.075;c.shadowOffsetY=4+L.gold*9;c.shadowBlur=6;
  c.drawImage(masonry,0,920,851,350,0,920,851,350);c.restore();
 }
+// Canvas fallback: attenuate baked direct sunlight on the photographic sea
+// separately from the neutral sky grade; dry rocks and masonry are not touched.
+let diffuseSea;
+function indirectSeaPhoto(){
+ if(diffuseSea)return diffuseSea;
+ const g=layer(851,1848);g.drawImage(skyPhoto,0,0);
+ const begin=photoHorizon,end=1265,p=g.getImageData(0,begin,851,end-begin),d=p.data;
+ for(let y=0;y<end-begin;y++)for(let x=0;x<851;x++){
+  const k=(y*851+x)*4,lum=d[k]*.2126+d[k+1]*.7152+d[k+2]*.0722;
+  const weight=clamp((x/851-.64)/.24)*clamp((lum-119)/105)*(.81-.45*clamp(y/255));
+  d[k]+=(41-d[k])*weight;d[k+1]+=(92-d[k+1])*weight;d[k+2]+=(112-d[k+2])*weight;
+ }
+ g.putImageData(p,0,begin);diffuseSea=g.canvas;return diffuseSea;
+}
 let ready=false,failed=false;
 function image(name){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=new URL('gim/'+name,baseURL).href})}
 function start(){
@@ -460,13 +507,15 @@ window.paintGimnyeong=function(ctx,o){
  clock+=o.dt*(.57+wind*.055+.13*waves);
  c.drawImage(skyPhoto,0,0);
  if(water){
- water(clock,min(1,wind/18),level,horizonY()/sceneHeight,(o.direction??45)*PI/180,waves,swell,max(2,read('swell_wave_period',8)),read('swell_wave_direction',o.direction??45)*PI/180,t,L.x/851,L.power,L.gold,L.night,rainy?1:0,L.gray);
+ water(clock,min(1,wind/18),level,horizonY()/sceneHeight,(o.direction??45)*PI/180,waves,swell,max(2,read('swell_wave_period',8)),read('swell_wave_direction',o.direction??45)*PI/180,t,L.x/851,L.power,L.gold,L.night,rainy?1:0,L.gray,o.previewSharedWater?1:0);
  c.drawImage(sea,0,seaTop)
  }else{
   const horizon=horizonY(),join=998;
-  c.drawImage(skyPhoto,0,photoHorizon,851,join-photoHorizon,0,horizon,851,join-horizon);
+  const diffuse=o.previewWeather&&(o.previewWeather.cover>.60||L.night>.50)?indirectSeaPhoto():skyPhoto;
+  c.drawImage(diffuse,0,photoHorizon,851,join-photoHorizon,0,horizon,851,join-horizon);
+  if(o.previewSharedWater)window.kimnyeongCanvasWater?.(c,diffuse,horizon/sceneHeight,cm,clock,L,o.previewWeather);
  }
- stones(cm,actual,!!o.opening);life(L);surf(cm,actual,!!o.opening);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L,o.drawClouds);
+ stones(cm,actual,!!o.opening);life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

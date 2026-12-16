@@ -6,7 +6,7 @@ window.createApprovedMarineScene=function(drawing,motion,drawBubbles,paintBursts
 const terrain=document.createElement('canvas');
 const land=terrain.getContext('2d');
 let width=0,height=0,ratio=1,displayedWind=0,waterLevel=.55,time=0,waveTime=0,markerX=-1;
-let customSpot=null,fieldWater=null;
+let customSpot=null,fieldWater=null,shoreWeather=null,photoLife=false,photoDryY=0;
 let opening=false, lightProgress=.5, lightStrength=1, waveDirection=1, bubbleBursts=[];
 const lightSelect={value:'day'};
 let shore='jeju';
@@ -206,7 +206,25 @@ function drawSnow(horizon){
     drawing.fillStyle='rgba(247,252,255,'+(.28+random(i+15)*.42)+')';drawing.fill();
   }
 }
+function movingBeachFoam(surface){
+  if(shore!=='east'||!shoreWeather||customSpot||opening||!window.coastalFoamAdvance)return;
+  drawing.save();drawing.lineCap='round';
+  // This regional renderer has water below its surface. Preserve its clip.
+  drawing.beginPath();drawing.moveTo(0,surface(0)+2);
+  for(let x=4;x<width;x+=4)drawing.lineTo(x,surface(x)+2);
+  drawing.lineTo(width,surface(width)+2);drawing.lineTo(width,height);drawing.lineTo(0,height);drawing.closePath();drawing.clip();
+  for(let x=5;x<width;x+=6){
+   const key=x/width,[d,thick,a]=window.coastalFoamAdvance(time*(1+shoreWeather.drive*.39),key,waterLevel);
+   const noise=.25+.72*random(x+688),gain=noise*a;
+   if(gain<.20)continue;
+   const y=surface(x)+2+d*Math.min(600,height*.95),span=6+random(x+740)*10;
+   drawing.strokeStyle='rgba(232,248,245,'+gain*.64+')';drawing.lineWidth=.48+gain*.55+thick*22;
+   drawing.beginPath();drawing.moveTo(x,y);drawing.quadraticCurveTo(x+span*.47,y-1,x+span,y+.6);drawing.stroke();
+  }
+  drawing.restore();
+}
 function drawWave(horizon){
+  const sharedAngles=[0,0];
   const span=Math.max(290,width*.66);
   const amp=2.8+displayedWind*8.8;
   const pace=1+displayedWind*1.15;
@@ -216,8 +234,12 @@ function drawWave(horizon){
     const marker=markerX;
     const edge=Math.min(1,waterLevel*14,(1-waterLevel)*14);
     const taper=marker<0?1:1-(1-edge)*Math.exp(-(((x-marker)/18)**2));
-    return horizon+taper*(customSpot?.225:1)*(amp*(Math.sin(phase)+displayedWind*.25*Math.sin(phase*2+.6))
-      +(1.1+displayedWind*2)*Math.sin(short));
+    const native=amp*(Math.sin(phase)+displayedWind*.25*Math.sin(phase*2+.6))+(1.1+displayedWind*2)*Math.sin(short);
+    if(shore==='east'&&shoreWeather&&window.coastalWaveAt){
+     window.coastalWaveAt(x/width,.028,waveTime,sharedAngles,shoreWeather.drive,shoreWeather.drift);
+     return horizon+taper*(native*.50+.5*amp*(.73*Math.sin(sharedAngles[0])+.31*Math.sin(sharedAngles[1])));
+    }
+    return horizon+taper*(customSpot?.225:1)*native;
   }
   function trace(offset=0){
     drawing.moveTo(0,surface(0)+offset);
@@ -327,6 +349,7 @@ function drawWave(horizon){
     drawing.strokeStyle='rgba(209,255,237,'+alpha+')';drawing.lineWidth=.9;drawing.stroke();
     if(displayedWind>.45&&crest>.13)foam(x,now);
   }
+  movingBeachFoam(surface);
   if(!opening)eastRockfishJump(surface,horizon);
   return markerX>=0&&markerX<=width?surface(markerX):null;
 }
@@ -410,17 +433,16 @@ function drawShoreLife(surface){
     }
     return;
   }
-  if(shore!=='west'||!sprites[2]||!mudPixels)return;
+  if(shore!=='west'||!sprites[2]||(!photoLife&&!mudPixels))return;
   const [sx,sy,sw,sh]=sprites[2];
   for(let i=0;i<3;i++){
     const clock=time+i*1.27, segment=Math.floor(clock/4.1);
     const moving=Math.min(1,(clock%4.1)/2.6);
     const direction=(segment+i)%2===0?1:-1;
     const step=moving*5, stride=4.4;
-    const x=width*(.21+i*.16)+direction*(moving-.5)*stride*5,y=height*(.626+i*.021);
+    const x=width*(.21+i*.16)+direction*(moving-.5)*stride*5,y=photoLife?photoDryY+i*height*.024:height*(.626+i*.021);
     if(surface(x)<y+10)continue;
-    const offset=(Math.floor(y*ratio)*mudPixels.width+Math.floor(x*ratio))*4+3;
-    if(mudPixels.data[offset]<225)continue;
+    if(photoLife?(y>height-19):mudPixels.data[(Math.floor(y*ratio)*mudPixels.width+Math.floor(x*ratio))*4+3]<225)continue;
     const size=Math.min(27,Math.max(19,width*.047))*(1-i*.11), tall=size*sh/sw;
     drawing.save();drawing.translate(x,y);
     glow(0,tall*.43,size*.57,tall*.25,'#241810b0','#24181000');
@@ -919,7 +941,24 @@ function paintDeck(d,W,H,wet){
 const ready=()=>fishSprites.slice(0,4).filter(Boolean).length===4
   && terrainSprites.slice(0,2).filter(Boolean).length===2
   && extraShore.slice(0,2).filter(Boolean).length===2 && Boolean(sprites[2]);
-return {ready, canOpen:true, render(frame){
+return {ready, canOpen:true, renderPhotoLife(frame){
+  if(!ready())return;
+  const oldW=width,oldH=height,oldShore=shore,ss=shellSeat,cs=companionSeat;
+  width=frame.width;height=frame.height;shore=frame.region;time=frame.elapsed;
+  displayedWind=frame.wind;waveDirection=frame.windDirection;photoLife=true;photoDryY=frame.dryY;
+  const top=Math.max(0,frame.waterTop),floor=Math.min(height,frame.waterBottom);
+  if(floor-top>30){
+    drawing.save();drawing.beginPath();drawing.rect(0,top,width,floor-top);drawing.clip();
+    drawing.globalAlpha=frame.light==='night'?.49:.82;
+    underwater(top,floor-top);drawing.restore();
+  }
+  if(shore==='west'&&photoDryY<height-36)drawShoreLife(()=>height);
+  if(shore==='jeju'&&photoDryY<height-25){
+   shellSeat={x:width*.21,y:photoDryY};companionSeat={x:width*.32,y:photoDryY+height*.022};
+   drawShoreLife(()=>height);shellSeat=ss;companionSeat=cs;
+  }
+  photoLife=false;width=oldW;height=oldH;shore=oldShore;
+},render(frame){
   const changed=width!==frame.width||height!==frame.height||shore!==frame.region;
   const enteringEast=shore!==frame.region&&frame.region==='east';
   width=frame.width;height=frame.height;shore=frame.region;
@@ -930,7 +969,7 @@ return {ready, canOpen:true, render(frame){
     terrain.height=Math.max(1,Math.round(height));
     ratio=1;paintLand();
   }
-  customSpot=frame.customSpot??null;
+  customSpot=frame.customSpot??null;shoreWeather=frame.coastWeather??null;
   if(customSpot&&!fieldWater){fieldWater=new Image();fieldWater.src=new URL("gim-water.webp",assetBase).href;}
   time=frame.elapsed;
   waveDirection=frame.windDirection;

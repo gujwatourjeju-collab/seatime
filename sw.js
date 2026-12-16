@@ -1,8 +1,25 @@
-const CACHE = 'badangttae-v94';
+const CACHE = 'badangttae-v95';
 const SHELL = '/seatime/index.html';
 const SHELL_MARKER = 'data-app-shell="coastal-modern"';
 const API_CACHE = 'badangttae-api-v2';
 const ASSETS = [
+  '/seatime/assets/coastal/hydro/coastal-wave.js?v=hydro1',
+  '/seatime/assets/coastal/hydro/coastal-foam-motion.js?v=hydro1',
+  '/seatime/assets/coastal/hydro/west-water.js?v=hydro1',
+  '/seatime/assets/coastal/hydro/west-water-soft.js?v=hydro1',
+  '/seatime/assets/coastal/hydro/west-flat.js?v=hydro1',
+  '/seatime/assets/coastal/hydro/south-shelf.js?v=hydro1',
+  '/seatime/assets/coastal/hydro/jeju-basalt.js?v=hydro1',
+  '/seatime/assets/coastal/hydro/weather-lab.js?v=hydro1',
+  '/seatime/assets/coastal/hydro/live-coast.js?v=hydro1',
+  '/seatime/assets/coastal/scene.js?v=hydro1',
+  '/seatime/assets/coastal/tideglass.js?v=hydro1',
+  '/seatime/assets/coastal/hydro/west/marine-ripple-v5.webp',
+  '/seatime/assets/coastal/hydro/west/mudflat-ebb-v5.webp',
+  '/seatime/assets/coastal/hydro/south/rock-shelf.webp',
+  '/seatime/assets/coastal/hydro/reference/18.webp',
+  '/seatime/assets/coastal/hydro/reference/55.webp',
+  '/seatime/assets/coastal/hydro/reference/235.webp',
   '/seatime/assets/coastal/tideglass.js',
   '/seatime/assets/coastal/gim/gim-basalt.webp',
   '/seatime/assets/coastal/gim/gim-stone.webp',

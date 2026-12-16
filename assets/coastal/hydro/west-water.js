@@ -19,7 +19,7 @@ float pulse(float a){return .5+.5*sin(a);}
 float soft(float a,float b,float v){return smoothstep(a,b,v);}
 ${window.coastalFoamGLSL}
 ${window.coastalWaveShader}
-vec3 grade(vec3 c){return mix(mix(c,c*vec3(1.05,.83,.72),dusk*.55),c*vec3(.29,.39,.54),night);}
+vec3 grade(vec3 c){return mix(mix(c,c*vec3(1.05,.83,.72),dusk*.55),c*vec3(${window.coastNightWaterLight.join(",")}),night);}
 void main(){
  vec2 p=(view-framing.xy)/framing.zw;
  vec3 land=texture2D(bedTex,p).rgb;

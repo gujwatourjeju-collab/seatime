@@ -45,7 +45,7 @@ window.createWestWaterSoft=(target,[land,water],cfg={})=>{
    }
    last=null;
   }
-  const dark=light==='night'?[.29,.39,.54]:light==='dusk'?[1.0275,.9065,.846]:[1,1,1];
+  const dark=light==='night'?window.coastNightWaterLight:light==='dusk'?[1.0275,.9065,.846]:[1,1,1];
   const moving=t-lastTime>=.045||t<lastTime;
   if(last!==key||moving){
    last=key;lastTime=t;const a=frame.data;a.fill(0);

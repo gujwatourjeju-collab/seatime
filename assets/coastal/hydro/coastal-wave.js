@@ -21,11 +21,13 @@ window.coastTerrainLight=(light,wx={},local=null)=>{
  const daylight=Number.isFinite(wx?.daylight)?Math.max(0,Math.min(1,wx.daylight)):null;
  const night=local?.night??(light==='night'?1:light==='dusk'&&daylight!==null?.46*(1-daylight):0);
  const warm=(local?.gold??(light==='dusk'?1:0))*(1-.80*shade)*(1-.72*rain);
- const cool=.20*shade+.16*rain+.12*fog;
- const nightTones=[.35,.44,.57];
+ // Keep ambient light even when the sky is moonless and heavily overcast.
+ const cool=.15*shade+.12*rain+.10*fog;
+ const nightTones=[.65,.74,.85];
  return [1-.015*warm-1.20*cool,1-.16*warm-.83*cool,1-.32*warm-.51*cool].map(
   (v,i)=>Math.round(Math.max(.19,v*(1-night+night*nightTones[i]))*255)/255);
 };
+window.coastNightWaterLight=Object.freeze([.59,.70,.82]);
 const terrainTint=rgb=>'rgb('+rgb.map(x=>Math.round(255*x)).join(',')+')';
 // No Canvas CSS filters: this also works in iOS WebViews. The mask retains
 // the source alpha and the multiply leaves rock texture, cracks and moss intact.

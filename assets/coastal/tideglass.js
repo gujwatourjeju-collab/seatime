@@ -556,12 +556,11 @@ function sharedMasonryFoam(cm,actual,opening){
  }
  c.restore();
 }
-function life(L){
+function boatAndGlints(L){
  c.save();c.translate((t*5+570)%1000-70,horizonY()+8+sin(t*3)*.7);
  c.fillStyle='#f4efdd';c.fillRect(-5,-9,10,7);c.fillRect(-3,-16,1,10);c.fillStyle='#233c4b';c.fillRect(-4,-8,7,3);c.beginPath();c.moveTo(-15,-4);c.lineTo(16,-5);c.lineTo(11,1);c.lineTo(-11,1);c.fill();
  for(let j=0;j<45;j++){c.fillStyle='rgba(255,255,255,'+rand(j)*.58+')';c.fillRect(-12-(j*4+t*14)%99,rand(j+22)*3,4,.7)}c.restore();
- if(L.night>.5||rainy)return;for(let j=0;j<2;j++){let x=(t*13+165+j*31)%950-40,y=666-17*j+sin(t*.8+j)*8;
- c.beginPath();c.moveTo(x-9,y-4*cos(t*3+j));c.quadraticCurveTo(x-3,y-4,x,y+1);c.quadraticCurveTo(x+3,y-4,x+8,y-4*cos(t*3+j));c.strokeStyle='#485866';c.lineWidth=1.25;c.stroke()}
+ if(L.night>.5||rainy)return;
  for(let i=0;i<280;i++){
  let x=L.x+(rand(i)+rand(i*9)-1)*205,y=horizonY()+7+rand(i+88)*470;
  let v=max(0,sin(t*(2+rand(i)*4)+i*7))**12;
@@ -693,7 +692,7 @@ function atmosphere(L,drawClouds){
  c.globalAlpha=1;
  drawClouds?.(c,851,sceneHeight,horizon);
  c.restore();
- wash('#e6804a',gold*.29*(1-gray),horizon-1);wash('#314758',gray*.30,horizon-1);wash('#142b43',night*.43,horizon-1);
+ wash('#e6804a',gold*.29*(1-gray),horizon-1);wash('#314758',gray*(.30-.16*night),horizon-1);wash('#20394e',night*.22,horizon-1);
  if(fog){let haze=c.createLinearGradient(0,0,0,1550);haze.addColorStop(0,'#abc1cb88');haze.addColorStop(.47,'#bfced6ff');haze.addColorStop(1,'#d2dadf00');wash(haze,.94-night*.5)}
  if(weather==='뇌우'&&t>0&&t%9<.11)wash('#daeaff',.32);
  if(rain||snow){
@@ -844,7 +843,7 @@ window.paintGimnyeong=function(ctx,o){
  const detailed=!!materials&&!o.opening&&o.nativeRockDetail!==false;
  const plinth=!o.opening&&o.nativeWallFooting!==false&&(o.nativeWallFooting==='low'?'low':o.nativeWallFooting==='high'?'high':'bottom');
  if(plinth==='bottom')lowerFootingContact(cm);
- stones(cm,actual,!!o.opening,detailed,plinth);life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
+ stones(cm,actual,!!o.opening,detailed,plinth);boatAndGlints(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

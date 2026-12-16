@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <link rel="preload" href="assets/coastal/jeju-west.webp" as="image" fetchpriority="high">
-<link rel="preload" href="assets/coastal/scene.js?v=tidecont1" as="script">
+<link rel="preload" href="assets/coastal/scene.js?v=shorelight1" as="script">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="바당때">
 
@@ -6379,19 +6379,19 @@ if(adSlot&&/^\d+$/.test(adSlot.dataset.adSlot||'')){
 syncAdBanner();
 </script>
 
-<script src="assets/coastal/hydro/coastal-wave.js?v=terrain1"></script>
+<script src="assets/coastal/hydro/coastal-wave.js?v=shorelight1"></script>
 <script src="assets/coastal/hydro/coastal-foam-motion.js?v=hydro1"></script>
-<script src="assets/coastal/hydro/west-water.js?v=tidecont1"></script>
-<script src="assets/coastal/hydro/west-water-soft.js?v=tidecont1"></script>
-<script src="assets/coastal/hydro/west-flat.js?v=tidecont1"></script>
+<script src="assets/coastal/hydro/west-water.js?v=shorelight1"></script>
+<script src="assets/coastal/hydro/west-water-soft.js?v=shorelight1"></script>
+<script src="assets/coastal/hydro/west-flat.js?v=shorelight1"></script>
 <script src="assets/coastal/hydro/south-shelf.js?v=hydro2"></script>
 <script src="assets/coastal/hydro/east-sand.js?v=tidecont1"></script>
 <script src="assets/coastal/hydro/jeju-basalt.js?v=tidecont1"></script>
 <script src="assets/coastal/hydro/weather-lab.js?v=hydro1"></script>
 <script src="assets/coastal/hydro/live-coast.js?v=tidecont1"></script>
-<script src="assets/coastal/scene.js?v=tidecont1"></script>
+<script src="assets/coastal/scene.js?v=shorelight1"></script>
 <script src="assets/coastal/gimnyeong.js?v=7a32656f"></script>
-<script src="assets/coastal/tideglass.js?v=tidecont1"></script>
+<script src="assets/coastal/tideglass.js?v=shorelight1"></script>
 <script>
 (() => {
 'use strict';
@@ -7541,7 +7541,7 @@ function paint(now) {
       if((welcome&&approvedScene.canOpen)||approvedScene.ready()){
         const light=tod==='night'||tod==='evening'?'night':tod==='dawn'||tod==='dusk'?'dusk':'day';
         const snow=!welcome&&[71,73,75,77,85,86].includes(currentWeatherCode);
-        const weatherShade=snow?'#697f983d':condition==='storm'?'#14213966':/rain|shower|drizzle/.test(condition)?'#233b5154':condition==='cloudy'?'#46617333':null;
+        const weatherShade=snow?'#697f983d':condition==='storm'?'#334b6233':/rain|shower|drizzle/.test(condition)?'#34546928':condition==='cloudy'?'#46617333':null;
         // Use only the tide values already resolved by the live app; do not feed the scene back into forecasts.
         const isGimnyeong=!welcome&&currentStation==='김녕'&&selectedDateOffset===0;
         const sourceLevel=exactSceneLevel;
@@ -7587,7 +7587,7 @@ function paint(now) {
         });
         const bottom={jeju:[8,43,65],west:[23,44,69],south:[16,47,58],east:[16,30,66]}[region];
         const blend=(rgb,hex)=>hex?mix(rgb,[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),parseInt(hex.slice(7,9),16)/255):rgb;
-        const base=blend(bottom,light==='night'?'#0818326f':light==='dusk'?'#502b5530':null);
+        const base=blend(bottom,light==='night'?'#203a501f':light==='dusk'?'#502b5530':null);
         document.documentElement.style.setProperty('--page-sea',rgba(blend(base,weatherShade),1));
         if(markerY!==null){
           ctx.beginPath();ctx.arc(markerX,spot?horizon:markerY,5,0,Math.PI*2);

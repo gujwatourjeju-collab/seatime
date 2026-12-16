@@ -34,7 +34,7 @@ fishArt.src=new URL('fish.webp',assetBase).href;
 const air={
   day:{top:'#6f9db1',middle:'#b3ccd1',edge:'#e5ddc7',disc:'#fff2cb',reflection:'rgba(200,255,231,.09)',grade:'#00000000',x:.76,y:.16},
   dusk:{top:'#445a81',middle:'#aa8d9e',edge:'#f9bd92',disc:'#ffd398',reflection:'rgba(255,183,132,.14)',grade:'#502b5530',x:.80,y:.29},
-  night:{top:'#0b152e',middle:'#243852',edge:'#5b6b7c',disc:'#e5eeff',reflection:'rgba(167,196,255,.07)',grade:'#0818326f',x:.72,y:.13}
+  night:{top:'#0b152e',middle:'#243852',edge:'#5b6b7c',disc:'#e5eeff',reflection:'rgba(167,196,255,.07)',grade:'#203a501f',x:.72,y:.13}
 };
 let shellSeat=null, companionSeat=null;
 let mudPixels=null;
@@ -392,47 +392,6 @@ function drawTurbanShell(c,size){
   c.restore();c.restore();
 }
 function drawShoreLife(surface){
-  if(shore==='jeju'){
-    if(!shellSeat)return;
-    for(const [seat,scale] of [[shellSeat,1],[companionSeat,.71]]){
-    if(!seat)continue;
-    const {x,y}=seat;
-    const clearance=surface(x)-y;
-    if(clearance<-26)continue;
-    const c=drawing;
-    const size=Math.min(42,Math.max(34,width*.079))*scale, tall=size*.76;
-    const activity=Math.max(0,Math.min(1,(clearance-3)/13));
-    const pulse=activity*(.58+.42*Math.sin(time*.83+x));
-    const footY=tall*.31, headX=size*(.30+pulse*.10);
-    c.save();c.translate(x,y);c.rotate(-.10);
-    const shade=c.createLinearGradient(0,footY-4,0,footY+8);
-    shade.addColorStop(0,'#85795f');shade.addColorStop(1,'#4d4639');
-    glow(2,footY+5,size*.55,5,'#080e0bc7','#080e0b00');
-    c.beginPath();c.moveTo(-size*.35,footY+3);
-    c.bezierCurveTo(-size*.45,footY-2,-size*.12,footY-4,headX-2,footY-3);
-    c.quadraticCurveTo(headX+4,footY,headX+1,footY+4);
-    c.bezierCurveTo(headX-4,footY+7,-size*.25,footY+7,-size*.35,footY+3);
-    c.fillStyle=shade;c.fill();
-    drawTurbanShell(c,size);
-    c.fillStyle=shade;c.beginPath();c.moveTo(size*.19,footY+2);
-    c.quadraticCurveTo(headX+3,footY-4,headX+3,footY+1);
-    c.quadraticCurveTo(headX+1,footY+5,size*.19,footY+5);c.closePath();c.fill();
-    c.fillStyle='#aa9d8299';
-    for(let i=0;i<6;i++){c.beginPath();c.arc(headX-8+i*1.55,footY+2.5+.7*Math.sin(i+time),.43,0,Math.PI*2);c.fill();}
-    if(activity>.08){
-      c.strokeStyle='#baaa86';c.lineWidth=.9;c.lineCap='round';
-      for(const side of [-1,1]){
-        const reach=3+7*pulse, bend=Math.sin(time*1.7+side)*2*pulse;
-        const tipX=headX+reach,tipY=footY-4+side*2+bend;
-        c.beginPath();c.moveTo(headX+1,footY-1+side*.7);
-        c.quadraticCurveTo(headX+reach*.52,footY-4+side,tipX,tipY);c.stroke();
-        c.fillStyle='#3a3729';c.beginPath();c.arc(tipX,tipY,.7,0,Math.PI*2);c.fill();
-      }
-    }
-    c.restore();
-    }
-    return;
-  }
   if(shore!=='west'||!sprites[2]||(!photoLife&&!mudPixels))return;
   const [sx,sy,sw,sh]=sprites[2];
   for(let i=0;i<3;i++){
@@ -666,7 +625,6 @@ function swimFlatfish(horizon,depth){
   drawing.restore();
 }
 function underwater(horizon,depth){
-  const west=shore==='west';
   for(let i=0;i<27;i++){
     const seed=i*11+425;
     const z=random(seed+1)*.75+.06;
@@ -675,9 +633,8 @@ function underwater(horizon,depth){
     drawing.fillStyle='rgba(211,246,231,'+(.17*(1-z))+')';
     drawing.beginPath();drawing.arc(x,y,.34+random(seed+3)*.88,0,Math.PI*2);drawing.fill();
   }
-  if(shore!=='east')swimSchool(horizon,depth,west||shore==='south');
-  if(shore==='jeju')swimHairtail(horizon,depth);
-  if(west){swimFlatfish(horizon,depth);swimWestCroakers(horizon,depth);}
+  // Keep the physical suspended particles on every coast, but only South has schools.
+  if(shore==='south')swimSchool(horizon,depth,true);
 
 }
 
@@ -832,7 +789,7 @@ const ready=()=>fishSprites.slice(0,4).filter(Boolean).length===4
 let lastPhotoRegion=null;
 return {ready, canOpen:true, renderPhotoLife(frame){
   if(!ready())return;
-  const oldW=width,oldH=height,oldShore=shore,ss=shellSeat,cs=companionSeat;
+  const oldW=width,oldH=height,oldShore=shore;
   width=frame.width;height=frame.height;shore=frame.region;time=frame.elapsed;
   displayedWind=frame.wind;waveDirection=frame.windDirection;photoLife=true;photoDryY=frame.dryY;
   const top=Math.max(0,frame.waterTop),edge=frame.waterBottomAt;
@@ -859,10 +816,6 @@ return {ready, canOpen:true, renderPhotoLife(frame){
     }
   }
   if(shore==='west'&&photoDryY<height-36)drawShoreLife(()=>height);
-  if(shore==='jeju'&&photoDryY<height-25){
-   shellSeat={x:width*.21,y:photoDryY};companionSeat={x:width*.32,y:photoDryY+height*.022};
-   drawShoreLife(()=>height);shellSeat=ss;companionSeat=cs;
-  }
   lastPhotoRegion=shore;photoLife=false;width=oldW;height=oldH;shore=oldShore;
 },render(frame){
   const changed=width!==frame.width||height!==frame.height||shore!==frame.region;

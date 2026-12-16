@@ -2556,7 +2556,7 @@ body:not([data-entry="main"]) :is(#coastal-gauge,#refresh-btn,#ad-banner){
 
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="assets/marine/marine.js?v=1"></script>
+<script src="assets/marine/marine.js?v=2"></script>
 <script>
 /* ═══ 전역 변수 네임스페이싱 ═══ */
 window.__app={
@@ -4884,8 +4884,9 @@ function openWeatherSheet({retry=true}={}){
   document.getElementById('wx-sheet').classList.add('open');
 }
 
-async function readMarineSnapshot(){
-  const endpoint=SUPABASE_URL+'/rest/v1/marine_station_cache_v1?select=payload&id=eq.1';
+async function readMarineSnapshot(offshore=false){
+  const table=offshore?'marine_offshore_cache_v1':'marine_station_cache_v1';
+  const endpoint=SUPABASE_URL+'/rest/v1/'+table+'?select=payload&id=eq.1';
   const res=await fetch(endpoint,{headers:{apikey:SUPABASE_KEY},cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(4000)});
   if(!res.ok)return null;
   const rows=await res.json();
@@ -4893,7 +4894,7 @@ async function readMarineSnapshot(){
 }
 function showMarineObservation(){
   const point=Object.hasOwn(STATIONS,currentStation)?{...STATIONS[currentStation],name:currentStation}:null;
-  window.BadangMarine?.render($('wxs-marine'),point,selectedDateOffset,readMarineSnapshot);
+  window.BadangMarine?.render($('wxs-marine'),point,selectedDateOffset,readMarineSnapshot,()=>readMarineSnapshot(true));
 }
 setInterval(()=>{
   if(!document.hidden&&$('wx-sheet')?.classList.contains('open'))showMarineObservation();

@@ -112,8 +112,7 @@ function poly(points,color,texture,alpha){
 }
 // Photo-derived material swatches only. All wall and tide geometry stays in
 // the original coordinates; the atlas contains no scenery or people.
-let materials=null,materialChanged=false,rubblePattern=null,previousRubble=false;
-window.gimnyeongRubbleReady=()=>!!rubblePattern;
+let materials=null,materialChanged=false;
 window.gimnyeongRockMaterialReady=()=>!!materials;
 function materialAtlas(im){
  const tiles=[0,1,2].map(i=>{
@@ -129,33 +128,20 @@ function materialAtlas(im){
 }
 // A fixed dark wet band and broken algae at the foot, not a green cap.
 // Course/mortar height is measured from the immutable crown, never from the moving water.
-function stoneFaceDetail(A,B,dz,top,id,edge,natural){
+function stoneFaceDetail(A,B,dz,top,id,edge){
  const span=Math.hypot(A[0]-B[0],A[1]-B[1]);
  if(span<3||dz<.8)return;
  const mix=(a,b,x)=>a+(b-a)*x;
  const point=(u,v)=>[mix(A[0],B[0],u),mix(A[1],B[1],u)+v];
  const trace=points=>{g.beginPath();for(const p of points)g.lineTo(...p);g.closePath()};
  const line=(points,color,width)=>{g.beginPath();g.moveTo(...points[0]);for(let i=1;i<points.length;i++)g.lineTo(...points[i]);g.strokeStyle=color;g.lineWidth=width;g.stroke()};
- const overlap=natural?1.30:0;
- const a=[A[0]+overlap,A[1]],b=[B[0]-overlap,B[1]];
- g.save();trace([a,b,[b[0],b[1]+dz],[a[0],a[1]+dz]]);g.clip();
- if(natural){
-  // Sample the *same* wall-coordinate texture across neighbouring faces.
-  // This hides the original even columns without changing the face outline.
-  const x=b[0]-1,y=Math.min(A[1],B[1])-1,w=a[0]-b[0]+2,h=Math.abs(A[1]-B[1])+dz+2;
-  g.globalAlpha=1;g.fillStyle=rubblePattern;g.fillRect(x,y,w,h);
-  const ramp=g.createLinearGradient(0,923,0,1250);
-  ramp.addColorStop(0,'rgba(16,21,18,.22)');ramp.addColorStop(.50,'rgba(25,24,17,.21)');
-  ramp.addColorStop(.79,'rgba(17,25,20,.17)');ramp.addColorStop(1,'rgba(16,29,22,.39)');
-  g.fillStyle=ramp;g.fillRect(x,y,w,h);
- }else{
-  g.fillStyle=materials.face;g.globalCompositeOperation='soft-light';g.globalAlpha=.70;
-  g.fillRect(Math.min(A[0],B[0])-1,Math.min(A[1],B[1])-1,Math.abs(B[0]-A[0])+2,Math.abs(B[1]-A[1])+dz+2);
-  g.globalCompositeOperation='source-over';g.globalAlpha=1;
- }
+ g.save();trace([A,B,point(1,dz),point(0,dz)]);g.clip();
+ g.fillStyle=materials.face;g.globalCompositeOperation='soft-light';g.globalAlpha=.70;
+ g.fillRect(Math.min(A[0],B[0])-1,Math.min(A[1],B[1])-1,Math.abs(B[0]-A[0])+2,Math.abs(B[1]-A[1])+dz+2);
+ g.globalCompositeOperation='source-over';g.globalAlpha=1;
  const courses=[3.4,10.8,18.7,28.2,39.8,52.3,67.6].map((v,i)=>v+(rand(id*19+edge*3+i)-.5)*1.5);
  const segment=(u,v,salt)=>point(u,v+(rand(id*149+edge*17+salt)-.5)*1.05);
- if(!natural)for(let j=0;j<courses.length&&courses[j]<dz;j++){
+ for(let j=0;j<courses.length&&courses[j]<dz;j++){
   const level=courses[j],below=courses[j+1]??(level+14);
   const joint=[0,.28,.57,.78,1].map((u,i)=>segment(u,level,i+j*11));
   line(joint,'rgba(16,20,17,.56)',j===0?.98:.79);
@@ -236,7 +222,7 @@ for(const raised of [false,true]){
  buildFoundation(10,approachPoint,.003,.55,-1,47,false,raised);
 }
 const sectionMix=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,h:a.h+(b.h-a.h)*t});
-function footingContour(cm,detailed,raised,frontPass=false,natural=false){
+function footingContour(cm,detailed,raised,frontPass=false){
  if(cm>=(raised?189:166))return;
  const faces=raised?foundationFaces:previousFoundationFaces;
  for(const {a,b,seed,strength} of faces){
@@ -269,19 +255,8 @@ function footingContour(cm,detailed,raised,frontPass=false,natural=false){
    lith.addColorStop(.79,'hsl(98,12%,'+(17+shade*.72)+'%)');
    lith.addColorStop(1,'hsl(123,14%,'+(12+shade*.66)+'%)');
    g.fillStyle=lith;g.fillRect(x0,y0,x1-x0,y1-y0);
-   g.save();
-   if(natural){
-    g.globalAlpha=.87*(.54+.46*strength)*smoothstepPath((Math.max(P.h,Q.h)-cm)/6);
-    g.fillStyle=rubblePattern;g.fillRect(x0,y0,x1-x0,y1-y0);
-    const relief=g.createLinearGradient(0,mid,0,base);
-    relief.addColorStop(0,'rgba(23,23,19,.25)');relief.addColorStop(.45,'rgba(18,22,17,.025)');
-    relief.addColorStop(1,course===0?'rgba(17,23,20,.22)':'rgba(14,28,20,.38)');
-    g.fillStyle=relief;g.fillRect(x0,y0,x1-x0,y1-y0);
-   }else{
-    g.globalCompositeOperation='soft-light';g.globalAlpha=detailed?.92:.63;
-    g.fillStyle=detailed?materials.face:pattern;g.fillRect(x0,y0,x1-x0,y1-y0);
-   }
-   g.restore();
+   g.save();g.globalCompositeOperation='soft-light';g.globalAlpha=detailed?.92:.63;
+   g.fillStyle=detailed?materials.face:pattern;g.fillRect(x0,y0,x1-x0,y1-y0);g.restore();
    if(course>0&&detailed&&rand(seed*11+course)>.30){
     const u=.12+.33*rand(seed+course),v=.63+.27*rand(seed+41*course);
     const aa=sectionMix(p,q,u),bb=sectionMix(p,q,v),ta=sectionMix(P,p,.56+.24*rand(seed+63)),tb=sectionMix(Q,q,.45+.39*rand(seed+37));
@@ -293,16 +268,14 @@ function footingContour(cm,detailed,raised,frontPass=false,natural=false){
    // Seams remain in material space. Broken outlines and small facets give the
    // lower courses bigger stones without the appearance of a parallel rail.
    const jut=sectionMix(P,p,.27+.16*stone),nick=sectionMix(P,p,.69+.09*sand);
-   if(!natural)for(const hi of [false,true]){
+   for(const hi of [false,true]){
     const o=hi?.8:0;
     g.beginPath();g.moveTo(P.x+o,P.y);g.lineTo(jut.x+1.5*stone+o,jut.y);g.lineTo(nick.x-1.7*sand+o,nick.y);g.lineTo(p.x+o,p.y);
     g.strokeStyle=hi?'#c6bea359':'#0d1614bc';g.lineWidth=hi?.72:1.25;g.stroke();
    }
    const flare=sectionMix(P,Q,.25+.44*stone);
-   if(!natural||rand(seed*9+course)>.73){
-    g.strokeStyle=natural?'#c4bc913a':course===0?'#d1c3a877':'#c4bc9166';g.lineWidth=natural?.55:.91;
-    g.beginPath();g.moveTo(P.x,P.y+.46);g.quadraticCurveTo(flare.x,flare.y+.8,Q.x-.7,Q.y+.3);g.stroke();
-   }
+   g.strokeStyle=course===0?'#d1c3a877':'#c4bc9166';g.lineWidth=.91;
+   g.beginPath();g.moveTo(P.x,P.y+.46);g.quadraticCurveTo(flare.x,flare.y+.8,Q.x-.7,Q.y+.3);g.stroke();
    for(let n=0;n<5;n++){
     const z=sectionMix(sectionMix(P,Q,rand(seed+19*n)),sectionMix(p,q,rand(seed+23*n)),.16+rand(seed+43*n+course)*.66);
     g.fillStyle=n%2?'#bdb28766':'#1e231d70';g.beginPath();
@@ -405,9 +378,9 @@ function pathRelief(actual,opening){
  return opening?0:smoothstepPath((actual-175)/20)*smoothstepPath((210-actual)/10);
 }
 function smoothstepPath(t){t=clamp(t);return t*t*(3-2*t);}
-function stones(cm,actual,opening,detailed,plinth,natural){
- if(previous===cm&&previousActual===actual&&previousOpening===opening&&previousDetail===detailed&&previousPlinth===plinth&&previousRubble===natural)return;
- previous=cm;previousActual=actual;previousOpening=opening;previousDetail=detailed;previousPlinth=plinth;previousRubble=natural;masonryRev++;
+function stones(cm,actual,opening,detailed,plinth){
+ if(previous===cm&&previousActual===actual&&previousOpening===opening&&previousDetail===detailed&&previousPlinth===plinth)return;
+ previous=cm;previousActual=actual;previousOpening=opening;previousDetail=detailed;previousPlinth=plinth;masonryRev++;
  const relief=pathRelief(actual,opening);
  g.clearRect(0,900,851,340);
  const pathPlane=accessPathVisualPlane(cm),dividerPlane=dividerContactPlane(actual);
@@ -420,7 +393,7 @@ function stones(cm,actual,opening,detailed,plinth,natural){
  const Y=surfaceY(y,contactCm)+max(0,-dz);
  g.fillStyle='rgba(0,24,31,'+(.29*wet)+')';g.beginPath();g.ellipse(m-4,Y+4,abs(px)+17,abs(py)+6,0,0,PI*2);g.fill()
  }
- if(plinth)footingContour(cm,detailed,plinth!=='low',false,natural);
+ if(plinth)footingContour(cm,detailed,plinth!=='low');
  for(const {a,b,id,k,l,m,y,top} of blocks){
  const contactCm=contactTideAt(id,top,cm,actual,pathPlane,dividerPlane,relief);
  const dz=(top-contactCm)*scaleZ,wet=clamp(1+dz/11);if(!wet)continue;
@@ -435,8 +408,8 @@ function stones(cm,actual,opening,detailed,plinth,natural){
  let A=pts[i],B=pts[(i+1)%8];if(A[0]<B[0])continue;
  let shadow=g.createLinearGradient(0,A[1],0,A[1]+dz);
  shadow.addColorStop(0,'hsl(28,8%,'+(17+l*14)+'%)');shadow.addColorStop(.68,'#282a29');shadow.addColorStop(1,'#333724');
- if(!natural)poly([A,B,[B[0],B[1]+dz+1],[A[0],A[1]+dz+1]],shadow,pattern,.35);
- if(detailed)stoneFaceDetail(A,B,dz,top,id,i,natural);
+ poly([A,B,[B[0],B[1]+dz+1],[A[0],A[1]+dz+1]],shadow,pattern,.35);
+ if(detailed)stoneFaceDetail(A,B,dz,top,id,i);
  }
  g.save();g.globalAlpha=wet;
  g.beginPath();for(const pt of pts)g.lineTo(...pt);g.closePath();
@@ -459,14 +432,14 @@ function stones(cm,actual,opening,detailed,plinth,natural){
   g.restore();
   g.beginPath();for(const pt of pts)g.lineTo(...pt);g.closePath();
  }
- g.strokeStyle=natural?'#2528214c':detailed?'#25282186':'#25211eac';g.lineWidth=natural?.54:detailed?.72:1.15;g.stroke();
+ g.strokeStyle=detailed?'#25282186':'#25211eac';g.lineWidth=detailed?.72:1.15;g.stroke();
  if(dz<0){g.globalAlpha=wet;g.fillStyle='rgba(8,98,107,'+(.48+.46*(1-wet))+')';g.fill()}
  else{g.strokeStyle=detailed?'#cec4a47a':'#ffe0b489';g.beginPath();g.moveTo(...pts[0]);g.lineTo(...pts[1]);g.lineTo(...pts[2]);g.stroke()}
  g.restore();
  if(k>.46)footing(id+1000,m+px*Math.sign(py)*.85,y+abs(py)+30+6*l,cm-15);
  footing(id,m+px*Math.sign(py),y+abs(py)+41,cm);
  }
- if(plinth==='high')footingContour(cm,detailed,true,true,natural);
+ if(plinth==='high')footingContour(cm,detailed,true,true);
 }
 // Only the exposed, seaward faces shed foam. Project the outward normal
 // into the same compressed depth axis as the masonry.
@@ -760,10 +733,6 @@ let ready=false,failed=false;
 function image(name){return new Promise((resolve,reject)=>{const im=new Image();im.onload=()=>resolve(im);im.onerror=reject;im.src=new URL('gim/'+name,baseURL).href})}
 function start(){
  image('cg-material-v1.webp').then(materialAtlas).catch(()=>{});
- image('cg-rubble-v1.webp').then(im=>{
-  const pat=g.createPattern(im,'repeat');
-  pat.setTransform(new DOMMatrix().scale(.57,.43));rubblePattern=pat;
- }).catch(()=>{});
  Promise.all(['shore.webp','gim-basalt.webp','gim-stone.webp','lava.webp','relief.png'].map(image)).then(([photo,stone,top,lava,relief])=>{
  pattern=g.createPattern(stone,'repeat');topPattern=g.createPattern(top,'repeat');
  initCoast(photo,lava,relief);
@@ -805,8 +774,7 @@ window.paintGimnyeong=function(ctx,o){
   if(o.previewSharedWater)window.kimnyeongCanvasWater?.(c,diffuse,horizon/sceneHeight,cm,clock,L,o.previewWeather);
  }
  const detailed=!!materials&&!o.opening&&o.nativeRockDetail!==false;
- const natural=detailed&&!!rubblePattern&&o.nativeRubble!==false;
- stones(cm,actual,!!o.opening,detailed,!o.opening&&o.nativeWallFooting!==false&&(o.nativeWallFooting==='low'?'low':'high'),natural);life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
+ stones(cm,actual,!!o.opening,detailed,!o.opening&&o.nativeWallFooting!==false&&(o.nativeWallFooting==='low'?'low':'high'));life(L);if(o.previewFoam!==false)(o.previewSharedWater?sharedMasonryFoam:surf)(cm,actual,!!o.opening);ripples(L);bank(cm,L,detailed);shade(L,cm);atmosphere(L,o.drawClouds);
  ctx.drawImage(c.canvas,0,0,o.width,o.height);
  return true
  }catch(err){failed=true;console.warn('Using existing coast',err);return false}

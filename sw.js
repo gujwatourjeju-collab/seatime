@@ -1,4 +1,4 @@
-const CACHE = 'badangttae-v116';
+const CACHE = 'badangttae-v117';
 const SHELL = '/seatime/index.html';
 const SHELL_MARKER = 'data-app-shell="coastal-modern"';
 const API_CACHE = 'badangttae-api-v2';

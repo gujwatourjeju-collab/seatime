@@ -4655,7 +4655,8 @@ async function loadWeather(lat,lng,force=false){
       const generationAge=Date.now()-Date.parse(set?.generated);
       if(set?.schema===1&&generationAge>=-60000&&generationAge<=70*60000){
         wxStationSnapshot={received:Date.now(),data:set};
-        if(Object.hasOwn(set.stations||{},station))data=set.stations[station];
+        const correctedWeather=station==='추자도'||station==='향화도';
+        if(Object.hasOwn(set.stations||{},station)&&(!correctedWeather||set.stationMeta?.[station]?.coordRevision==='20261224-official-v1'))data=set.stations[station];
       }
     }else{
       if(!currentUser?.id){clearWx('지정 포인트 날씨는 로그인 후 이용');return;}
@@ -5274,11 +5275,15 @@ async function cancelPushAlarm(dateStr,time){
   updateOnline();
 })();
 function safeLSSet(key,val){try{localStorage.setItem(key,val);}catch(e){const keys=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('tide_')||k.startsWith('wx_'))keys.push(k);}keys.forEach(k=>localStorage.removeItem(k));try{localStorage.setItem(key,val);}catch(e2){}}}
+function tideCacheSourceKey(name,dateStr){
+  const correction=name==='서귀포'?'DT_0010':name==='모슬포'?'DT_0023':null;
+  return 'tide_cache_'+name+'_'+dateStr+(correction?'_'+correction:'');
+}
 function cacheTideData(name,dateStr,data){
-  safeLSSet('tide_cache_'+name+'_'+dateStr,JSON.stringify({ts:Date.now(),data}));
+  safeLSSet(tideCacheSourceKey(name,dateStr),JSON.stringify({ts:Date.now(),data}));
 }
 function getCachedTide(name,dateStr){
-  try{const raw=localStorage.getItem('tide_cache_'+name+'_'+dateStr);if(!raw)return null;const o=JSON.parse(raw);if(Date.now()-o.ts>86400000)return null;return o.data;}catch(e){return null;}
+  try{const raw=localStorage.getItem(tideCacheSourceKey(name,dateStr));if(!raw)return null;const o=JSON.parse(raw);if(Date.now()-o.ts>86400000)return null;return o.data;}catch(e){return null;}
 }
 
 /* ═══ 3. 입력 검증 ═══ */
